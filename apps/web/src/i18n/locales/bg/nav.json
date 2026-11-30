@@ -13,5 +13,19 @@
   "agreements": "Договори",
   "food": "ХВП",
   "reports": "Справки",
-  "settings": "Настройки"
+  "settings": "Настройки",
+  "groups": {
+    "overview": "Общ преглед",
+    "operations": "Операции",
+    "finance": "Финанси",
+    "compliance": "Съответствие",
+    "admin": "Система"
+  },
+  "quickJump": {
+    "trigger": "Бърз преход…",
+    "placeholder": "Премини към секция…",
+    "empty": "Няма намерени секции.",
+    "shortcut": "⌘K",
+    "esc": "ESC"
+  }
 }

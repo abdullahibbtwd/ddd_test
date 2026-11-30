@@ -41,7 +41,9 @@
     "empty": "Няма записи."
   },
   "form": {
-    "required": "задължително"
+    "required": "задължително",
+    "datePlaceholder": "дд/мм/гггг",
+    "pickDate": "Избери дата"
   },
   "status": {
     "label": "Статус"

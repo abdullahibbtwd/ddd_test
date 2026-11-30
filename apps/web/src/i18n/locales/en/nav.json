@@ -13,5 +13,19 @@
   "agreements": "Agreements",
   "food": "Food",
   "reports": "Reports",
-  "settings": "Settings"
+  "settings": "Settings",
+  "groups": {
+    "overview": "Overview",
+    "operations": "Operations",
+    "finance": "Finance",
+    "compliance": "Compliance",
+    "admin": "System"
+  },
+  "quickJump": {
+    "trigger": "Quick jump…",
+    "placeholder": "Jump to a section…",
+    "empty": "No matching sections.",
+    "shortcut": "⌘K",
+    "esc": "ESC"
+  }
 }

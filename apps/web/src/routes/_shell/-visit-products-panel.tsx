@@ -18,6 +18,7 @@ import { isApiRequestError } from "@/api/mutator";
 import { useAbility } from "@/auth/ability";
 import { Drawer } from "@/components/drawer";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -149,107 +150,115 @@ export function VisitProductsPanel({ visitId, siteId }: VisitProductsPanelProps)
   }
 
   return (
-    <div className="space-y-6 border-t border-border pt-6" data-testid="visit-products-panel">
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-ink-muted">{t("visit.section")}</h2>
-          {canWrite ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid="visit-add-product"
-              onClick={() => setProductDrawer(true)}
-            >
-              {t("visit.add")}
-            </Button>
-          ) : null}
-        </div>
-        {frozen ? (
-          <p className="text-xs text-ink-muted" data-testid="visit-products-frozen">
-            {t("visit.frozen")}
-          </p>
-        ) : null}
-        {visitProducts.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t("visit.empty")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {visitProducts.map((vp) => {
-              const line = `${vp.productName} · ${vp.quantity} ${t(`units.${vp.unit}` as const)}`;
-              return (
-              <li
-                key={vp.id}
-                className="flex items-center justify-between gap-2 py-2 text-sm"
-                data-testid={`visit-product-${vp.id}`}
+    <div className="space-y-6" data-testid="visit-products-panel">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("visit.section")}</CardTitle>
+            {canWrite ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="visit-add-product"
+                onClick={() => setProductDrawer(true)}
               >
-                <span>{line}</span>
-                {canWrite ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleRemove(vp.id)}
-                  >
-                    {t("visit.remove")}
-                  </Button>
-                ) : null}
-              </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                {t("visit.add")}
+              </Button>
+            ) : null}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {frozen ? (
+              <p className="text-xs text-ink-muted" data-testid="visit-products-frozen">
+                {t("visit.frozen")}
+              </p>
+            ) : null}
+            {visitProducts.length === 0 ? (
+              <p className="text-sm text-ink-muted">{t("visit.empty")}</p>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {visitProducts.map((vp) => {
+                  const line = `${vp.productName} · ${vp.quantity} ${t(`units.${vp.unit}` as const)}`;
+                  return (
+                    <li
+                      key={vp.id}
+                      className="flex items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0"
+                      data-testid={`visit-product-${vp.id}`}
+                    >
+                      <span className="text-ink">{line}</span>
+                      {canWrite ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleRemove(vp.id)}
+                        >
+                          {t("visit.remove")}
+                        </Button>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-ink-muted">{t("points.section")}</h2>
-          {canWrite && activePoints.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid="visit-mark-checks"
-              onClick={openChecksDrawer}
-            >
-              {t("points.mark")}
-            </Button>
-          ) : null}
-        </div>
-        {frozen ? (
-          <p className="text-xs text-ink-muted" data-testid="visit-checks-frozen">
-            {t("points.frozen")}
-          </p>
-        ) : null}
-        {activePoints.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t("points.empty")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {activePoints.map((point) => {
-              const check = checkByPoint.get(point.id);
-              const label = `${point.label} (${point.type})`;
-              return (
-                <li key={point.id} className="flex justify-between py-2 text-sm">
-                  <span>{label}</span>
-                  <span className="text-ink-muted">
-                    {check
-                      ? t(`points.status.${check.status}` as const)
-                      : t("points.unchecked")}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("points.section")}</CardTitle>
+            {canWrite && activePoints.length > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="visit-mark-checks"
+                onClick={openChecksDrawer}
+              >
+                {t("points.mark")}
+              </Button>
+            ) : null}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {frozen ? (
+              <p className="text-xs text-ink-muted" data-testid="visit-checks-frozen">
+                {t("points.frozen")}
+              </p>
+            ) : null}
+            {activePoints.length === 0 ? (
+              <p className="text-sm text-ink-muted">{t("points.empty")}</p>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {activePoints.map((point) => {
+                  const check = checkByPoint.get(point.id);
+                  const label = `${point.label} (${point.type})`;
+                  return (
+                    <li key={point.id} className="flex justify-between py-2.5 text-sm first:pt-0 last:pb-0">
+                      <span className="text-ink">{label}</span>
+                      <span className="text-ink-muted">
+                        {check
+                          ? t(`points.status.${check.status}` as const)
+                          : t("points.unchecked")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
-      <Button
-        type="button"
-        className="w-full"
-        data-testid="visit-download-report"
-        onClick={openReport}
-      >
-        {t("report.download")}
-      </Button>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="secondary"
+          data-testid="visit-download-report"
+          onClick={openReport}
+        >
+          {t("report.download")}
+        </Button>
+      </div>
 
       <Drawer
         open={productDrawer}

@@ -21,6 +21,23 @@
     "rateIncludesVat": "Amount includes VAT",
     "notes": "Notes"
   },
+  "sections": {
+    "details": "Visit details",
+    "team": "Team",
+    "billing": "Billing & summary",
+    "siteContext": "Site",
+    "selectSite": "Choose a site",
+    "selectSiteHint": "Search by site name or address to record a visit."
+  },
+  "team": {
+    "searchPlaceholder": "Search employees…",
+    "empty": "No matching employees.",
+    "selectedCount": "{{count}} selected"
+  },
+  "sitePicker": {
+    "placeholder": "Search site…",
+    "empty": "No sites found."
+  },
   "treatmentTypes": {
     "INSECT_CONTROL": "Insect control",
     "RODENT_CONTROL": "Rodent control",

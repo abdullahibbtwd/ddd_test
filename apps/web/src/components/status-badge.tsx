@@ -6,14 +6,14 @@ export const STATUS_VARIANTS = ["ok", "warn", "bad", "neutral"] as const;
 export type StatusVariant = (typeof STATUS_VARIANTS)[number];
 
 const statusBadgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset",
   {
     variants: {
       variant: {
-        ok: "bg-[#ECFDF5] text-[#047857]",
-        warn: "bg-[#FFFBEB] text-[#B45309]",
-        bad: "bg-[#FEF2F2] text-[#B91C1C]",
-        neutral: "bg-[#F1F5F9] text-[#475569]",
+        ok: "bg-ok-bg text-ok-ink ring-ok-ink/15",
+        warn: "bg-warn-bg text-warn-ink ring-warn-ink/15",
+        bad: "bg-bad-bg text-bad-ink ring-bad-ink/15",
+        neutral: "bg-neutral-bg text-neutral-ink ring-neutral-ink/15",
       } satisfies Record<StatusVariant, string>,
     },
     defaultVariants: { variant: "neutral" },
@@ -24,16 +24,32 @@ export interface StatusBadgeProps
   extends HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof statusBadgeVariants> {
   variant: StatusVariant;
+  /** Render a subtle status indicator dot before the label. */
+  dot?: boolean;
 }
 
-/** The ONLY pill-shaped element in the UI. */
-export function StatusBadge({ variant, className, ...props }: StatusBadgeProps) {
+/** Semantic status pill backed by design tokens. */
+export function StatusBadge({
+  variant,
+  dot = true,
+  className,
+  children,
+  ...props
+}: StatusBadgeProps) {
   return (
     <span
       data-slot="status-badge"
       data-variant={variant}
       className={cn(statusBadgeVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {dot ? (
+        <span
+          className="size-1.5 shrink-0 rounded-full bg-current opacity-80"
+          aria-hidden="true"
+        />
+      ) : null}
+      {children}
+    </span>
   );
 }

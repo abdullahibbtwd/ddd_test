@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 
 /** Shared control height/radius for list filter toolbars. */
 export const listFilterControlClass =
-  "h-10 rounded-lg border-[#E2E8F0] bg-[#ffffff] text-sm shadow-none focus-visible:border-[#14452F] focus-visible:outline-[#14452F]";
+  "h-9 rounded-lg border-border bg-surface text-sm shadow-none focus-visible:border-accent focus-visible:outline-accent";
 
 export function SoftPill({
   children,
@@ -16,7 +16,7 @@ export function SoftPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md bg-[#F1F5F9] px-2 py-0.5 text-xs font-medium text-[#475569]",
+        "inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary ring-1 ring-inset ring-border/70",
         className,
       )}
       {...props}
@@ -34,7 +34,7 @@ export function ListToolbar({
   return (
     <div
       className={cn(
-        "mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center",
+        "mb-4 flex flex-col gap-2.5 rounded-xl border border-border/80 bg-surface p-3 shadow-card sm:flex-row sm:flex-wrap sm:items-center",
         className,
       )}
       {...props}
@@ -49,12 +49,12 @@ export function ListSearchInput({
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className={cn("relative min-w-0 flex-1 sm:min-w-[16rem]", className)}>
+    <div className={cn("relative min-w-0 flex-1 sm:min-w-[16rem]")}>
       <Search
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#94A3B8]"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint"
         aria-hidden="true"
       />
-      <Input {...props} className={cn(listFilterControlClass, "pl-9", props.className)} />
+      <Input {...props} className={cn(listFilterControlClass, "pl-9", className)} />
     </div>
   );
 }
@@ -66,10 +66,7 @@ export function PrimaryNewButton({
 }: ButtonProps & { children: ReactNode }) {
   return (
     <Button
-      className={cn(
-        "h-10 rounded-lg bg-[#14452F] px-4 text-sm font-medium text-[#ffffff] hover:bg-[#165239]",
-        className,
-      )}
+      className={cn("h-9 rounded-lg px-3.5 text-sm font-medium", className)}
       {...props}
     >
       <Plus className="size-4" aria-hidden="true" />
@@ -103,8 +100,8 @@ export function MobileListCard({
     <button
       type="button"
       className={cn(
-        "w-full rounded-xl border border-[#E2E8F0] bg-[#ffffff] p-4 text-left shadow-[0_1px_2px_rgb(15_23_42/0.04)]",
-        "transition-colors hover:border-[#14452F]/25 hover:bg-[#F8FAFC]/60",
+        "w-full cursor-pointer rounded-xl border border-border/90 bg-surface p-4 text-left shadow-card",
+        "transition-all duration-150 hover:border-accent/35 hover:shadow-card-hover active:scale-[0.99]",
         className,
       )}
       {...props}

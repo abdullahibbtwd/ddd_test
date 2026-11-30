@@ -31,6 +31,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -231,7 +232,9 @@ function ProductsPage() {
         </Select>
       </ListToolbar>
 
-      {items.length === 0 && !listQuery.isLoading ? (
+      {listQuery.isLoading ? (
+        <TableSkeleton rows={6} cols={5} label={t("empty")} />
+      ) : items.length === 0 ? (
         <EmptyState message={t("empty")} />
       ) : (
         <ResponsiveList
@@ -254,14 +257,14 @@ function ProductsPage() {
                     data-testid={`product-row-${item.id}`}
                     onClick={() => openEdit(item)}
                   >
-                    <TableCell className="font-medium text-[#0F172A]">{item.name}</TableCell>
+                    <TableCell className="font-medium text-ink">{item.name}</TableCell>
                     <TableCell className="max-w-[220px] truncate text-ink-muted">
                       {item.activeSubstances.join(", ") || "—"}
                     </TableCell>
                     <TableCell>
                       <SoftPill>{t(`formulations.${item.formulation}` as const)}</SoftPill>
                     </TableCell>
-                    <TableCell>{item.permitNumber ?? "—"}</TableCell>
+                    <TableCell className="font-mono text-xs text-ink-muted">{item.permitNumber ?? "—"}</TableCell>
                     <TableCell>{item.archived ? t("archived") : "—"}</TableCell>
                   </TableRow>
                 ))}

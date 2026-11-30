@@ -104,21 +104,21 @@ test("capture subscription tab screenshots at 1440 and 390", async ({ page }, te
   await shot("subscription-form-390.png", 390, 844);
 
   await form.locator('input[type="number"]').fill("55");
-  await form.locator('input[type="date"]').first().fill("2020-01-01");
+  await form.locator('input[inputmode="numeric"]').first().fill("01/01/2020");
   await form.getByRole("button", { name: "Запази" }).click();
   await expect(drawer.getByTestId("subscription-current")).toBeVisible({ timeout: 15_000 });
   await shot("subscription-current-1440.png", 1440, 900);
   await shot("subscription-current-390.png", 390, 844);
 
   await drawer.getByRole("button", { name: "Прекрати абонамента" }).click();
-  await page.getByRole("alertdialog").locator('input[type="date"]').fill("2025-12-31");
+  await page.getByRole("alertdialog").locator('input[inputmode="numeric"]').fill("31/12/2025");
   await page.getByRole("alertdialog").getByRole("button", { name: "Прекрати" }).click();
   await expect(drawer.getByTestId("subscription-empty")).toBeVisible({ timeout: 15_000 });
 
   await drawer.getByRole("button", { name: "Нов абонамент" }).click();
   const form2 = drawer.getByTestId("subscription-form");
   await form2.locator('input[type="number"]').fill("70");
-  await form2.locator('input[type="date"]').first().fill("2026-01-01");
+  await form2.locator('input[inputmode="numeric"]').first().fill("01/01/2026");
   await form2.getByRole("button", { name: "Запази" }).click();
   await expect(drawer.getByTestId("subscription-current")).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByTestId("subscription-history")).toBeVisible();

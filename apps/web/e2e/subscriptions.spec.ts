@@ -103,7 +103,7 @@ test.describe("subscriptions", () => {
       const form = edit.getByTestId("subscription-form");
       await expect(form).toBeVisible();
       await form.locator('input[type="number"]').fill("55");
-      await form.locator('input[type="date"]').first().fill("2020-01-01");
+      await form.locator('input[inputmode="numeric"]').first().fill("01/01/2020");
       await form.getByRole("button", { name: "Запази" }).click();
       await expect(edit.getByTestId("subscription-current")).toBeVisible({ timeout: 15_000 });
 
@@ -111,7 +111,7 @@ test.describe("subscriptions", () => {
       await edit.getByRole("button", { name: "Прекрати абонамента" }).click();
       const endDialog = page.getByRole("alertdialog");
       await expect(endDialog).toBeVisible();
-      await endDialog.locator('input[type="date"]').fill("2025-12-31");
+      await endDialog.locator('input[inputmode="numeric"]').fill("31/12/2025");
       await endDialog.getByRole("button", { name: "Прекрати" }).click();
       await expect(edit.getByTestId("subscription-empty")).toBeVisible({ timeout: 15_000 });
       await expect(edit.getByTestId("subscription-history")).toBeVisible();
@@ -120,14 +120,14 @@ test.describe("subscriptions", () => {
       await edit.getByRole("button", { name: "Нов абонамент" }).click();
       const form2 = edit.getByTestId("subscription-form");
       await form2.locator('input[type="number"]').fill("60");
-      await form2.locator('input[type="date"]').first().fill("2020-06-01");
+      await form2.locator('input[inputmode="numeric"]').first().fill("01/06/2020");
       await form2.getByRole("button", { name: "Запази" }).click();
       await expect(
         edit.getByText(/вече има абонамент, който се припокрива/),
       ).toBeVisible({ timeout: 10_000 });
 
       // Valid new subscription after the ended one
-      await form2.locator('input[type="date"]').first().fill("2026-01-01");
+      await form2.locator('input[inputmode="numeric"]').first().fill("01/01/2026");
       await form2.getByRole("button", { name: "Запази" }).click();
       await expect(edit.getByTestId("subscription-current")).toBeVisible({ timeout: 15_000 });
       await expect(edit.getByTestId("subscription-history")).toBeVisible();

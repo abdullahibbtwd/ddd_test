@@ -60,6 +60,13 @@
   "batchIssued": "Издадени: {{count}}",
   "batchFailed": "Неуспешни: {{count}}",
   "batchSelectAll": "Избери всички",
+  "filters": {
+    "status": "Статус",
+    "statusAll": "Всички",
+    "statusDraft": "Чернови",
+    "statusIssued": "Издадени",
+    "statusOther": "Други (анулирани)"
+  },
   "columns": {
     "number": "Номер",
     "client": "Клиент",

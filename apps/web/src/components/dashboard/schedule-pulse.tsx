@@ -1,7 +1,9 @@
 import { ScheduleStatus, type ScheduleStatus as ScheduleStatusT } from "@ddcrm/shared";
 import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const PULSE_STATUSES = [
@@ -13,20 +15,20 @@ const PULSE_STATUSES = [
   ScheduleStatus.ON_DEMAND,
 ] as const;
 
-/** Soft fills matched to Task 14 schedule status tokens. */
+/** Cohesive forest-to-slate tonal palette with muted semantic accents. */
 const BAR: Record<
   (typeof PULSE_STATUSES)[number],
-  { fill: string; track: string; text: string }
+  { fill: string; text: string }
 > = {
-  SERVICED: { fill: "#2F6B4F", track: "#E6EFE9", text: "#14452F" },
-  UPCOMING: { fill: "#C48A1A", track: "#F8EED7", text: "#8A5A12" },
-  OVERDUE: { fill: "#9B3B3B", track: "#F5E1E1", text: "#9B3B3B" },
-  NOT_STARTED: { fill: "#94A3B8", track: "#EEF0F3", text: "#475569" },
-  ENDED: { fill: "#64748B", track: "#EEF0F3", text: "#475569" },
-  ON_DEMAND: { fill: "#788396", track: "#EEF0F3", text: "#475569" },
+  SERVICED: { fill: "#14452F", text: "#14452F" },
+  UPCOMING: { fill: "#4A7C66", text: "#2F6B4F" },
+  OVERDUE: { fill: "#A94442", text: "#9B3B3B" },
+  NOT_STARTED: { fill: "#94A3B8", text: "#475569" },
+  ENDED: { fill: "#64748B", text: "#475569" },
+  ON_DEMAND: { fill: "#CBD5E1", text: "#64748B" },
 };
 
-const CHART_H = 140;
+const CHART_H = 132;
 
 export function SchedulePulse({
   counts,
@@ -47,71 +49,74 @@ export function SchedulePulse({
   const max = Math.max(...columns.map((c) => c.count), 1);
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0]/80 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-      <div className="mb-5 flex items-baseline justify-between gap-3">
-        <h2 className="type-section">{t("sections.thisMonth")}</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("sections.thisMonth")}</CardTitle>
         <Link
           to="/month"
-          className="text-sm font-medium text-[#14452F] no-underline hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-accent no-underline hover:underline"
         >
           {t("schedule.totalSites", { count: totalSites })}
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
-      </div>
+      </CardHeader>
 
-      {columns.length === 0 ? (
-        <p className="text-sm text-[#64748B]">{t("empty")}</p>
-      ) : (
-        <ul
-          className="flex items-end justify-between gap-2 sm:gap-3"
-          role="list"
-          style={{ minHeight: CHART_H + 52 }}
-        >
-          {columns.map(({ status, count }) => {
-            const colors = BAR[status];
-            const barH = Math.max(Math.round((count / max) * CHART_H), 8);
-            const dimmed = hover !== null && hover !== status;
+      <CardContent>
+        {columns.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t("empty")}</p>
+        ) : (
+          <ul
+            className="flex items-end justify-between gap-2.5 sm:gap-4"
+            role="list"
+            style={{ minHeight: CHART_H + 54 }}
+          >
+            {columns.map(({ status, count }) => {
+              const colors = BAR[status];
+              const barH = Math.max(Math.round((count / max) * (CHART_H - 8)), 8);
+              const dimmed = hover !== null && hover !== status;
 
-            return (
-              <li key={status} className="min-w-0 flex-1">
-                <Link
-                  to="/month"
-                  onMouseEnter={() => setHover(status)}
-                  onMouseLeave={() => setHover(null)}
-                  className={cn(
-                    "group flex flex-col items-center gap-2 no-underline transition-opacity hover:no-underline",
-                    dimmed && "opacity-40",
-                  )}
-                >
-                  <span
-                    className="text-sm font-semibold tabular-nums"
-                    style={{ color: colors.text }}
-                  >
-                    {count}
-                  </span>
-
-                  <span
-                    className="flex w-full max-w-[3.25rem] items-end justify-center border-b border-[#E2E8F0]"
-                    style={{ height: CHART_H }}
-                    aria-hidden="true"
+              return (
+                <li key={status} className="min-w-0 flex-1">
+                  <Link
+                    to="/month"
+                    onMouseEnter={() => setHover(status)}
+                    onMouseLeave={() => setHover(null)}
+                    className={cn(
+                      "group flex flex-col items-center gap-2 no-underline transition-opacity hover:no-underline",
+                      dimmed && "opacity-40",
+                    )}
                   >
                     <span
-                      className="w-full rounded-t-md transition-[height] duration-500 ease-out"
-                      style={{
-                        height: barH,
-                        backgroundColor: colors.fill,
-                      }}
-                    />
-                  </span>
+                      className="text-sm font-semibold tabular-nums"
+                      style={{ color: colors.text }}
+                    >
+                      {count}
+                    </span>
 
-                  <span className="w-full truncate text-center text-[11px] leading-tight text-[#64748B] group-hover:text-[#0F172A] sm:text-xs">
-                    {tm(`tiles.${status}`)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+                    <span
+                      className="flex w-full max-w-[3.25rem] items-end justify-center rounded-lg border border-border/50 bg-surface-muted p-1"
+                      style={{ height: CHART_H }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="w-full rounded-md transition-[height] duration-500 ease-out"
+                        style={{
+                          height: barH,
+                          backgroundColor: colors.fill,
+                        }}
+                      />
+                    </span>
+
+                    <span className="w-full truncate text-center text-[11px] leading-tight font-medium text-ink-muted group-hover:text-ink sm:text-xs">
+                      {tm(`tiles.${status}`)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

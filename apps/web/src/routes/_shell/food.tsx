@@ -30,6 +30,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -380,7 +381,7 @@ function FoodPage() {
             <Input value={cadenceMonths} onChange={(e) => setCadenceMonths(e.target.value)} />
           </FormField>
           <FormField label={t("fields.nextDueAt")}>
-            <Input type="date" value={nextDueAt} onChange={(e) => setNextDueAt(e.target.value)} />
+            <DateInput value={nextDueAt} onChange={setNextDueAt} />
           </FormField>
           <Button type="button" onClick={() => void handleCreateSchedule()}>
             {t("save")}
@@ -429,11 +430,7 @@ function FoodPage() {
             </Select>
           </FormField>
           <FormField label={t("fields.collectedAt")}>
-            <Input
-              type="date"
-              value={collectedAt}
-              onChange={(e) => setCollectedAt(e.target.value)}
-            />
+            <DateInput value={collectedAt} onChange={setCollectedAt} />
           </FormField>
           <FormField label={t("fields.sampleDescription")}>
             <Textarea

@@ -22,19 +22,22 @@ import { isApiRequestError } from "@/api/mutator";
 import { CheckboxGroup } from "@/components/checkbox-group";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
+import { FormField } from "@/components/form-field";
 import {
   ListSearchInput,
+  ListToolbar,
   listFilterControlClass,
   MobileListCard,
   PrimaryNewButton,
   ResponsiveList,
-  SoftPill,
 } from "@/components/list-chrome";
-import { FormField } from "@/components/form-field";
 import { Pagination } from "@/components/pagination";
-import { StatusBadge } from "@/components/status-badge";
+import {
+  ActiveStatusPill,
+  RolePill,
+  SettingsEmptyPanel,
+  SettingsLoadingRows,
+} from "@/components/settings-chrome";
 import { TemporaryPasswordDialog } from "@/components/temporary-password-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -248,13 +251,7 @@ function UsersSettingsPage() {
 
   return (
     <div>
-      <FilterBar
-        trailing={
-          <PrimaryNewButton onClick={() => setDrawerTarget({ mode: "create" })}>
-            {t("newUser")}
-          </PrimaryNewButton>
-        }
-      >
+      <ListToolbar className="mb-5 sm:items-center">
         <ListSearchInput
           aria-label={t("filters.search")}
           id="users-search"
@@ -272,7 +269,10 @@ function UsersSettingsPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label={t("filters.role")} className={cn(listFilterControlClass, "w-full sm:w-44")}>
+          <SelectTrigger
+            aria-label={t("filters.role")}
+            className={cn(listFilterControlClass, "w-full sm:w-44")}
+          >
             <SelectValue placeholder={t("filters.roleAll")} />
           </SelectTrigger>
           <SelectContent>
@@ -291,7 +291,10 @@ function UsersSettingsPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label={t("filters.status")} className={cn(listFilterControlClass, "w-full sm:w-40")}>
+          <SelectTrigger
+            aria-label={t("filters.status")}
+            className={cn(listFilterControlClass, "w-full sm:w-40")}
+          >
             <SelectValue placeholder={t("filters.statusAll")} />
           </SelectTrigger>
           <SelectContent>
@@ -307,7 +310,10 @@ function UsersSettingsPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label={t("filters.area")} className={cn(listFilterControlClass, "w-full sm:w-44")}>
+          <SelectTrigger
+            aria-label={t("filters.area")}
+            className={cn(listFilterControlClass, "w-full sm:w-44")}
+          >
             <SelectValue placeholder={t("filters.areaAll")} />
           </SelectTrigger>
           <SelectContent>
@@ -319,96 +325,140 @@ function UsersSettingsPage() {
             ))}
           </SelectContent>
         </Select>
-      </FilterBar>
+        <div className="sm:ml-auto">
+          <PrimaryNewButton onClick={() => setDrawerTarget({ mode: "create" })}>
+            {t("newUser")}
+          </PrimaryNewButton>
+        </div>
+      </ListToolbar>
 
       {isLoading ? (
-        <p className="text-sm text-ink-muted">{t("empty")}</p>
-      ) : isError ? (
-        <EmptyState message={t("empty")} />
-      ) : items.length === 0 ? (
-        <EmptyState message={t("empty")} />
+        <SettingsLoadingRows label={t("empty")} />
+      ) : isError || items.length === 0 ? (
+        <SettingsEmptyPanel>
+          <p className="text-sm text-[#64748B]">{t("empty")}</p>
+          <PrimaryNewButton className="mt-4" onClick={() => setDrawerTarget({ mode: "create" })}>
+            {t("newUser")}
+          </PrimaryNewButton>
+        </SettingsEmptyPanel>
       ) : (
         <>
           <ResponsiveList
             table={
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.name")}</TableHead>
-                <TableHead>{t("columns.role")}</TableHead>
-                <TableHead>{t("columns.areas")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("columns.phone")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("columns.lastLogin")}</TableHead>
-                <TableHead>{t("columns.status")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((row) => (
-                <TableRow
-                  key={row.id}
-                  interactive
-                  onClick={() => setDrawerTarget({ mode: "edit", item: row })}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setDrawerTarget({ mode: "edit", item: row });
-                    }
-                  }}
-                  tabIndex={0}
-                  role="button"
-                >
-                  <TableCell>
-                    <span className="block font-medium">{row.name}</span>
-                    <span className="block text-xs text-ink-muted">{row.email}</span>
-                  </TableCell>
-                  <TableCell>
-                      <SoftPill>{t(`roles.${row.role}`)}</SoftPill>
-                    </TableCell>
-                  <TableCell>{areasCellLabel(row, t)}</TableCell>
-                  <TableCell numeric className="hidden sm:table-cell">
-                    {formatPhoneCell(row.phone, t("emDash"))}
-                  </TableCell>
-                  <TableCell numeric className="hidden sm:table-cell">
-                    {formatLastLogin(row.lastLoginAt, t("emDash"))}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
-                      {row.isActive ? t("status.active") : t("status.inactive")}
-                    </StatusBadge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              <Table className="min-w-[44rem]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>{t("columns.name")}</TableHead>
+                    <TableHead>{t("columns.role")}</TableHead>
+                    <TableHead>{t("columns.areas")}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t("columns.phone")}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t("columns.lastLogin")}</TableHead>
+                    <TableHead className="text-center">{t("columns.status")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      interactive
+                      onClick={() => setDrawerTarget({ mode: "edit", item: row })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setDrawerTarget({ mode: "edit", item: row });
+                        }
+                      }}
+                      tabIndex={0}
+                      role="button"
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-xs font-semibold text-[#475569]"
+                            aria-hidden="true"
+                          >
+                            {row.name
+                              .split(/\s+/)
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((p) => p[0]?.toUpperCase() ?? "")
+                              .join("")}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-[#0F172A]">
+                              {row.name}
+                            </span>
+                            <span className="block truncate text-xs text-[#64748B]">
+                              {row.email}
+                            </span>
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <RolePill role={row.role}>{t(`roles.${row.role}`)}</RolePill>
+                      </TableCell>
+                      <TableCell className="text-[#475569]">{areasCellLabel(row, t)}</TableCell>
+                      <TableCell numeric className="hidden text-[#475569] sm:table-cell">
+                        {formatPhoneCell(row.phone, t("emDash"))}
+                      </TableCell>
+                      <TableCell numeric className="hidden text-[#64748B] sm:table-cell">
+                        {formatLastLogin(row.lastLoginAt, t("emDash"))}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <ActiveStatusPill
+                          active={row.isActive}
+                          activeLabel={t("status.active")}
+                          inactiveLabel={t("status.inactive")}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             }
             cards={
-            <ul className="space-y-3">
-              {items.map((row) => (
-                <li key={row.id}>
-                  <MobileListCard onClick={() => setDrawerTarget({ mode: "edit", item: row })}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-[#0F172A]">{row.name}</p>
-                        <p className="truncate text-xs text-ink-muted">{row.email}</p>
+              <ul className="space-y-3">
+                {items.map((row) => (
+                  <li key={row.id}>
+                    <MobileListCard onClick={() => setDrawerTarget({ mode: "edit", item: row })}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-xs font-semibold text-[#475569]"
+                            aria-hidden="true"
+                          >
+                            {row.name
+                              .split(/\s+/)
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((p) => p[0]?.toUpperCase() ?? "")
+                              .join("")}
+                          </span>
+                          <span className="min-w-0">
+                            <p className="truncate font-semibold text-[#0F172A]">{row.name}</p>
+                            <p className="truncate text-xs text-[#64748B]">{row.email}</p>
+                          </span>
+                        </div>
+                        <ActiveStatusPill
+                          active={row.isActive}
+                          activeLabel={t("status.active")}
+                          inactiveLabel={t("status.inactive")}
+                        />
                       </div>
-                      <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
-                        {row.isActive ? t("status.active") : t("status.inactive")}
-                      </StatusBadge>
-                    </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <SoftPill>{t(`roles.${row.role}`)}</SoftPill>
-                      <span className="truncate text-xs text-[#64748B]">
-                        {areasCellLabel(row, t)}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-3 text-xs tabular-nums text-[#94A3B8]">
-                      <span>{formatPhoneCell(row.phone, t("emDash"))}</span>
-                      <span>{formatLastLogin(row.lastLoginAt, t("emDash"))}</span>
-                    </div>
-                  </MobileListCard>
-                </li>
-              ))}
-            </ul>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <RolePill role={row.role}>{t(`roles.${row.role}`)}</RolePill>
+                        <span className="truncate text-xs text-[#64748B]">
+                          {areasCellLabel(row, t)}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-3 text-xs tabular-nums text-[#94A3B8]">
+                        <span>{formatPhoneCell(row.phone, t("emDash"))}</span>
+                        <span>{formatLastLogin(row.lastLoginAt, t("emDash"))}</span>
+                      </div>
+                    </MobileListCard>
+                  </li>
+                ))}
+              </ul>
             }
           />
           <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />

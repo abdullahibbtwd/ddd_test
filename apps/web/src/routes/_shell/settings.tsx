@@ -2,7 +2,12 @@ import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "
 import { useTranslation } from "react-i18next";
 import { Can } from "@/auth/ability";
 import { PageHeader } from "@/components/page-header";
+import {
+  SETTINGS_TAB_ICONS,
+  type SettingsTabId,
+} from "@/components/settings-chrome";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_shell/settings")({
   beforeLoad: ({ location }) => {
@@ -21,7 +26,7 @@ function SettingsLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  const tab = pathname.includes("/settings/areas")
+  const tab: SettingsTabId = pathname.includes("/settings/areas")
     ? "areas"
     : pathname.includes("/settings/site-types")
       ? "site-types"
@@ -29,9 +34,19 @@ function SettingsLayout() {
         ? "audit"
         : "users";
 
+  const description =
+    tab === "users"
+      ? tUsers("description")
+      : tab === "areas"
+        ? tAreas("description")
+        : tab === "site-types"
+          ? tSites("types.description")
+          : tAudit("description");
+
   return (
-    <div>
-      <PageHeader title={tAudit("title")} />
+    <div className="space-y-5">
+      <PageHeader title={tAudit("title")} description={description} />
+
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -41,24 +56,48 @@ function SettingsLayout() {
           else if (value === "audit") void navigate({ to: "/settings/audit" });
         }}
       >
-        <TabsList>
+        <TabsList
+          className={cn(
+            "h-auto w-full flex-wrap justify-start gap-1 overflow-x-auto border-0 bg-[#F1F5F9] p-1 sm:w-auto sm:flex-nowrap",
+            "rounded-xl",
+          )}
+        >
           <Can I="manage" a="User">
-            <TabsTrigger value="users">{tUsers("tab")}</TabsTrigger>
+            <SettingsTabTrigger value="users" label={tUsers("tab")} />
           </Can>
           <Can I="manage" a="Area">
-            <TabsTrigger value="areas">{tAreas("tab")}</TabsTrigger>
+            <SettingsTabTrigger value="areas" label={tAreas("tab")} />
           </Can>
           <Can I="manage" a="SiteType">
-            <TabsTrigger value="site-types">{tSites("tab")}</TabsTrigger>
+            <SettingsTabTrigger value="site-types" label={tSites("tab")} />
           </Can>
           <Can I="read" a="AuditLog">
-            <TabsTrigger value="audit">{tAudit("tab")}</TabsTrigger>
+            <SettingsTabTrigger value="audit" label={tAudit("tab")} />
           </Can>
         </TabsList>
       </Tabs>
-      <div className="pt-4">
+
+      <div>
         <Outlet />
       </div>
     </div>
+  );
+}
+
+function SettingsTabTrigger({ value, label }: { value: SettingsTabId; label: string }) {
+  const Icon = SETTINGS_TAB_ICONS[value];
+  return (
+    <TabsTrigger
+      value={value}
+      className={cn(
+        "h-9 gap-2 rounded-lg border-0 border-b-0 px-3.5 text-sm font-medium text-[#64748B]",
+        "hover:text-[#0F172A]",
+        "data-[state=active]:border-transparent data-[state=active]:bg-[#ffffff]",
+        "data-[state=active]:text-[#0F172A] data-[state=active]:shadow-[0_1px_2px_rgb(15_23_42/0.08)]",
+      )}
+    >
+      <Icon className="size-4 shrink-0 opacity-80" aria-hidden="true" />
+      {label}
+    </TabsTrigger>
   );
 }

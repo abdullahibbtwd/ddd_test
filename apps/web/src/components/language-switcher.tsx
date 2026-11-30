@@ -50,7 +50,7 @@ export function LanguageSwitcher({
             className={cn(
               "w-auto gap-1.5 shadow-none",
               navbar
-                ? "h-9 rounded-lg border-transparent bg-transparent px-3 text-sm font-medium text-[#334155] hover:bg-[#F1F5F9] focus-visible:border-[#E2E8F0] focus-visible:outline-accent"
+                ? "h-9 rounded-lg border-transparent bg-transparent px-2.5 text-[13px] font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink focus-visible:border-border focus-visible:outline-accent"
                 : "h-8 rounded-full border-border bg-surface px-3 text-xs font-medium text-ink focus-visible:border-accent focus-visible:outline-accent",
             )}
           >

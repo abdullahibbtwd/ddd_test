@@ -16,7 +16,9 @@
     "certsExpiring": "Certificates ≤ 7 days",
     "agreementsExpiring": "Agreements ≤ 7 days",
     "foodDue": "Food schedules due",
-    "unreadNotifications": "Unread notifications"
+    "unreadNotifications": "Unread notifications",
+    "allClear": "All clear",
+    "needsAttention": "Needs attention"
   },
   "actions": {
     "newInvoice": "New invoice",

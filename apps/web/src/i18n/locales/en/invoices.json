@@ -60,6 +60,13 @@
   "batchIssued": "Issued: {{count}}",
   "batchFailed": "Failed: {{count}}",
   "batchSelectAll": "Select all",
+  "filters": {
+    "status": "Status",
+    "statusAll": "All",
+    "statusDraft": "Draft",
+    "statusIssued": "Issued",
+    "statusOther": "Other (cancelled)"
+  },
   "columns": {
     "number": "Number",
     "client": "Client",

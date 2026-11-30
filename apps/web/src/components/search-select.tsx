@@ -1,3 +1,4 @@
+import { Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -21,10 +22,7 @@ export type SearchSelectProps = {
   className?: string;
 };
 
-/**
- * Lightweight search + pick list. The one allowed new shared component for Sites
- * besides the Leaflet map.
- */
+/** Lightweight searchable pick list with rounded popover and clear action. */
 export function SearchSelect({
   value,
   displayLabel,
@@ -60,50 +58,77 @@ export function SearchSelect({
 
   return (
     <div ref={rootRef} className={cn("relative", className)}>
-      <Input
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        disabled={disabled}
-        placeholder={placeholder}
-        value={open || !value ? query : shown}
-        onFocus={() => {
-          setOpen(true);
-          if (value && displayLabel) setQuery("");
-        }}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          if (value) onChange(null, null);
-          setOpen(true);
-        }}
-      />
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-faint"
+          aria-hidden="true"
+        />
+        <Input
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          disabled={disabled}
+          placeholder={placeholder}
+          value={open || !value ? query : shown}
+          className={cn("pl-9", value && !disabled && "pr-8")}
+          onFocus={() => {
+            setOpen(true);
+            if (value && displayLabel) setQuery("");
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (value) onChange(null, null);
+            setOpen(true);
+          }}
+        />
+        {value && !disabled ? (
+          <button
+            type="button"
+            onClick={() => {
+              onChange(null, null);
+              setQuery("");
+            }}
+            className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-subtle hover:text-ink"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+
       {open && !disabled ? (
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto border border-border bg-surface py-1 shadow-overlay"
+          className="absolute z-20 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-border bg-surface p-1 shadow-overlay"
         >
           {loading ? (
-            <li className="px-3 py-2 text-sm text-ink-muted" aria-busy="true">
+            <li className="px-3 py-2.5 text-sm text-ink-muted" aria-busy="true">
               {emptyMessage ?? "\u2026"}
             </li>
           ) : options.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-ink-muted">{emptyMessage}</li>
+            <li className="px-3 py-2.5 text-sm text-ink-muted">{emptyMessage}</li>
           ) : (
             options.map((opt) => (
               <li key={opt.id} role="option" aria-selected={opt.id === value}>
                 <button
                   type="button"
-                  className="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-accent-tint"
+                  className={cn(
+                    "flex w-full cursor-pointer flex-col items-start rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                    opt.id === value
+                      ? "bg-accent-tint/60 font-medium text-ink"
+                      : "hover:bg-surface-muted",
+                  )}
                   onClick={() => {
                     onChange(opt.id, opt);
                     setQuery("");
                     setOpen(false);
                   }}
                 >
-                  <span>{opt.label}</span>
+                  <span className="truncate font-medium text-ink">{opt.label}</span>
                   {opt.sublabel ? (
-                    <span className="font-mono text-xs text-ink-muted">{opt.sublabel}</span>
+                    <span className="mt-0.5 truncate font-mono text-xs text-ink-muted">
+                      {opt.sublabel}
+                    </span>
                   ) : null}
                 </button>
               </li>

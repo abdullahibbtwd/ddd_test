@@ -3,31 +3,39 @@
 
 /* ------------------------------------------------------------------
    DD CRM design tokens (CSS-first, Tailwind v4).
-   Light theme only. No dark mode, no gradients, no glow.
-   Shadows exist ONLY for drawer / dialogs (--shadow-overlay).
+   Light theme only. Crisp forest-green accent + cool slate neutrals.
    Accent is reserved for: primary buttons, active nav, focus rings, links.
    ------------------------------------------------------------------ */
 
 :root {
-  --bg: #f6f7f8;
+  --bg: #f1f5f7;
   --surface: #ffffff;
-  --border: #e5e7eb;
-  --ink: #111827;
-  --ink-muted: #6b7280;
+  --surface-muted: #f8fafc;
+  --surface-subtle: #e9eef2;
+  --border: #dfe5ec;
+  --border-subtle: #eef2f6;
+  --ink: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --ink-faint: #94a3b8;
 
-  --accent: #1f6f54;
-  --accent-hover: #185a44;
+  --accent: #14452f;
+  --accent-hover: #165239;
   --accent-tint: #e8f1ed;
+  --accent-bright: #6bbf8a;
   --on-accent: #ffffff;
 
-  --ok-bg: #e6efe9;
-  --ok-ink: #2f6b4f;
-  --warn-bg: #f8eed7;
-  --warn-ink: #8a5a12;
-  --bad-bg: #f5e1e1;
-  --bad-ink: #9b3b3b;
-  --neutral-bg: #eef0f3;
-  --neutral-ink: #4b5563;
+  --sidebar: #14452f;
+  --sidebar-border: #0e3322;
+
+  --ok-bg: #ecfdf5;
+  --ok-ink: #047857;
+  --warn-bg: #fffbeb;
+  --warn-ink: #b45309;
+  --bad-bg: #fef2f2;
+  --bad-ink: #b91c1c;
+  --neutral-bg: #f1f5f9;
+  --neutral-ink: #475569;
 }
 
 @theme inline {
@@ -39,13 +47,21 @@
   --color-current: currentColor;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-subtle: var(--surface-subtle);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
   --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-tint: var(--accent-tint);
+  --color-accent-bright: var(--accent-bright);
   --color-on-accent: var(--on-accent);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-border: var(--sidebar-border);
   --color-ok-bg: var(--ok-bg);
   --color-ok-ink: var(--ok-ink);
   --color-warn-bg: var(--warn-bg);
@@ -55,7 +71,7 @@
   --color-neutral-bg: var(--neutral-bg);
   --color-neutral-ink: var(--neutral-ink);
 
-  /* 6px inputs / buttons / tables, 8px drawer / dialogs */
+  /* 6px controls, 8px panels */
   --radius-control: 6px;
   --radius-panel: 8px;
 
@@ -63,8 +79,10 @@
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --font-brand: "Outfit Variable", "Inter Variable", system-ui, sans-serif;
 
-  /* Drawer & dialogs only. */
-  --shadow-overlay: 0 8px 28px rgb(17 24 39 / 0.14);
+  /* Layered surface & overlay elevation. */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 0 0 1px rgb(15 23 42 / 0.02);
+  --shadow-card-hover: 0 10px 24px -6px rgb(15 23 42 / 0.08), 0 2px 6px -1px rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 12px 32px rgb(15 23 42 / 0.14);
 
   --animate-overlay-in: overlay-in 140ms ease-out;
   --animate-overlay-out: overlay-out 120ms ease-in;
@@ -116,6 +134,17 @@
   to {
     opacity: 0;
     transform: translate(-50%, -48%);
+  }
+}
+
+@keyframes report-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

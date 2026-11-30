@@ -196,16 +196,16 @@ export function NotificationBell() {
         aria-haspopup="dialog"
         data-testid="notification-bell"
         className={cn(
-          "relative text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]",
-          open && "bg-[#F1F5F9] text-[#0F172A]",
+          "relative text-ink-muted hover:bg-surface-subtle hover:text-ink",
+          open && "bg-surface-subtle text-ink",
         )}
         onClick={toggle}
       >
-        <Bell className="size-[1.15rem]" />
+        <Bell className="size-[1.1rem]" />
         {total > 0 ? (
           <span
             data-testid="notification-bell-count"
-            className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C48A1A] px-1 text-[10px] font-semibold text-[#ffffff] tabular-nums ring-2 ring-[#ffffff]"
+            className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C48A1A] px-1 text-[10px] font-semibold text-[#ffffff] tabular-nums ring-2 ring-surface"
           >
             {total > 99 ? "99+" : total}
           </span>
@@ -230,7 +230,7 @@ export function NotificationBell() {
           data-testid="notification-popover"
           role="dialog"
           aria-labelledby={titleId}
-          className="absolute right-0 z-40 mt-2 w-[22.5rem] overflow-hidden rounded-xl border border-[#E2E8F0]/90 bg-[#ffffff] shadow-[0_12px_40px_rgb(15_23_42/0.12)]"
+          className="absolute right-0 z-40 mt-2 w-[22.5rem] overflow-hidden rounded-xl border border-border bg-surface shadow-overlay"
         >
           {renderFeed({ showHeader: true })}
         </div>

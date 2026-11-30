@@ -16,7 +16,9 @@
     "certsExpiring": "Сертификати ≤ 7 дни",
     "agreementsExpiring": "Договори ≤ 7 дни",
     "foodDue": "Графици храни",
-    "unreadNotifications": "Непрочетени известия"
+    "unreadNotifications": "Непрочетени известия",
+    "allClear": "Без просрочия",
+    "needsAttention": "Изисква внимание"
   },
   "actions": {
     "newInvoice": "Нова фактура",

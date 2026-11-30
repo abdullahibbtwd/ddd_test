@@ -310,7 +310,7 @@ function OfficeActions() {
   const { t } = useTranslation("dashboard");
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button asChild className="bg-[#14452F] hover:bg-[#165239]">
+      <Button asChild>
         <Link to="/invoices/new">{t("actions.newInvoice")}</Link>
       </Button>
       <Button asChild variant="secondary">
@@ -350,7 +350,7 @@ function AdminDashboard() {
   }, [data.health, t]);
 
   return (
-    <div className="space-y-8" data-testid="dashboard-admin">
+    <div className="space-y-6" data-testid="dashboard-admin">
       <PageHeader title={t("title")} />
       <TodayStrip
         overdueCount={data.overdueCount}
@@ -361,15 +361,13 @@ function AdminDashboard() {
         unreadCount={data.unreadCount}
         showUnread
       />
+      <CashPositionStrip {...data.cashTotals} />
       <SchedulePulse
         counts={data.summary.counts as Record<ScheduleStatusT, number>}
         totalSites={data.summary.totalSites}
       />
-      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-8">
-          <CashPositionStrip {...data.cashTotals} />
-          <AuditFeed items={data.auditItems} />
-        </div>
+      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
+        <AuditFeed items={data.auditItems} />
         <SystemHealthPanel checks={healthChecks} checkedAt={data.healthFetchedAt} />
       </div>
     </div>
@@ -381,7 +379,7 @@ function OfficeDashboard() {
   const data = useDashboardSharedQueries({ includeOfficeWidgets: true });
 
   return (
-    <div className="space-y-8" data-testid="dashboard-office">
+    <div className="space-y-6" data-testid="dashboard-office">
       <PageHeader title={t("title")} actions={<OfficeActions />} />
       <TodayStrip
         overdueCount={data.overdueCount}
@@ -392,6 +390,7 @@ function OfficeDashboard() {
         unreadCount={data.unreadCount}
         showUnread={false}
       />
+      <CashPositionStrip {...data.cashTotals} />
       <SchedulePulse
         counts={data.summary.counts as Record<ScheduleStatusT, number>}
         totalSites={data.summary.totalSites}

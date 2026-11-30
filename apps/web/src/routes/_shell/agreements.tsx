@@ -33,6 +33,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -49,6 +50,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
@@ -202,7 +204,9 @@ function AgreementsPage() {
         />
       </ListToolbar>
 
-      {items.length === 0 ? (
+      {listQuery.isLoading ? (
+        <TableSkeleton rows={5} cols={6} label={t("empty")} />
+      ) : items.length === 0 ? (
         <EmptyState message={t("empty")} />
       ) : (
         <ResponsiveList
@@ -225,16 +229,16 @@ function AgreementsPage() {
                 data-testid={`agreement-row-${item.id}`}
                 data-selected={search.agreementId === item.id ? "true" : undefined}
               >
-                <TableCell className="font-medium text-[#0F172A]">{item.clientName ?? t("emDash")}</TableCell>
+                <TableCell className="font-medium text-ink">{item.clientName ?? t("emDash")}</TableCell>
                 <TableCell>{item.siteName ?? t("emDash")}</TableCell>
-                <TableCell>{formatIsoDate(item.expiresAt)}</TableCell>
-                <TableCell numeric>{formatMoney(Number(item.contractValue))}</TableCell>
+                <TableCell className="num text-ink-muted">{formatIsoDate(item.expiresAt)}</TableCell>
+                <TableCell numeric className="num font-medium text-ink">{formatMoney(Number(item.contractValue))}</TableCell>
                 <TableCell>
                   <StatusBadge variant={statusVariant(item.status)}>
                     {t(`status.${item.status}`)}
                   </StatusBadge>
                 </TableCell>
-                <TableCell>
+                <TableCell className="text-right">
                   {item.storedStatus === AgreementStatus.ACTIVE ? (
                     <Button
                       type="button"
@@ -345,10 +349,10 @@ function AgreementsPage() {
             </Select>
           </FormField>
           <FormField label={t("fields.signedAt")}>
-            <Input type="date" value={signedAt} onChange={(e) => setSignedAt(e.target.value)} />
+            <DateInput value={signedAt} onChange={setSignedAt} />
           </FormField>
           <FormField label={t("fields.expiresAt")}>
-            <Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+            <DateInput value={expiresAt} onChange={setExpiresAt} />
           </FormField>
           <FormField label={t("fields.contractValue")}>
             <Input value={contractValue} onChange={(e) => setContractValue(e.target.value)} />

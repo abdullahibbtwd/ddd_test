@@ -1,5 +1,6 @@
 {
   "tab": "Areas",
+  "description": "Geographic territories used to scope field staff and sites.",
   "empty": "No areas.",
   "newArea": "New area",
   "filters": {

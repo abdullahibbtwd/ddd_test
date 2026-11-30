@@ -21,6 +21,23 @@
     "rateIncludesVat": "Сумата включва ДДС",
     "notes": "Бележки"
   },
+  "sections": {
+    "details": "Данни за посещението",
+    "team": "Екип",
+    "billing": "Сума и обобщение",
+    "siteContext": "Обект",
+    "selectSite": "Изберете обект",
+    "selectSiteHint": "Потърсете по име или адрес, за да запишете посещение."
+  },
+  "team": {
+    "searchPlaceholder": "Търсене на служител…",
+    "empty": "Няма намерени служители.",
+    "selectedCount": "{{count}} избрани"
+  },
+  "sitePicker": {
+    "placeholder": "Търсене на обект…",
+    "empty": "Няма намерени обекти."
+  },
   "treatmentTypes": {
     "INSECT_CONTROL": "Дезинсекция",
     "RODENT_CONTROL": "Дератизация",

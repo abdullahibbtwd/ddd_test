@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { MoneyAmount } from "@/components/dashboard/money-amount";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 function initials(name: string): string {
@@ -27,33 +29,40 @@ export function CashPositionStrip({
   ] as const;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-[#E2E8F0]/80 border-l-4 border-l-[#14452F] bg-[#ffffff] shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-      <div className="flex items-center justify-between border-b border-[#E2E8F0]/80 px-5 py-3">
-        <h2 className="type-section">{t("sections.cashPosition")}</h2>
+    <section className="overflow-hidden rounded-xl border border-sidebar-border bg-sidebar text-on-accent shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-[rgb(255_255_255/0.12)] px-5 py-3.5">
+        <h2 className="type-section text-[#ffffff]">{t("sections.cashPosition")}</h2>
         <Link
           to="/cash"
-          className="text-sm font-medium text-[#14452F] no-underline hover:underline"
+          aria-label={t("sections.cashPosition")}
+          className="flex size-7 items-center justify-center rounded-md text-[rgb(167_243_208/0.75)] no-underline transition-colors hover:bg-[rgb(255_255_255/0.1)] hover:text-[#ffffff] hover:no-underline"
         >
-          →
+          <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
-      <div className="grid divide-y divide-[#E2E8F0]/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {cells.map((cell) => (
-          <div key={cell.label} className="px-5 py-4">
-            <p className="text-xs font-medium text-[#64748B]">{cell.label}</p>
-            <div className="mt-1.5">
-              <MoneyAmount
-                amount={cell.value}
-                size="md"
-                majorClassName={cn(
-                  "emphasize" in cell && cell.emphasize && cell.value > 0
-                    ? "text-[#8A5A12]"
-                    : undefined,
-                )}
-              />
+      <div className="grid divide-y divide-[rgb(255_255_255/0.12)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {cells.map((cell) => {
+          const highlighted = "emphasize" in cell && cell.emphasize && cell.value > 0;
+          return (
+            <div
+              key={cell.label}
+              className={cn(
+                "px-5 py-4",
+                highlighted && "bg-[rgb(255_255_255/0.06)]",
+              )}
+            >
+              <p className="text-xs font-medium text-[rgb(167_243_208/0.75)]">{cell.label}</p>
+              <div className="mt-2">
+                <MoneyAmount
+                  amount={cell.value}
+                  size="lg"
+                  majorClassName={highlighted ? "text-accent-bright" : "text-[#ffffff]"}
+                  minorClassName="text-[rgb(167_243_208/0.7)]"
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -73,27 +82,28 @@ export function CashEmployeesList({
   const { t } = useTranslation("dashboard");
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0]/80 bg-[#ffffff] p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="type-section">{t("sections.cashByEmployee")}</h2>
+    <Card className="overflow-hidden">
+      <CardHeader>
+        <CardTitle>{t("sections.cashByEmployee")}</CardTitle>
         <Link
           to="/cash"
-          className="text-sm font-medium text-[#14452F] no-underline hover:underline"
+          aria-label={t("sections.cashByEmployee")}
+          className="flex size-7 items-center justify-center rounded-md text-ink-muted no-underline transition-colors hover:bg-surface-subtle hover:text-accent hover:no-underline"
         >
-          →
+          <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
-      </div>
+      </CardHeader>
       {employees.length === 0 ? (
-        <p className="text-sm text-[#64748B]">{t("empty")}</p>
+        <p className="p-5 text-sm text-ink-muted">{t("empty")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[28rem] text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#E2E8F0]/80 text-xs text-[#64748B]">
-                <th className="py-2 pr-3 font-medium">{t("cash.employee")}</th>
-                <th className="py-2 pr-3 text-right font-medium">{t("cash.collected")}</th>
-                <th className="py-2 pr-3 text-right font-medium">{t("cash.handedOver")}</th>
-                <th className="py-2 text-right font-medium">{t("cash.outstanding")}</th>
+            <thead className="bg-surface-muted">
+              <tr className="border-b border-border text-xs text-ink-muted">
+                <th className="px-5 py-2.5 font-medium">{t("cash.employee")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("cash.collected")}</th>
+                <th className="px-3 py-2.5 text-right font-medium">{t("cash.handedOver")}</th>
+                <th className="px-5 py-2.5 text-right font-medium">{t("cash.outstanding")}</th>
               </tr>
             </thead>
             <tbody>
@@ -102,36 +112,36 @@ export function CashEmployeesList({
                 return (
                   <tr
                     key={emp.employeeId}
-                    className="border-b border-[#E2E8F0]/60 last:border-0"
+                    className="border-b border-border/60 transition-colors last:border-0 hover:bg-surface-muted/80"
                   >
-                    <td className="py-2.5 pr-3">
+                    <td className="px-5 py-3">
                       <Link
                         to="/cash"
-                        className="flex items-center gap-2.5 text-[#0F172A] no-underline hover:no-underline"
+                        className="flex items-center gap-2.5 text-ink no-underline hover:no-underline"
                       >
-                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#E8F1ED] text-[10px] font-semibold text-[#14452F]">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted text-[11px] font-semibold text-ink-secondary">
                           {initials(emp.employeeName)}
                         </span>
                         <span className="truncate font-medium">{emp.employeeName}</span>
                       </Link>
                     </td>
-                    <td className="py-2.5 pr-3 text-right">
+                    <td className="px-3 py-3 text-right">
                       <MoneyAmount amount={emp.collected} size="sm" />
                     </td>
-                    <td className="py-2.5 pr-3 text-right">
+                    <td className="px-3 py-3 text-right">
                       <MoneyAmount amount={emp.handedOver} size="sm" />
                     </td>
-                    <td className="py-2.5 text-right">
+                    <td className="px-5 py-3 text-right">
                       <span
                         className={cn(
                           "inline-flex rounded-md px-2 py-0.5",
-                          hot && "bg-[#F8EED7]",
+                          hot && "bg-warn-bg ring-1 ring-inset ring-warn-ink/15",
                         )}
                       >
                         <MoneyAmount
                           amount={emp.outstanding}
                           size="sm"
-                          majorClassName={hot ? "text-[#8A5A12]" : undefined}
+                          majorClassName={hot ? "text-warn-ink" : undefined}
                         />
                       </span>
                     </td>
@@ -142,6 +152,6 @@ export function CashEmployeesList({
           </table>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -66,24 +66,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { buildDuplicateUiState } from "./-clients-duplicates";
 import { cn } from "@/lib/utils";
-
-function ClientStatusPill({ active, label }: { active: boolean; label: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-        active
-          ? "bg-[#ECFDF5] text-[#047857]"
-          : "bg-[#F1F5F9] text-[#64748B]",
-      )}
-    >
-      {label}
-    </span>
-  );
-}
 
 export const Route = createFileRoute("/_shell/clients")({
   component: ClientsPage,
@@ -448,7 +434,7 @@ function ClientsPage() {
       </ListToolbar>
 
       {isLoading ? (
-        <p className="text-sm text-[#64748B]">{t("empty")}</p>
+        <TableSkeleton rows={6} cols={6} label={t("empty")} />
       ) : isError || items.length === 0 ? (
         <EmptyState message={t("empty")} />
       ) : (
@@ -457,31 +443,13 @@ function ClientsPage() {
             table={
             <Table className="min-w-[40rem]">
               <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                    {t("columns.name")}
-                  </TableHead>
-                  <TableHead
-                    numeric
-                    className="border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold tracking-wider text-[#64748B] uppercase"
-                  >
-                    {t("columns.eik")}
-                  </TableHead>
-                  <TableHead className="border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                    {t("columns.kind")}
-                  </TableHead>
-                  <TableHead className="border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                    {t("columns.phone")}
-                  </TableHead>
-                  <TableHead
-                    numeric
-                    className="border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold tracking-wider text-[#64748B] uppercase"
-                  >
-                    {t("columns.sites")}
-                  </TableHead>
-                  <TableHead className="border-[#E2E8F0] bg-[#F8FAFC] text-center text-xs font-semibold tracking-wider text-[#64748B] uppercase">
-                    {t("columns.status")}
-                  </TableHead>
+                <TableRow>
+                  <TableHead>{t("columns.name")}</TableHead>
+                  <TableHead numeric>{t("columns.eik")}</TableHead>
+                  <TableHead>{t("columns.kind")}</TableHead>
+                  <TableHead>{t("columns.phone")}</TableHead>
+                  <TableHead numeric>{t("columns.sites")}</TableHead>
+                  <TableHead className="text-center">{t("columns.status")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -489,7 +457,6 @@ function ClientsPage() {
                   <TableRow
                     key={row.id}
                     interactive
-                    className="hover:bg-[#F8FAFC]/80"
                     onClick={() => openClient(row)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -500,26 +467,25 @@ function ClientsPage() {
                     tabIndex={0}
                     role="button"
                   >
-                    <TableCell className="border-[#E2E8F0]/80 font-medium text-[#0F172A]">
+                    <TableCell className="font-medium text-ink">
                       {row.name}
                     </TableCell>
-                    <TableCell numeric className="border-[#E2E8F0]/80 font-mono text-sm tabular-nums text-[#334155]">
+                    <TableCell numeric className="font-mono text-sm text-ink-secondary">
                       {row.eik ?? t("emDash")}
                     </TableCell>
-                    <TableCell className="border-[#E2E8F0]/80">
+                    <TableCell>
                       <SoftPill>{t(`kind.${row.kind}`)}</SoftPill>
                     </TableCell>
-                    <TableCell className="border-[#E2E8F0]/80 text-[#475569]">
+                    <TableCell className="text-ink-muted">
                       {formatPhoneCell(row.phone, t("emDash"))}
                     </TableCell>
-                    <TableCell numeric className="border-[#E2E8F0]/80 tabular-nums text-[#334155]">
+                    <TableCell numeric className="font-medium text-ink">
                       {row.activeSiteCount}
                     </TableCell>
-                    <TableCell className="border-[#E2E8F0]/80 text-center">
-                      <ClientStatusPill
-                        active={row.isActive}
-                        label={row.isActive ? t("status.active") : t("status.archived")}
-                      />
+                    <TableCell className="text-center">
+                      <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
+                        {row.isActive ? t("status.active") : t("status.archived")}
+                      </StatusBadge>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -532,23 +498,22 @@ function ClientsPage() {
                   <li key={row.id}>
                     <MobileListCard onClick={() => openClient(row)}>
                       <div className="flex items-start justify-between gap-3">
-                        <p className="min-w-0 truncate font-semibold text-[#0F172A]">{row.name}</p>
-                        <ClientStatusPill
-                          active={row.isActive}
-                          label={row.isActive ? t("status.active") : t("status.archived")}
-                        />
+                        <p className="min-w-0 truncate font-semibold text-ink">{row.name}</p>
+                        <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
+                          {row.isActive ? t("status.active") : t("status.archived")}
+                        </StatusBadge>
                       </div>
                       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs tabular-nums text-[#64748B]">
+                        <span className="font-mono text-xs tabular-nums text-ink-muted">
                           {row.eik ?? t("emDash")}
                         </span>
                         <SoftPill>{t(`kind.${row.kind}`)}</SoftPill>
                       </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-3">
-                        <span className="text-xs font-medium tabular-nums text-[#334155]">
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/60 pt-2.5">
+                        <span className="text-xs font-medium tabular-nums text-ink-secondary">
                           {t("columns.sites")}: {row.activeSiteCount}
                         </span>
-                        <span className="truncate text-xs text-[#94A3B8]">
+                        <span className="truncate text-xs text-ink-faint">
                           {formatPhoneCell(row.phone, t("emDash"))}
                         </span>
                       </div>

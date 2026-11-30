@@ -1,7 +1,7 @@
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-/** Framed list table: rounded card, slate header, hairline rows, soft hover. */
+/** Framed data table: hairline border, subtle card elevation, sticky header, crisp rows. */
 export function Table({
   className,
   containerClassName,
@@ -10,7 +10,7 @@ export function Table({
   return (
     <div
       className={cn(
-        "w-full overflow-x-auto overflow-hidden rounded-xl border border-[#E2E8F0]/90 bg-[#ffffff] shadow-[0_1px_2px_rgb(15_23_42/0.04)]",
+        "w-full overflow-x-auto rounded-xl border border-border/90 bg-surface shadow-card",
         containerClassName,
       )}
     >
@@ -20,11 +20,21 @@ export function Table({
 }
 
 export function TableHeader({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-[#F8FAFC]", className)} {...props} />;
+  return (
+    <thead
+      className={cn("bg-surface-muted [&_tr]:hover:bg-transparent", className)}
+      {...props}
+    />
+  );
 }
 
 export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("[&>tr:last-child>td]:border-b-0", className)} {...props} />;
+  return (
+    <tbody
+      className={cn("[&>tr:last-child>td]:border-b-0", className)}
+      {...props}
+    />
+  );
 }
 
 export function TableRow({
@@ -35,8 +45,10 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "transition-colors hover:bg-[#F8FAFC]/80",
-        interactive && "cursor-pointer",
+        "group transition-colors hover:bg-bg/75",
+        "data-[selected=true]:bg-accent-tint/40",
+        interactive &&
+          "cursor-pointer hover:bg-accent-tint/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent",
         className,
       )}
       {...props}
@@ -53,7 +65,7 @@ export function TableHead({
     <th
       scope="col"
       className={cn(
-        "border-b border-[#E2E8F0] px-4 py-3 text-xs font-semibold tracking-wider text-[#64748B] uppercase whitespace-nowrap",
+        "h-10 border-b border-border px-4 py-2.5 text-xs font-medium tracking-[0.01em] text-ink-muted whitespace-nowrap",
         numeric ? "text-right" : "text-left",
         className,
       )}
@@ -70,7 +82,7 @@ export function TableCell({
   return (
     <td
       className={cn(
-        "border-b border-[#E2E8F0]/80 px-4 py-3 align-middle text-[#1E293B]",
+        "border-b border-border/70 px-4 py-3 align-middle text-[13.5px] text-ink-secondary",
         numeric && "text-right whitespace-nowrap tabular-nums",
         className,
       )}

@@ -1,5 +1,6 @@
 {
   "tab": "Users",
+  "description": "Manage accounts, roles, and area access for your team.",
   "empty": "No users.",
   "newUser": "New user",
   "filters": {

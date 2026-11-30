@@ -13,6 +13,7 @@ import { isApiRequestError } from "@/api/mutator";
 import { Drawer } from "@/components/drawer";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -252,11 +253,10 @@ function HandoverDrawer({
         </div>
         <div className="space-y-1">
           <Label htmlFor="handover-date">{t("fields.handedOverAt")}</Label>
-          <Input
+          <DateInput
             id="handover-date"
-            type="date"
             value={handedOverAt}
-            onChange={(e) => setHandedOverAt(e.target.value)}
+            onChange={setHandedOverAt}
           />
         </div>
         <div className="space-y-1">

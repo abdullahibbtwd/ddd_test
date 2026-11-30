@@ -1,5 +1,6 @@
 import { todayInSofia, VisitStatus, type VisitItem } from "@ddcrm/shared";
 import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -8,7 +9,9 @@ import { useVisitsControllerList } from "@/api/generated/visits/visits";
 import { isApiRequestError } from "@/api/mutator";
 import { useAbility } from "@/auth/ability";
 import { Drawer } from "@/components/drawer";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { translateApiError } from "@/lib/error-message";
@@ -76,26 +79,33 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
             })
           }
         >
+          <Plus className="size-4" aria-hidden="true" />
           {t("visits.new")}
         </Button>
       ) : null}
 
       {items.length === 0 && !listQuery.isLoading ? (
-        <p className="text-sm text-ink-muted" data-testid="visits-empty">
+        <p
+          className="rounded-xl border border-dashed border-border bg-surface-muted px-4 py-8 text-center text-sm text-ink-muted"
+          data-testid="visits-empty"
+        >
           {t("visits.empty")}
         </p>
       ) : null}
 
-      <ul className="divide-y divide-border">
+      <ul className="space-y-2.5">
         {items.map((visit) => {
           const cancelled = visit.status === VisitStatus.CANCELLED;
           const hasInvoice = !!visit.invoiceId;
           return (
-            <li key={visit.id} className="py-3">
+            <li
+              key={visit.id}
+              className="rounded-xl border border-border/90 bg-surface p-3.5 shadow-card transition-colors hover:border-accent/35"
+            >
               <button
                 type="button"
                 className={cn(
-                  "flex w-full flex-col items-start gap-0.5 text-left",
+                  "flex w-full cursor-pointer flex-col gap-1 text-left",
                   cancelled && "text-ink-muted",
                 )}
                 onClick={() =>
@@ -105,24 +115,27 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
                   })
                 }
               >
-                <span className={cn("text-sm", cancelled && "line-through")}>
-                  {formatIsoDate(visit.visitDate)}
-                  {t("visits.metaSep")}
-                  {tv(`treatmentTypes.${visit.treatmentType}`)}
-                  {t("visits.metaSep")}
-                  <span className="num">{formatMoney(visit.chargedAmount)}</span>
-                  {cancelled ? (
-                    <span className="ml-2 text-xs text-ink-muted no-underline">
-                      {t("visits.cancelled")}
-                    </span>
-                  ) : null}
-                </span>
-                {cancelled && visit.cancelReason ? (
-                  <span className="text-xs text-ink-muted">{visit.cancelReason}</span>
+                <div className="flex items-start justify-between gap-2">
+                  <span className={cn("text-sm font-medium text-ink", cancelled && "line-through text-ink-muted")}>
+                    {formatIsoDate(visit.visitDate)}
+                    {t("visits.metaSep")}
+                    {tv(`treatmentTypes.${visit.treatmentType}`)}
+                  </span>
+                  <span className={cn("num shrink-0 text-sm font-semibold text-ink", cancelled && "line-through text-ink-muted")}>
+                    {formatMoney(visit.chargedAmount)}
+                  </span>
+                </div>
+                {cancelled ? (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <StatusBadge variant="bad">{t("visits.cancelled")}</StatusBadge>
+                    {visit.cancelReason ? (
+                      <span className="text-xs text-ink-muted">{visit.cancelReason}</span>
+                    ) : null}
+                  </div>
                 ) : null}
               </button>
               {canPay && !cancelled ? (
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
                   <span className="text-xs text-ink-muted">{tp("sectionTitle")}</span>
                   <Button
                     type="button"
@@ -176,11 +189,10 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
           </div>
           <div className="space-y-1">
             <Label htmlFor="visit-pay-date">{tp("fields.paidAt")}</Label>
-            <Input
+            <DateInput
               id="visit-pay-date"
-              type="date"
               value={paidAt}
-              onChange={(e) => setPaidAt(e.target.value)}
+              onChange={setPaidAt}
             />
           </div>
           <div className="space-y-1">

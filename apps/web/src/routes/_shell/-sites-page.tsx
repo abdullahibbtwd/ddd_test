@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { List, MapPinned } from "lucide-react";
 import { toast } from "sonner";
 import { useAreasControllerList } from "@/api/generated/areas/areas";
 import {
@@ -40,9 +41,9 @@ import { isApiRequestError } from "@/api/mutator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
 import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
 import {
   ListSearchInput,
+  ListToolbar,
   listFilterControlClass,
   MobileListCard,
   PrimaryNewButton,
@@ -64,6 +65,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -488,25 +490,31 @@ export function SitesPage() {
         title={t("title")}
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex gap-3 text-sm">
+            <div className="inline-flex items-center rounded-lg border border-border bg-surface-muted p-0.5">
               <button
                 type="button"
                 className={cn(
-                  "text-ink-muted hover:text-ink",
-                  view === "list" && "text-ink underline underline-offset-4",
+                  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-all",
+                  view === "list"
+                    ? "bg-surface text-ink shadow-card"
+                    : "text-ink-muted hover:text-ink",
                 )}
                 onClick={() => setView("list")}
               >
+                <List className="size-3.5" aria-hidden="true" />
                 {t("viewList")}
               </button>
               <button
                 type="button"
                 className={cn(
-                  "text-ink-muted hover:text-ink",
-                  view === "map" && "text-ink underline underline-offset-4",
+                  "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-all",
+                  view === "map"
+                    ? "bg-surface text-ink shadow-card"
+                    : "text-ink-muted hover:text-ink",
                 )}
                 onClick={() => setView("map")}
               >
+                <MapPinned className="size-3.5" aria-hidden="true" />
                 {t("viewMap")}
               </button>
             </div>
@@ -517,7 +525,7 @@ export function SitesPage() {
         }
       />
 
-      <FilterBar className="flex-wrap">
+      <ListToolbar>
         <ListSearchInput
           id="sites-search"
           aria-label={t("filters.search")}
@@ -582,11 +590,11 @@ export function SitesPage() {
             <SelectItem value="ALL">{t("filters.statusAll")}</SelectItem>
           </SelectContent>
         </Select>
-      </FilterBar>
+      </ListToolbar>
 
       {view === "list" ? (
         isLoading ? (
-          <p className="text-sm text-ink-muted">{t("empty")}</p>
+          <TableSkeleton rows={6} cols={6} label={t("empty")} />
         ) : isError || items.length === 0 ? (
           <EmptyState message={t("empty")} />
         ) : (
@@ -622,8 +630,8 @@ export function SitesPage() {
                     }}
                   >
                     <TableCell>
-                      <div className="font-medium text-[#0F172A]">{row.name}</div>
-                      <div className="text-sm text-ink-muted">{row.client.name}</div>
+                      <div className="font-medium text-ink">{row.name}</div>
+                      <div className="text-xs text-ink-muted">{row.client.name}</div>
                     </TableCell>
                     <TableCell>{row.address}</TableCell>
                     <TableCell>{row.area.name}</TableCell>
@@ -650,18 +658,18 @@ export function SitesPage() {
                     <MobileListCard onClick={() => setDrawerTarget({ mode: "edit", item: row })}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#0F172A]">{row.name}</p>
+                          <p className="truncate font-semibold text-ink">{row.name}</p>
                           <p className="truncate text-xs text-ink-muted">{row.client.name}</p>
                         </div>
                         <StatusBadge variant={row.status === SiteStatus.ACTIVE ? "ok" : "neutral"}>
                           {t(`status.${row.status}`)}
                         </StatusBadge>
                       </div>
-                      <p className="mt-2 truncate text-sm text-[#64748B]">{row.address}</p>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <p className="mt-2 truncate text-sm text-ink-muted">{row.address}</p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
                         <SoftPill>{row.type.name}</SoftPill>
-                        <span className="text-xs text-[#64748B]">{row.area.name}</span>
-                        <span className="ml-auto text-xs tabular-nums text-[#94A3B8]">
+                        <span className="text-xs text-ink-muted">{row.area.name}</span>
+                        <span className="ml-auto text-xs tabular-nums text-ink-faint">
                           {t("columns.points")}: {row.monitoringPointsCount}
                         </span>
                       </div>

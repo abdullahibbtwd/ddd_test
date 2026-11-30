@@ -1,17 +1,19 @@
 import { Role } from "@ddcrm/shared";
 import {
+  Award,
+  Banknote,
+  BarChart3,
+  CalendarCheck,
+  CreditCard,
   FileSignature,
   FileText,
   FlaskConical,
   LayoutDashboard,
   type LucideIcon,
-  Settings,
-  BarChart3,
-  Wallet,
-  Users,
-  CalendarCheck,
-  Award,
   MapPinned,
+  Settings,
+  Users,
+  UtensilsCrossed,
 } from "lucide-react";
 
 export type NavPath =
@@ -44,11 +46,14 @@ export type NavKey =
   | "reports"
   | "settings";
 
+export type NavGroup = "overview" | "operations" | "finance" | "compliance" | "admin";
+
 export interface NavItem {
   /** i18n key in the `nav` namespace. */
   key: NavKey;
   path: NavPath;
   icon: LucideIcon;
+  group: NavGroup;
   /** Roles allowed to see and open the item. */
   roles: readonly Role[];
 }
@@ -64,23 +69,33 @@ const ALL_ROLES: readonly Role[] = [Role.ADMIN, Role.OFFICE, Role.FIELD];
  * Visit create/edit stays on /visits/new and /visits/:id/edit (not in nav).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "dashboard", path: "/", icon: LayoutDashboard, roles: ALL_ROLES },
-  { key: "clients", path: "/clients", icon: Users, roles: ADMIN_OFFICE },
-  { key: "sites", path: "/sites", icon: MapPinned, roles: ALL_ROLES },
-  { key: "month", path: "/month", icon: CalendarCheck, roles: ALL_ROLES },
-  { key: "products", path: "/products", icon: FlaskConical, roles: ADMIN_OFFICE },
-  { key: "invoices", path: "/invoices", icon: FileText, roles: ADMIN_OFFICE },
-  { key: "payments", path: "/payments", icon: Wallet, roles: ADMIN_OFFICE },
-  { key: "cash", path: "/cash", icon: Wallet, roles: ALL_ROLES },
-  { key: "certificates", path: "/certificates", icon: Award, roles: ADMIN_OFFICE },
-  { key: "agreements", path: "/agreements", icon: FileSignature, roles: ADMIN_OFFICE },
-  { key: "food", path: "/food", icon: FlaskConical, roles: ADMIN_OFFICE },
-  { key: "reports", path: "/reports", icon: BarChart3, roles: ADMIN_OFFICE },
-  { key: "settings", path: "/settings", icon: Settings, roles: [Role.ADMIN] },
+  { key: "dashboard", path: "/", icon: LayoutDashboard, group: "overview", roles: ALL_ROLES },
+  { key: "clients", path: "/clients", icon: Users, group: "operations", roles: ADMIN_OFFICE },
+  { key: "sites", path: "/sites", icon: MapPinned, group: "operations", roles: ALL_ROLES },
+  { key: "month", path: "/month", icon: CalendarCheck, group: "operations", roles: ALL_ROLES },
+  { key: "products", path: "/products", icon: FlaskConical, group: "operations", roles: ADMIN_OFFICE },
+  { key: "invoices", path: "/invoices", icon: FileText, group: "finance", roles: ADMIN_OFFICE },
+  { key: "payments", path: "/payments", icon: CreditCard, group: "finance", roles: ADMIN_OFFICE },
+  { key: "cash", path: "/cash", icon: Banknote, group: "finance", roles: ALL_ROLES },
+  { key: "certificates", path: "/certificates", icon: Award, group: "compliance", roles: ADMIN_OFFICE },
+  { key: "agreements", path: "/agreements", icon: FileSignature, group: "compliance", roles: ADMIN_OFFICE },
+  { key: "food", path: "/food", icon: UtensilsCrossed, group: "compliance", roles: ADMIN_OFFICE },
+  { key: "reports", path: "/reports", icon: BarChart3, group: "compliance", roles: ADMIN_OFFICE },
+  { key: "settings", path: "/settings", icon: Settings, group: "admin", roles: [Role.ADMIN] },
 ];
 
 export function navItemsForRole(role: Role): readonly NavItem[] {
   return NAV_ITEMS.filter((item) => item.roles.includes(role));
+}
+
+export function matchNavItem(pathname: string): NavItem | undefined {
+  const normalized = pathname === "" ? "/" : pathname;
+  if (normalized === "/") return NAV_ITEMS[0];
+  return NAV_ITEMS.find(
+    (item) =>
+      item.path !== "/" &&
+      (normalized === item.path || normalized.startsWith(`${item.path}/`)),
+  );
 }
 
 export type HomePath = "/";

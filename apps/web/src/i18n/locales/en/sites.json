@@ -165,6 +165,8 @@
   },
   "types": {
     "title": "Site types",
+    "description": "Categories used when creating sites (restaurant, warehouse, office, …).",
+    "hint": "These labels appear in site forms and reports.",
     "empty": "No site types.",
     "newType": "New type",
     "name": "Name",

@@ -10,6 +10,7 @@ import {
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { ArrowLeft, MapPin, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -26,8 +27,18 @@ import { useAbility } from "@/auth/ability";
 import { CheckboxGroup } from "@/components/checkbox-group";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -124,6 +135,11 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
 
   const cancelled = visit?.status === VisitStatus.CANCELLED;
   const readOnly = cancelled;
+
+  const leadEmployeeId = useMemo(() => {
+    if (employeeIds.length === 0) return null;
+    return employeeIds.includes(user.id) ? user.id : employeeIds[0]!;
+  }, [employeeIds, user.id]);
 
   const goBackToVisitsTab = () => {
     void navigate({
@@ -230,22 +246,32 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
 
   if (siteError) {
     return (
-      <div className="mx-auto max-w-lg space-y-4 p-4" data-testid="visit-site-not-found">
-        <p className="text-sm text-ink-muted">{t("siteNotFound")}</p>
-        <Button variant="secondary" onClick={() => void navigate({ to: "/sites" })}>
-          {t("back")}
-        </Button>
+      <div className="mx-auto max-w-lg space-y-4 py-8" data-testid="visit-site-not-found">
+        <Card>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-ink-muted">{t("siteNotFound")}</p>
+            <Button variant="secondary" onClick={() => void navigate({ to: "/sites" })}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("back")}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   if (mode === "edit" && !visit) {
     return (
-      <div className="mx-auto max-w-lg space-y-4 p-4" data-testid="visit-not-found">
-        <p className="text-sm text-ink-muted">{t("notFound")}</p>
-        <Button variant="secondary" onClick={() => void navigate({ to: "/sites" })}>
-          {t("back")}
-        </Button>
+      <div className="mx-auto max-w-lg space-y-4 py-8" data-testid="visit-not-found">
+        <Card>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-ink-muted">{t("notFound")}</p>
+            <Button variant="secondary" onClick={() => void navigate({ to: "/sites" })}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("back")}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -254,134 +280,214 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     createMutation.isPending || updateMutation.isPending || cancelMutation.isPending;
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 p-4" data-testid="visit-form">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="type-section">
-          {mode === "create" ? t("createTitle") : t("editTitle")}
-        </h1>
-        <Button variant="secondary" onClick={goBackToVisitsTab}>
-          {t("back")}
-        </Button>
+    <div className="mx-auto max-w-4xl space-y-6" data-testid="visit-form">
+      <PageHeader
+        title={mode === "create" ? t("createTitle") : t("editTitle")}
+        description={
+          site ? `${site.client.name} · ${site.address}` : undefined
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            {cancelled ? <StatusBadge variant="bad">{t("cancelled")}</StatusBadge> : null}
+            <Button variant="secondary" onClick={goBackToVisitsTab}>
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              {t("back")}
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("sections.details")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <FormField label={t("fields.site")}>
+                <Input
+                  value={site?.name ?? "…"}
+                  readOnly
+                  disabled
+                  data-testid="visit-site-name"
+                />
+              </FormField>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label={t("fields.date")} error={fieldErrors.visitDate}>
+                  <DateInput
+                    value={visitDate}
+                    min={minDate}
+                    max={today}
+                    onChange={setVisitDate}
+                    disabled={readOnly}
+                    data-testid="visit-date"
+                  />
+                </FormField>
+
+                <FormField label={t("fields.treatmentType")}>
+                  <Select
+                    value={treatmentType}
+                    onValueChange={(v) => setTreatmentType(v as ServiceTypeT)}
+                    disabled={readOnly}
+                  >
+                    <SelectTrigger data-testid="visit-treatment-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALL_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {t(`treatmentTypes.${type}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </div>
+
+              <FormField label={t("fields.notes")}>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={3}
+                  disabled={readOnly}
+                  data-testid="visit-notes"
+                />
+              </FormField>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Users className="size-4 text-ink-muted" aria-hidden="true" />
+                <CardTitle>{t("sections.team")}</CardTitle>
+              </div>
+              {canListUsers ? (
+                <span className="text-xs font-medium text-ink-muted tabular-nums">
+                  {t("team.selectedCount", { count: employeeIds.length })}
+                </span>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              {canListUsers ? (
+                <CheckboxGroup
+                  options={userOptions}
+                  value={employeeIds}
+                  onChange={setEmployeeIds}
+                  disabled={readOnly}
+                  searchable
+                  searchPlaceholder={t("team.searchPlaceholder")}
+                  emptyMessage={t("team.empty")}
+                  selectedLabel={t("team.selectedCount", { count: employeeIds.length })}
+                  badgeForValue={(id) =>
+                    id === leadEmployeeId ? t("roles.LEAD") : undefined
+                  }
+                />
+              ) : (
+                <div
+                  className="flex items-center justify-between rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-ink"
+                  data-testid="visit-employees-self"
+                >
+                  <span className="font-medium">{user.name}</span>
+                  <span className="rounded-md bg-accent-tint px-2 py-0.5 text-xs font-medium text-accent">
+                    {t("roles.LEAD")}
+                  </span>
+                </div>
+              )}
+              {fieldErrors.employees ? (
+                <p role="alert" className="mt-2 text-xs text-bad-ink">
+                  {fieldErrors.employees}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-6 lg:sticky lg:top-20">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("sections.billing")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {site ? (
+                <div className="rounded-lg border border-border/70 bg-surface-muted p-3 text-xs">
+                  <div className="flex items-center gap-1.5 font-semibold text-ink">
+                    <MapPin className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                    <span className="truncate">{site.name}</span>
+                  </div>
+                  <p className="mt-1 truncate text-ink-muted">{site.client.name}</p>
+                  <p className="mt-0.5 truncate text-ink-faint">{site.area.name}</p>
+                </div>
+              ) : null}
+
+              <FormField
+                label={t("fields.amount")}
+                error={fieldErrors.amount}
+                hint={amountFromSub ? t("fromSubscription") : undefined}
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="num"
+                  readOnly={amountReadOnly || readOnly}
+                  disabled={amountReadOnly || readOnly}
+                  data-testid="visit-amount"
+                />
+              </FormField>
+
+              <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface-muted px-3 py-2.5">
+                <Checkbox
+                  id="visit-vat"
+                  checked={rateIncludesVat}
+                  onCheckedChange={(v) => setRateIncludesVat(v === true)}
+                  disabled={amountReadOnly || readOnly}
+                  data-testid="visit-vat"
+                />
+                <Label
+                  htmlFor="visit-vat"
+                  className={cn(
+                    "cursor-pointer text-sm",
+                    (amountReadOnly || readOnly) && "text-ink-muted",
+                  )}
+                >
+                  {t("fields.rateIncludesVat")}
+                </Label>
+              </div>
+            </CardContent>
+
+            {!readOnly || (mode === "edit" && visit && !cancelled) ? (
+              <CardFooter className="flex-col items-stretch gap-2">
+                {!readOnly ? (
+                  <Button
+                    className="w-full"
+                    onClick={() => void handleSave()}
+                    disabled={saving}
+                  >
+                    {t("save")}
+                  </Button>
+                ) : null}
+
+                {mode === "edit" && visit && !cancelled ? (
+                  <Button
+                    variant="ghost"
+                    className="w-full text-bad-ink hover:bg-bad-bg hover:text-bad-ink"
+                    onClick={() => setCancelOpen(true)}
+                    disabled={saving}
+                    data-testid="visit-cancel-open"
+                  >
+                    {t("cancelVisit")}
+                  </Button>
+                ) : null}
+              </CardFooter>
+            ) : null}
+          </Card>
+        </div>
       </div>
-
-      <FormField label={t("fields.site")}>
-        <Input value={site?.name ?? "…"} readOnly disabled data-testid="visit-site-name" />
-      </FormField>
-
-      <FormField label={t("fields.date")} error={fieldErrors.visitDate}>
-        <Input
-          type="date"
-          value={visitDate}
-          min={minDate}
-          max={today}
-          onChange={(e) => setVisitDate(e.target.value)}
-          disabled={readOnly}
-          data-testid="visit-date"
-        />
-      </FormField>
-
-      <FormField label={t("fields.treatmentType")}>
-        <Select
-          value={treatmentType}
-          onValueChange={(v) => setTreatmentType(v as ServiceTypeT)}
-          disabled={readOnly}
-        >
-          <SelectTrigger data-testid="visit-treatment-type">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ALL_TYPES.map((type) => (
-              <SelectItem key={type} value={type}>
-                {t(`treatmentTypes.${type}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
-
-      <div className="flex flex-col gap-1.5">
-        <Label>{t("fields.employees")}</Label>
-        {canListUsers ? (
-          <CheckboxGroup
-            options={userOptions}
-            value={employeeIds}
-            onChange={setEmployeeIds}
-            disabled={readOnly}
-          />
-        ) : (
-          <p className="text-sm text-ink-muted" data-testid="visit-employees-self">
-            {user.name} {t("leadSuffix", { role: t("roles.LEAD") })}
-          </p>
-        )}
-        {fieldErrors.employees ? (
-          <p role="alert" className="text-xs text-bad-ink">
-            {fieldErrors.employees}
-          </p>
-        ) : null}
-      </div>
-
-      <FormField
-        label={t("fields.amount")}
-        error={fieldErrors.amount}
-        hint={amountFromSub ? t("fromSubscription") : undefined}
-      >
-        <Input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="num"
-          readOnly={amountReadOnly || readOnly}
-          disabled={amountReadOnly || readOnly}
-          data-testid="visit-amount"
-        />
-      </FormField>
-
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="visit-vat"
-          checked={rateIncludesVat}
-          onCheckedChange={(v) => setRateIncludesVat(v === true)}
-          disabled={amountReadOnly || readOnly}
-          data-testid="visit-vat"
-        />
-        <Label
-          htmlFor="visit-vat"
-          className={cn((amountReadOnly || readOnly) && "text-ink-muted")}
-        >
-          {t("fields.rateIncludesVat")}
-        </Label>
-      </div>
-
-      <FormField label={t("fields.notes")}>
-        <Textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={3}
-          disabled={readOnly}
-          data-testid="visit-notes"
-        />
-      </FormField>
-
-      {!readOnly ? (
-        <Button className="w-full" onClick={() => void handleSave()} disabled={saving}>
-          {t("save")}
-        </Button>
-      ) : null}
-
-      {mode === "edit" && visit && !cancelled ? (
-        <Button
-          variant="ghost"
-          className="w-full"
-          onClick={() => setCancelOpen(true)}
-          disabled={saving}
-          data-testid="visit-cancel-open"
-        >
-          {t("cancelVisit")}
-        </Button>
-      ) : null}
 
       <ConfirmDialog
         open={cancelOpen}

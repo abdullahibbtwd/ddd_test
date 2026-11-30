@@ -1,6 +1,7 @@
 {
   "tab": "Audit log",
   "title": "Settings",
+  "description": "Immutable trail of sign-ins, changes, and sensitive actions across the system.",
   "empty": "No entries in the log.",
   "emDash": "—",
   "filters": {

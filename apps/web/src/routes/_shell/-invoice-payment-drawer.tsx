@@ -7,6 +7,7 @@ import { useUsersControllerList } from "@/api/generated/users/users";
 import { isApiRequestError } from "@/api/mutator";
 import { Drawer } from "@/components/drawer";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -100,12 +101,11 @@ export function InvoicePaymentDrawer({
         </div>
         <div className="space-y-1">
           <Label htmlFor="pay-date">{t("fields.paidAt")}</Label>
-          <Input
+          <DateInput
             id="pay-date"
-            type="date"
             data-testid="payment-paid-at"
             value={paidAt}
-            onChange={(e) => setPaidAt(e.target.value)}
+            onChange={setPaidAt}
           />
         </div>
         {isCash ? (

@@ -1,7 +1,8 @@
 {
   "landing": {
     "title": "Reports",
-    "description": "Ready reports for revenue, coverage, outstanding balances, cash, expirations, and products."
+    "description": "Ready reports for revenue, coverage, outstanding balances, cash, expirations, and products.",
+    "open": "Open report"
   },
   "export": {
     "label": "Export",

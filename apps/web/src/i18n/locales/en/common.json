@@ -41,7 +41,9 @@
     "empty": "No records."
   },
   "form": {
-    "required": "required"
+    "required": "required",
+    "datePlaceholder": "dd/mm/yyyy",
+    "pickDate": "Pick date"
   },
   "status": {
     "label": "Status"

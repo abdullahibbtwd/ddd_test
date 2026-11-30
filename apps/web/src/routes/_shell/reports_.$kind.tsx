@@ -7,7 +7,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { apiFetch, isApiRequestError } from "@/api/mutator";
 import { EmptyState } from "@/components/empty-state";
@@ -17,7 +18,7 @@ import { Pagination } from "@/components/pagination";
 import { StatusBadge, type StatusVariant } from "@/components/status-badge";
 import { ScheduleStatus } from "@ddcrm/shared";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Select,
   SelectContent,
@@ -77,6 +78,95 @@ type ReportPage = {
   total: number;
 };
 
+function ReportExportMenu({
+  onExport,
+}: {
+  onExport: (format: "excel" | "pdf") => void;
+}) {
+  const { t } = useTranslation("reports");
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const triggerId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  function choose(format: "excel" | "pdf") {
+    setOpen(false);
+    onExport(format);
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <Button
+        type="button"
+        id={triggerId}
+        variant="primary"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        data-testid="report-export-menu"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Download />
+        {t("export.label")}
+        <ChevronDown
+          className={cn("size-4 transition-transform", open && "rotate-180")}
+          aria-hidden="true"
+        />
+      </Button>
+      {open ? (
+        <div
+          id={menuId}
+          role="menu"
+          aria-labelledby={triggerId}
+          className={cn(
+            "absolute top-full right-0 z-50 mt-2 w-44 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#ffffff] py-1.5",
+            "shadow-[0_12px_32px_rgb(15_23_42/0.12)]",
+          )}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="report-export-excel"
+            onClick={() => choose("excel")}
+            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-[#1E293B] hover:bg-[#F8FAFC]"
+          >
+            <FileSpreadsheet className="size-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+            {t("export.excel")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="report-export-pdf"
+            onClick={() => choose("pdf")}
+            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-[#1E293B] hover:bg-[#F8FAFC]"
+          >
+            <FileText className="size-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+            {t("export.pdf")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ReportKindPage() {
   const { kind: kindSlug } = Route.useParams();
   const reportKind = reportKindFromSlug(kindSlug);
@@ -89,7 +179,6 @@ function ReportKindPage() {
   const [to, setTo] = useState("");
   const [groupBy, setGroupBy] = useState<string>("");
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exportMenuKey, setExportMenuKey] = useState(0);
 
   const filters = useMemo(
     () => ({
@@ -144,61 +233,40 @@ function ReportKindPage() {
         title={t(`kinds.${kind}.title`)}
         description={t(`kinds.${kind}.description`)}
         actions={
-          <div className="flex items-center gap-2">
-            <Link to="/reports" className="text-sm text-ink-muted underline-offset-2 hover:underline">
-              {t("back")}
-            </Link>
-            <Select
-              key={exportMenuKey}
-              onValueChange={(v) => {
-                if (v === "excel" || v === "pdf") {
-                  triggerExport(v);
-                  setExportMenuKey((k) => k + 1);
-                }
-              }}
-            >
-              <SelectTrigger
-                className={cn(listFilterControlClass, "w-36")}
-                data-testid="report-export-menu"
-                aria-label={t("export.label")}
-              >
-                <SelectValue placeholder={t("export.label")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="excel" data-testid="report-export-excel">
-                  {t("export.excel")}
-                </SelectItem>
-                <SelectItem value="pdf" data-testid="report-export-pdf">
-                  {t("export.pdf")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" asChild>
+              <Link to="/reports" activeOptions={{ exact: true }} data-testid="report-back">
+                <ArrowLeft />
+                {t("back")}
+              </Link>
+            </Button>
+            <ReportExportMenu onExport={triggerExport} />
           </div>
         }
       />
 
       <ListToolbar data-testid="report-filter-bar">
-        <Input
+        <DateInput
           aria-label={t("filters.from")}
           id="report-from"
-          type="date"
           value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
+          onChange={(v) => {
+            setFrom(v);
             setPage(1);
           }}
           data-testid="report-filter-from"
+          className="w-full sm:w-40"
         />
-        <Input
+        <DateInput
           aria-label={t("filters.to")}
           id="report-to"
-          type="date"
           value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
+          onChange={(v) => {
+            setTo(v);
             setPage(1);
           }}
           data-testid="report-filter-to"
+          className="w-full sm:w-40"
         />
         {kind === ReportKind.REVENUE ? (
           <Select

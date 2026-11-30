@@ -35,6 +35,7 @@ import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -460,10 +461,10 @@ function CertificatesPage() {
             {!selected.erasedAt ? (
               <div className="flex flex-col gap-2 border-t pt-3">
                 <FormField label={t("fields.lastCertifiedAt")}>
-                  <Input type="date" value={certLast} onChange={(e) => setCertLast(e.target.value)} />
+                  <DateInput value={certLast} onChange={setCertLast} />
                 </FormField>
                 <FormField label={t("fields.nextRenewalAt")}>
-                  <Input type="date" value={certNext} onChange={(e) => setCertNext(e.target.value)} />
+                  <DateInput value={certNext} onChange={setCertNext} />
                 </FormField>
                 <Button type="button" onClick={() => void handleAddCertificate()}>
                   {t("addCertificate")}

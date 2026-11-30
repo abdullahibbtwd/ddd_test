@@ -4,14 +4,20 @@ import { useTranslation } from "react-i18next";
 import { useAuditControllerList } from "@/api/generated/audit-log/audit-log";
 import type { AuditLogPageDtoOutputItemsItem } from "@/api/generated/model";
 import { AuditDrawer } from "@/components/audit/audit-drawer";
-import { EmptyState } from "@/components/empty-state";
-import { FilterBar } from "@/components/filter-bar";
 import {
+  ListToolbar,
+  SoftPill,
   listFilterControlClass,
   MobileListCard,
   ResponsiveList,
 } from "@/components/list-chrome";
 import { Pagination } from "@/components/pagination";
+import {
+  AuditActionPill,
+  SettingsEmptyPanel,
+  SettingsLoadingRows,
+} from "@/components/settings-chrome";
+import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -108,9 +114,9 @@ function AuditJournalPage() {
 
   return (
     <div>
-      <FilterBar>
+      <ListToolbar className="mb-5">
         <Input
-            aria-label={t("filters.user")}
+          aria-label={t("filters.user")}
           id="audit-actor"
           value={actorUserId}
           onChange={(e) => {
@@ -127,7 +133,10 @@ function AuditJournalPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label={t("filters.action")} className={cn(listFilterControlClass, "w-full sm:w-52")}>
+          <SelectTrigger
+            aria-label={t("filters.action")}
+            className={cn(listFilterControlClass, "w-full sm:w-52")}
+          >
             <SelectValue placeholder={t("filters.actionPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
@@ -146,7 +155,10 @@ function AuditJournalPage() {
             setPage(1);
           }}
         >
-          <SelectTrigger aria-label={t("filters.entityType")} className={cn(listFilterControlClass, "w-full sm:w-44")}>
+          <SelectTrigger
+            aria-label={t("filters.entityType")}
+            className={cn(listFilterControlClass, "w-full sm:w-44")}
+          >
             <SelectValue placeholder={t("filters.entityTypePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
@@ -158,117 +170,125 @@ function AuditJournalPage() {
             ))}
           </SelectContent>
         </Select>
-        <Input
-            aria-label={t("filters.from")}
+        <DateInput
+          aria-label={t("filters.from")}
           id="audit-from"
-          type="date"
           value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
+          onChange={(v) => {
+            setFrom(v);
             setPage(1);
           }}
-          className={cn(listFilterControlClass, "w-full sm:w-40")}
+          className="w-full sm:w-40"
         />
-        <Input
-            aria-label={t("filters.to")}
+        <DateInput
+          aria-label={t("filters.to")}
           id="audit-to"
-          type="date"
           value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
+          onChange={(v) => {
+            setTo(v);
             setPage(1);
           }}
-          className={cn(listFilterControlClass, "w-full sm:w-40")}
+          className="w-full sm:w-40"
         />
-      </FilterBar>
+      </ListToolbar>
 
       {isLoading ? (
-        <p className="text-sm text-ink-muted">{t("empty")}</p>
-      ) : isError ? (
-        <EmptyState message={t("empty")} />
-      ) : items.length === 0 ? (
-        <EmptyState message={t("empty")} />
+        <SettingsLoadingRows label={t("empty")} />
+      ) : isError || items.length === 0 ? (
+        <SettingsEmptyPanel>
+          <p className="text-sm text-[#64748B]">{t("empty")}</p>
+        </SettingsEmptyPanel>
       ) : (
         <>
           <ResponsiveList
             table={
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead numeric>{t("columns.time")}</TableHead>
-                <TableHead>{t("columns.user")}</TableHead>
-                <TableHead>{t("columns.action")}</TableHead>
-                <TableHead>{t("columns.entity")}</TableHead>
-                <TableHead>{t("columns.record")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((row) => (
-                <TableRow
-                  key={row.id}
-                  interactive
-                  onClick={() => setSelected(row)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelected(row);
-                    }
-                  }}
-                  tabIndex={0}
-                  role="button"
-                >
-                  <TableCell numeric>{formatWhen(row.occurredAt)}</TableCell>
-                  <TableCell>{row.actorName ?? t("drawer.system")}</TableCell>
-                  <TableCell>{actionLabel(row.action)}</TableCell>
-                  <TableCell>
-                    {entityLabel(row.entityType)}
-                    {row.entityId ? (
-                      <span className="ml-1 font-mono text-xs text-ink-muted">
-                        {shortId(row.entityId, t("emDash"))}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-mono text-xs">{shortId(row.id, t("emDash"))}</span>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              <Table className="min-w-[48rem]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead numeric>{t("columns.time")}</TableHead>
+                    <TableHead>{t("columns.user")}</TableHead>
+                    <TableHead>{t("columns.action")}</TableHead>
+                    <TableHead>{t("columns.entity")}</TableHead>
+                    <TableHead>{t("columns.record")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((row) => (
+                    <TableRow
+                      key={row.id}
+                      interactive
+                      onClick={() => setSelected(row)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelected(row);
+                        }
+                      }}
+                      tabIndex={0}
+                      role="button"
+                    >
+                      <TableCell numeric className="text-[#64748B]">
+                        {formatWhen(row.occurredAt)}
+                      </TableCell>
+                      <TableCell className="font-medium text-[#0F172A]">
+                        {row.actorName ?? t("drawer.system")}
+                      </TableCell>
+                      <TableCell>
+                        <AuditActionPill action={row.action}>
+                          {actionLabel(row.action)}
+                        </AuditActionPill>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <SoftPill>{entityLabel(row.entityType)}</SoftPill>
+                          {row.entityId ? (
+                            <span className="font-mono text-xs text-[#94A3B8]">
+                              {shortId(row.entityId, t("emDash"))}
+                            </span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-mono text-xs text-[#94A3B8]">
+                          {shortId(row.id, t("emDash"))}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             }
             cards={
-            <ul className="space-y-3">
-              {items.map((row) => (
-                <li key={row.id}>
-                  <MobileListCard onClick={() => setSelected(row)}>
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="min-w-0 truncate font-semibold text-[#0F172A]">
-                        {actionLabel(row.action)}
-                      </p>
-                      <span className="shrink-0 text-xs tabular-nums text-[#64748B]">
-                        {formatWhen(row.occurredAt)}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 truncate text-sm text-[#64748B]">
-                      {row.actorName ?? t("drawer.system")} · {entityLabel(row.entityType)}
-                      {row.entityId ? (
-                        <span className="ml-1 font-mono text-xs">
-                          {shortId(row.entityId, t("emDash"))}
+              <ul className="space-y-3">
+                {items.map((row) => (
+                  <li key={row.id}>
+                    <MobileListCard onClick={() => setSelected(row)}>
+                      <div className="flex items-start justify-between gap-3">
+                        <AuditActionPill action={row.action}>
+                          {actionLabel(row.action)}
+                        </AuditActionPill>
+                        <span className="shrink-0 text-xs tabular-nums text-[#64748B]">
+                          {formatWhen(row.occurredAt)}
                         </span>
-                      ) : null}
-                    </p>
-                  </MobileListCard>
-                </li>
-              ))}
-            </ul>
+                      </div>
+                      <p className="mt-2 truncate text-sm font-medium text-[#0F172A]">
+                        {row.actorName ?? t("drawer.system")}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <SoftPill>{entityLabel(row.entityType)}</SoftPill>
+                        {row.entityId ? (
+                          <span className="font-mono text-xs text-[#94A3B8]">
+                            {shortId(row.entityId, t("emDash"))}
+                          </span>
+                        ) : null}
+                      </div>
+                    </MobileListCard>
+                  </li>
+                ))}
+              </ul>
             }
           />
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            onPageChange={setPage}
-          />
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
         </>
       )}
 

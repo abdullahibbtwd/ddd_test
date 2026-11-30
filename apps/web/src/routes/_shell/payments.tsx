@@ -13,7 +13,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Select,
   SelectContent,
@@ -109,27 +109,25 @@ function PaymentsOutstandingPage() {
             <SelectItem value="CANCELLED">{t("classification.CANCELLED")}</SelectItem>
           </SelectContent>
         </Select>
-        <Input
+        <DateInput
           id="pay-from"
-          type="date"
           aria-label={t("filters.from")}
           title={t("filters.from")}
-          className={cn(listFilterControlClass, "w-full sm:w-40")}
+          className="w-full sm:w-40"
           value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
+          onChange={(v) => {
+            setFrom(v);
             setPage(1);
           }}
         />
-        <Input
+        <DateInput
           id="pay-to"
-          type="date"
           aria-label={t("filters.to")}
           title={t("filters.to")}
-          className={cn(listFilterControlClass, "w-full sm:w-40")}
+          className="w-full sm:w-40"
           value={to}
-          onChange={(e) => {
-            setTo(e.target.value);
+          onChange={(v) => {
+            setTo(v);
             setPage(1);
           }}
         />

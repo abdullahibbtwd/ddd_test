@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatRelativeBg } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
@@ -26,63 +28,71 @@ export function AuditFeed({
   const { t: ta } = useTranslation("audit");
 
   return (
-    <section>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="type-section">{t("sections.recentActivity")}</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("sections.recentActivity")}</CardTitle>
         <Link
           to="/settings/audit"
-          className="text-sm font-medium text-[#14452F] no-underline hover:underline"
+          aria-label={t("sections.recentActivity")}
+          className="flex size-7 items-center justify-center rounded-md text-ink-muted no-underline transition-colors hover:bg-surface-subtle hover:text-accent hover:no-underline"
         >
-          →
+          <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
-      </div>
+      </CardHeader>
 
-      {items.length === 0 ? (
-        <p className="text-sm text-[#64748B]">{t("audit.empty")}</p>
-      ) : (
-        <ol className="relative space-y-0">
-          {items.map((item, index) => {
-            const name = item.actorName ?? item.actorLabel ?? t("audit.system");
-            const actionLabel =
-              ta(`actions.${item.action}` as "actions.CREATE", {
-                defaultValue: item.action,
-              }) || item.action;
-            const entityLabel =
-              ta(`entityTypes.${item.entityType}` as "entityTypes.Client", {
-                defaultValue: item.entityType,
-              }) || item.entityType;
+      <CardContent>
+        {items.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t("audit.empty")}</p>
+        ) : (
+          <ol className="relative space-y-0">
+            {items.map((item, index) => {
+              const name = item.actorName ?? item.actorLabel ?? t("audit.system");
+              const actionLabel =
+                ta(`actions.${item.action}` as "actions.CREATE", {
+                  defaultValue: item.action,
+                }) || item.action;
+              const entityLabel =
+                ta(`entityTypes.${item.entityType}` as "entityTypes.Client", {
+                  defaultValue: item.entityType,
+                }) || item.entityType;
 
-            return (
-              <li
-                key={item.id}
-                className={cn(
-                  "relative flex gap-3 pb-4 pl-1",
-                  index !== items.length - 1 &&
-                    "after:absolute after:top-8 after:bottom-0 after:left-[15px] after:w-px after:bg-[#E2E8F0]",
-                )}
-              >
-                <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#ffffff] text-[10px] font-semibold text-[#14452F]">
-                  {initials(name)}
-                </span>
-                <div className="min-w-0 flex-1 border-b border-[#E2E8F0]/80 pb-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm text-[#1E293B]">
-                      <span className="font-medium">{name}</span>
-                      {" · "}
-                      <span>{actionLabel}</span>
-                      {" · "}
-                      <span className="text-[#64748B]">{entityLabel}</span>
-                    </p>
-                    <time className="shrink-0 font-mono text-[11px] text-[#94A3B8]">
-                      {formatRelativeBg(item.occurredAt)}
-                    </time>
+              return (
+                <li
+                  key={item.id}
+                  className={cn(
+                    "relative flex gap-3 pb-4 pl-0.5 last:pb-0",
+                    index !== items.length - 1 &&
+                      "after:absolute after:top-8 after:bottom-0 after:left-[15px] after:w-px after:bg-border",
+                  )}
+                >
+                  <span className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[10px] font-semibold text-accent">
+                    {initials(name)}
+                  </span>
+                  <div
+                    className={cn(
+                      "min-w-0 flex-1",
+                      index !== items.length - 1 && "border-b border-border/60 pb-4",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm text-ink">
+                        <span className="font-medium">{name}</span>
+                        {" · "}
+                        <span className="text-ink-secondary">{actionLabel}</span>
+                        {" · "}
+                        <span className="text-ink-muted">{entityLabel}</span>
+                      </p>
+                      <time className="shrink-0 font-mono text-[11px] text-ink-faint">
+                        {formatRelativeBg(item.occurredAt)}
+                      </time>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </CardContent>
+    </Card>
   );
 }

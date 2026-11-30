@@ -24,7 +24,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input, controlClassName } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -35,7 +36,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatIsoDate, formatMoney } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 const ALL_SERVICES = Object.values(ServiceType) as ServiceTypeT[];
 const ALL_FREQUENCIES = Object.values(SubscriptionFrequency) as SubscriptionFrequencyT[];
@@ -269,20 +269,10 @@ export function SitesSubscriptionPanel({ siteId, canManage }: SitesSubscriptionP
           </Label>
         </div>
         <FormField label={t("subscription.startDate")} required error={fieldErrors.startDate}>
-          <input
-            type="date"
-            className={cn(controlClassName, "h-9")}
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
+          <DateInput value={startDate} onChange={setStartDate} />
         </FormField>
         <FormField label={t("subscription.endDate")}>
-          <input
-            type="date"
-            className={cn(controlClassName, "h-9")}
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
+          <DateInput value={endDate} onChange={setEndDate} />
         </FormField>
         <FormField label={t("subscription.notes")}>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
@@ -410,12 +400,7 @@ export function SitesSubscriptionPanel({ siteId, canManage }: SitesSubscriptionP
         destructive
       >
         <FormField label={t("subscription.endDate")}>
-          <input
-            type="date"
-            className={cn(controlClassName, "h-9")}
-            value={endConfirmDate}
-            onChange={(e) => setEndConfirmDate(e.target.value)}
-          />
+          <DateInput value={endConfirmDate} onChange={setEndConfirmDate} />
         </FormField>
       </ConfirmDialog>
     </div>

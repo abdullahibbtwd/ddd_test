@@ -64,25 +64,25 @@ export function ShellUserMenu({ user }: { user: AuthUser }) {
         aria-label={user.name}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors",
-          "hover:bg-[#F1F5F9]",
-          open && "bg-[#F1F5F9]",
+          "flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2 transition-colors",
+          "hover:bg-surface-subtle",
+          open && "bg-surface-subtle",
         )}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#D1FAE5] text-sm font-semibold text-[#065F46]">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ok-bg text-xs font-semibold text-ok-ink ring-1 ring-inset ring-ok-ink/20">
           {initialsFor(user.name)}
         </span>
         <span className="hidden min-w-0 text-left sm:block">
-          <span className="block truncate text-sm font-semibold text-[#1E293B]">
+          <span className="block max-w-[9rem] truncate text-[13px] leading-tight font-semibold text-ink">
             {user.name}
           </span>
-          <span className="block truncate text-xs text-[#64748B]">
+          <span className="block truncate text-[11px] leading-tight text-ink-muted">
             {t(`shell.role.${user.role}`)}
           </span>
         </span>
         <ChevronDown
           className={cn(
-            "hidden size-4 shrink-0 text-[#64748B] transition-transform sm:block",
+            "hidden size-3.5 shrink-0 text-ink-muted transition-transform sm:block",
             open && "rotate-180",
           )}
           aria-hidden="true"
@@ -95,20 +95,24 @@ export function ShellUserMenu({ user }: { user: AuthUser }) {
           role="menu"
           aria-labelledby={triggerId}
           className={cn(
-            "absolute top-full right-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#ffffff] py-1.5",
-            "shadow-[0_12px_32px_rgb(15_23_42/0.12)]",
+            "absolute top-full right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-surface p-1",
+            "shadow-overlay",
           )}
         >
+          <div className="border-b border-border/70 px-2.5 py-2 sm:hidden">
+            <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
+            <p className="truncate text-[11px] text-ink-muted">{t(`shell.role.${user.role}`)}</p>
+          </div>
           <Link
             role="menuitem"
             to="/change-password"
             onClick={() => setOpen(false)}
             className={cn(
-              "flex items-center gap-2.5 px-3 py-2 text-sm text-[#1E293B] no-underline",
-              "hover:bg-[#F8FAFC] hover:text-[#1E293B] hover:no-underline",
+              "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink no-underline",
+              "hover:bg-bg hover:text-ink hover:no-underline",
             )}
           >
-            <KeyRound className="size-4 shrink-0 text-[#64748B]" aria-hidden="true" />
+            <KeyRound className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
             {t("shell.changePassword")}
           </Link>
           <button
@@ -116,8 +120,8 @@ export function ShellUserMenu({ user }: { user: AuthUser }) {
             role="menuitem"
             onClick={() => void logout()}
             className={cn(
-              "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-[#DC2626]",
-              "hover:bg-[#FEF2F2]",
+              "flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-bad-ink",
+              "hover:bg-bad-bg",
             )}
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />

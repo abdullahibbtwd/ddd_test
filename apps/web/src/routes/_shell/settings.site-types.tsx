@@ -12,10 +12,13 @@ import {
 } from "@/api/generated/site-types/site-types";
 import { isApiRequestError } from "@/api/mutator";
 import { Drawer } from "@/components/drawer";
-import { EmptyState } from "@/components/empty-state";
 import { FormField } from "@/components/form-field";
-import { MobileListCard, PrimaryNewButton, ResponsiveList } from "@/components/list-chrome";
-import { StatusBadge } from "@/components/status-badge";
+import { ListToolbar, MobileListCard, PrimaryNewButton, ResponsiveList } from "@/components/list-chrome";
+import {
+  ActiveStatusPill,
+  SettingsEmptyPanel,
+  SettingsLoadingRows,
+} from "@/components/settings-chrome";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -103,67 +106,81 @@ function SiteTypesSettingsPage() {
 
   return (
     <div>
-      <div className="mb-5 flex justify-end">
-        <PrimaryNewButton onClick={() => setDrawerTarget({ mode: "create" })}>
-          {t("types.newType")}
-        </PrimaryNewButton>
-      </div>
+      <ListToolbar className="mb-5 sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-[#64748B]">{t("types.hint")}</p>
+        </div>
+        <div className="sm:ml-auto">
+          <PrimaryNewButton onClick={() => setDrawerTarget({ mode: "create" })}>
+            {t("types.newType")}
+          </PrimaryNewButton>
+        </div>
+      </ListToolbar>
 
       {isLoading ? (
-        <p className="text-sm text-ink-muted">{t("types.empty")}</p>
+        <SettingsLoadingRows label={t("types.empty")} />
       ) : isError || items.length === 0 ? (
-        <EmptyState message={t("types.empty")} />
+        <SettingsEmptyPanel>
+          <p className="text-sm text-[#64748B]">{t("types.empty")}</p>
+          <PrimaryNewButton className="mt-4" onClick={() => setDrawerTarget({ mode: "create" })}>
+            {t("types.newType")}
+          </PrimaryNewButton>
+        </SettingsEmptyPanel>
       ) : (
         <ResponsiveList
           table={
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("types.name")}</TableHead>
-              <TableHead>{t("types.status")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((row) => (
-              <TableRow
-                key={row.id}
-                interactive
-                tabIndex={0}
-                role="button"
-                onClick={() => setDrawerTarget({ mode: "edit", item: row })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setDrawerTarget({ mode: "edit", item: row });
-                  }
-                }}
-              >
-                <TableCell className="font-medium text-[#0F172A]">{row.name}</TableCell>
-                <TableCell>
-                  <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
-                    {row.isActive ? t("types.active") : t("types.inactive")}
-                  </StatusBadge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>{t("types.name")}</TableHead>
+                  <TableHead className="text-center">{t("types.status")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    interactive
+                    tabIndex={0}
+                    role="button"
+                    onClick={() => setDrawerTarget({ mode: "edit", item: row })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setDrawerTarget({ mode: "edit", item: row });
+                      }
+                    }}
+                  >
+                    <TableCell className="font-medium text-[#0F172A]">{row.name}</TableCell>
+                    <TableCell className="text-center">
+                      <ActiveStatusPill
+                        active={row.isActive}
+                        activeLabel={t("types.active")}
+                        inactiveLabel={t("types.inactive")}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           }
           cards={
-          <ul className="space-y-3">
-            {items.map((row) => (
-              <li key={row.id}>
-                <MobileListCard onClick={() => setDrawerTarget({ mode: "edit", item: row })}>
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 truncate font-semibold text-[#0F172A]">{row.name}</p>
-                    <StatusBadge variant={row.isActive ? "ok" : "neutral"}>
-                      {row.isActive ? t("types.active") : t("types.inactive")}
-                    </StatusBadge>
-                  </div>
-                </MobileListCard>
-              </li>
-            ))}
-          </ul>
+            <ul className="space-y-3">
+              {items.map((row) => (
+                <li key={row.id}>
+                  <MobileListCard onClick={() => setDrawerTarget({ mode: "edit", item: row })}>
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 truncate font-semibold text-[#0F172A]">{row.name}</p>
+                      <ActiveStatusPill
+                        active={row.isActive}
+                        activeLabel={t("types.active")}
+                        inactiveLabel={t("types.inactive")}
+                      />
+                    </div>
+                  </MobileListCard>
+                </li>
+              ))}
+            </ul>
           }
         />
       )}

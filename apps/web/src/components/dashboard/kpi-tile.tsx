@@ -1,25 +1,30 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { MoneyAmount } from "@/components/dashboard/money-amount";
 import { cn } from "@/lib/utils";
 
 const TONE = {
   bad: {
-    border: "border-l-[#9B3B3B]",
-    icon: "bg-[#F5E1E1] text-[#9B3B3B]",
+    dot: "bg-bad-ink",
+    badgeText: "text-bad-ink",
+    topBar: "border-t-2 border-t-bad-ink/70",
   },
   warn: {
-    border: "border-l-[#C48A1A]",
-    icon: "bg-[#F8EED7] text-[#8A5A12]",
+    dot: "bg-warn-ink",
+    badgeText: "text-warn-ink",
+    topBar: "border-t-2 border-t-warn-ink/60",
   },
   ok: {
-    border: "border-l-[#2F6B4F]",
-    icon: "bg-[#E6EFE9] text-[#2F6B4F]",
+    dot: "bg-accent",
+    badgeText: "text-accent",
+    topBar: "border-t-2 border-t-accent/65",
   },
   neutral: {
-    border: "border-l-[#94A3B8]",
-    icon: "bg-[#EEF0F3] text-[#4B5563]",
+    dot: "bg-ink-faint",
+    badgeText: "text-ink-muted",
+    topBar: "",
   },
 } as const;
 
@@ -44,39 +49,60 @@ export function KpiTile({
   tone?: keyof typeof TONE;
   muted?: boolean;
 }) {
+  const { t } = useTranslation("dashboard");
   const colors = TONE[tone];
+  const hasItems = !muted && count > 0;
+
   return (
     <Link
       to={to}
       search={search}
       className={cn(
-        "group flex min-h-[7.5rem] flex-col rounded-xl border border-[#E2E8F0]/80 bg-[#ffffff] p-4 no-underline",
-        "border-l-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-all",
-        "hover:border-[#14452F]/35 hover:shadow-[0_6px_18px_rgb(15_23_42/0.06)] hover:no-underline",
-        colors.border,
-        muted && "opacity-65",
+        "group flex flex-col overflow-hidden rounded-xl border border-border bg-surface no-underline",
+        "shadow-card transition-all duration-150",
+        "hover:-translate-y-[1px] hover:border-accent/40 hover:shadow-card-hover hover:no-underline",
+        hasItems && colors.topBar,
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex size-8 items-center justify-center rounded-lg border border-border/80 bg-surface-muted text-ink-secondary transition-colors group-hover:border-accent/25 group-hover:text-accent">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+          <ArrowUpRight
+            className="size-3.5 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent"
+            aria-hidden="true"
+          />
+        </div>
+
+        <p className="mt-3 text-xs font-medium text-ink-muted">{label}</p>
+
+        <div className="mt-2 flex items-baseline justify-between gap-2">
+          <span
+            className={cn(
+              "text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums",
+              hasItems ? "text-ink" : "text-ink-muted",
+            )}
+          >
+            {count}
+          </span>
+          {amount !== undefined ? (
+            <MoneyAmount amount={amount} size="sm" className="justify-end" />
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 border-t border-border-subtle bg-surface-muted/80 px-4 py-2 text-[11px] font-medium">
         <span
           className={cn(
-            "flex size-9 items-center justify-center rounded-full",
-            colors.icon,
+            "size-1.5 shrink-0 rounded-full",
+            hasItems ? colors.dot : "bg-ok-ink/60",
           )}
-        >
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
-        <ArrowUpRight
-          className="size-4 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#14452F]"
           aria-hidden="true"
         />
-      </div>
-      <p className="mt-3 text-xs font-medium text-[#64748B]">{label}</p>
-      <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-        <span className="text-2xl font-bold tabular-nums text-[#0F172A]">{count}</span>
-        {amount !== undefined ? (
-          <MoneyAmount amount={amount} size="sm" className="justify-end" />
-        ) : null}
+        <span className={cn(hasItems ? colors.badgeText : "text-ink-muted")}>
+          {hasItems ? t("kpi.needsAttention") : t("kpi.allClear")}
+        </span>
       </div>
     </Link>
   );
@@ -84,7 +110,7 @@ export function KpiTile({
 
 export function KpiGrid({ children }: { children: ReactNode }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
       {children}
     </div>
   );
