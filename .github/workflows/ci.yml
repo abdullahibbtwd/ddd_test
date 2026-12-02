@@ -76,6 +76,16 @@ jobs:
           done
           exit 1
 
+      - name: Wait for Redis
+        run: |
+          for _ in $(seq 1 60); do
+            if docker compose -f infra/docker-compose.dev.yml exec -T redis redis-cli ping | grep -q PONG; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
       - name: Deploy migrations
         run: pnpm db:deploy
 
@@ -120,6 +130,16 @@ jobs:
         run: |
           for _ in $(seq 1 60); do
             if docker compose -f infra/docker-compose.dev.yml exec -T postgres pg_isready -U ddcrm -d ddcrm; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Wait for Redis
+        run: |
+          for _ in $(seq 1 60); do
+            if docker compose -f infra/docker-compose.dev.yml exec -T redis redis-cli ping | grep -q PONG; then
               exit 0
             fi
             sleep 2

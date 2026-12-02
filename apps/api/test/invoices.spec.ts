@@ -258,13 +258,14 @@ describe("invoices", () => {
     expect(res.json().code).toBe(ErrorCode.EMPTY_INVOICE);
   });
 
-  it("FIELD cannot read or create invoices (403)", async () => {
+  it("FIELD cannot read or create invoices — 403 FIELD_INVOICE_FORBIDDEN", async () => {
     const list = await ctx.inject({
       method: "GET",
       url: "/api/invoices",
       headers: { origin: "http://localhost:5173", cookie: cookieHeader(fieldCookies) },
     });
     expect(list.statusCode).toBe(403);
+    expect(list.json().code).toBe(ErrorCode.FIELD_INVOICE_FORBIDDEN);
 
     const create = await ctx.inject({
       method: "POST",
@@ -273,6 +274,7 @@ describe("invoices", () => {
       payload: { clientId },
     });
     expect(create.statusCode).toBe(403);
+    expect(create.json().code).toBe(ErrorCode.FIELD_INVOICE_FORBIDDEN);
   });
 
   it("rejects second invoice linking the same visit", async () => {

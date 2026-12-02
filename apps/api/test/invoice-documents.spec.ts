@@ -432,7 +432,7 @@ describe("invoice documents (Task 16)", () => {
     );
   });
 
-  it("FIELD is 403 on every invoice document route", async () => {
+  it("FIELD is 403 FIELD_INVOICE_FORBIDDEN on every invoice document route", async () => {
     const invoice = await createIssued();
     const hdr = {
       origin: "http://localhost:5173",
@@ -480,7 +480,7 @@ describe("invoice documents (Task 16)", () => {
     ];
     for (const res of cases) {
       expect(res.statusCode).toBe(403);
-      expect(res.json().code).toBe(ErrorCode.FORBIDDEN);
+      expect(res.json().code).toBe(ErrorCode.FIELD_INVOICE_FORBIDDEN);
     }
   });
 });
