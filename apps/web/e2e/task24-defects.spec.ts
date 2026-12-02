@@ -748,21 +748,39 @@ test.describe("Task 24 defects", () => {
       // Site select is locked until a client is chosen.
       await expect(drawer.getByTestId(flow.site)).toBeDisabled();
 
-      const sitesReq = page.waitForRequest(
+      // Wait for the filtered sites response (not just the request) so the
+      // Select has T24 rows before we open it.
+      const sitesResp = page.waitForResponse(
         (r) =>
-          r.url().includes("/api/sites?") && r.url().includes(`clientId=${clientId}`),
+          r.url().includes("/api/sites?") &&
+          r.url().includes(`clientId=${clientId}`) &&
+          r.ok(),
       );
       const combo = drawer.getByTestId(flow.client).getByRole("combobox");
       await combo.click();
       await combo.fill("E2E T24");
       await page.getByRole("option", { name: new RegExp(T24_CLIENT) }).click();
-      await sitesReq;
+      await sitesResp;
+
+      // API guard: T24 must not carry generic seed sites («E2E Обект N»).
+      const sitesBody = await getJson<{ items: Array<{ name: string }> }>(
+        page,
+        `/api/sites?page=1&pageSize=100&clientId=${clientId}`,
+      );
+      for (const site of sitesBody.items) {
+        expect(site.name.startsWith("E2E T24")).toBe(true);
+      }
 
       await expect(drawer.getByTestId(flow.site)).toBeEnabled();
       await drawer.getByTestId(flow.site).click();
-      const labels = (await page.getByRole("option").allInnerTexts()).map((s) =>
-        s.trim(),
-      );
+      // Scope to the open Radix Select — page.getByRole("option") also matches
+      // SearchSelect listbox rows and other filter Selects on the same page.
+      const labels = (
+        await page
+          .locator("[data-radix-select-viewport]")
+          .getByRole("option")
+          .allInnerTexts()
+      ).map((s) => s.trim());
       expect(labels).toEqual(expect.arrayContaining([T24_SITE_BATCH, T24_SITE_REPORT]));
       // Only this client's sites (plus the «—» placeholder on the certificate form).
       for (const label of labels) {

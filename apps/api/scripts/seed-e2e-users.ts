@@ -166,12 +166,52 @@ async function main(): Promise<void> {
     // (the migration placeholder would return 422 COMPANY_PROFILE_NOT_SET).
     await upsertRealCompanyProfile(prisma, "admin@e2e.local");
 
+    // Fresh CI DBs have no clients until Task 23/24 below. Early fixtures
+    // (sites, month tiles, invoice 0000000100) must not wait on those — otherwise
+    // globalSetup skips them and desktop Playwright fails before any re-seed.
+    const E2E_BOOTSTRAP_CLIENT_TAG = "__e2e_bootstrap_client_v1__";
+    const E2E_BOOTSTRAP_EIK = "990000100";
+    {
+      const existingBootstrap = await prisma.client.findFirst({
+        where: {
+          OR: [{ eik: E2E_BOOTSTRAP_EIK }, { notes: E2E_BOOTSTRAP_CLIENT_TAG }],
+        },
+      });
+      if (!existingBootstrap) {
+        await prisma.client.create({
+          data: {
+            id: createId(),
+            kind: "COMPANY",
+            name: "E2E Seed Клиент",
+            nameNormalized: "e2e seed klient",
+            eik: E2E_BOOTSTRAP_EIK,
+            vatNumber: null,
+            registeredAddress: "гр. София, ул. Seed 1",
+            legalRepresentative: "E2E Seed",
+            email: "seed@e2e.local",
+            notifyByEmail: false,
+            preferredPaymentMethod: "BANK_TRANSFER",
+            isActive: true,
+            notes: E2E_BOOTSTRAP_CLIENT_TAG,
+          },
+        });
+        console.log("created e2e bootstrap client");
+      }
+    }
+
     // Small fixed set of sites for Playwright (idempotent by notes tag).
+    // Prefer the bootstrap client so Task 23/24 clients never receive generic
+    // «E2E Обект N» rows (D28 asserts T24 site labels only).
     const E2E_SITES_TAG = "__e2e_sites_v1__";
     const siteCount = await prisma.site.count({ where: { notes: E2E_SITES_TAG } });
     if (siteCount === 0) {
       const types = await prisma.siteType.findMany({ take: 3 });
-      const clients = await prisma.client.findMany({ take: 3, orderBy: { name: "asc" } });
+      const bootstrap = await prisma.client.findFirst({
+        where: { notes: E2E_BOOTSTRAP_CLIENT_TAG },
+      });
+      const clients = bootstrap
+        ? [bootstrap]
+        : await prisma.client.findMany({ take: 3, orderBy: { name: "asc" } });
       if (types.length > 0 && clients.length > 0) {
         const areaList = [...areaIdByKey.values()];
         for (let i = 0; i < Math.min(6, clients.length * 2); i++) {
@@ -339,10 +379,13 @@ async function main(): Promise<void> {
     const monthSiteCount = await prisma.site.count({ where: { notes: E2E_MONTH_TAG } });
     if (monthSiteCount === 0) {
       const types = await prisma.siteType.findMany({ take: 1 });
-      const clients = await prisma.client.findMany({ take: 1, orderBy: { name: "asc" } });
+      const monthClient =
+        (await prisma.client.findFirst({ where: { notes: E2E_BOOTSTRAP_CLIENT_TAG } })) ??
+        (await prisma.client.findFirst({ orderBy: { name: "asc" } }));
       const field = await prisma.user.findUnique({ where: { email: "field@e2e.local" } });
       const areaA = areaIdByKey.get("A");
-      if (types[0] && clients[0] && field && areaA) {
+      if (types[0] && monthClient && field && areaA) {
+        const clients = [monthClient];
         const specs = [
           { name: "E2E Месец Обслужен", kind: "serviced" as const },
           { name: "E2E Месец Предстоящ", kind: "upcoming" as const },
@@ -610,7 +653,9 @@ async function main(): Promise<void> {
     const E2E_DOC_TAG = "__e2e_invoice_docs_v1__";
     const number100 = formatInvoiceNumber(100);
     const office = await prisma.user.findUnique({ where: { email: "office@e2e.local" } });
-    const client = await prisma.client.findFirst({ orderBy: { name: "asc" } });
+    const client =
+      (await prisma.client.findFirst({ where: { notes: E2E_BOOTSTRAP_CLIENT_TAG } })) ??
+      (await prisma.client.findFirst({ orderBy: { name: "asc" } }));
     if (office && client) {
       const amounts = buildLineAmounts({
         description: "E2E документна услуга",
@@ -1693,6 +1738,24 @@ async function main(): Promise<void> {
           fieldUserId: fieldT24.id,
           siteTypeId: siteTypeT24.id,
         });
+        // Older seeds attached generic «E2E Обект N» / compliance sites to whichever
+        // client was first alphabetically — sometimes T24. D28 asserts site labels
+        // are only «E2E T24*»; re-home strays onto the bootstrap client.
+        const bootstrapClient = await prisma.client.findFirst({
+          where: { notes: E2E_BOOTSTRAP_CLIENT_TAG },
+        });
+        if (bootstrapClient) {
+          const moved = await prisma.site.updateMany({
+            where: {
+              clientId: t24.clientId,
+              NOT: { notes: { startsWith: "__e2e_task24_v1__" } },
+            },
+            data: { clientId: bootstrapClient.id },
+          });
+          if (moved.count > 0) {
+            console.log(`re-homed ${moved.count} non-T24 sites off E2E T24 Клиент`);
+          }
+        }
         console.log(
           `seeded e2e task24 (area «${"Я Task24 E2E Район"}»: aging 9401–9405, handover ${t24.handoverId}, batch draft ${t24.batchInvoiceId}, report visit ${t24.reportVisitId})`,
         );
@@ -1704,7 +1767,11 @@ async function main(): Promise<void> {
     const officeP19 = await prisma.user.findUnique({ where: { email: "office@e2e.local" } });
     const areaAP19 = areaIdByKey.get("A");
     const siteTypeP19 = await prisma.siteType.findFirst();
+    // Prefer bootstrap so compliance site never lands on T23/T24 (D28 labels).
     const clientP19 =
+      (await prisma.client.findFirst({
+        where: { notes: E2E_BOOTSTRAP_CLIENT_TAG, isActive: true },
+      })) ??
       (await prisma.client.findFirst({
         where: { isActive: true },
         orderBy: { name: "asc" },
@@ -1860,10 +1927,25 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
   const field = await prisma.user.findUnique({ where: { email: "field@e2e.local" } });
   if (!admin || !office || !field) return;
 
-  const invoice = await prisma.invoice.findFirst({
-    where: { status: InvoiceStatus.ISSUED },
-    orderBy: { createdAt: "asc" },
-  });
+  // Prefer invoice 0000000100 (survives the Task 16 wipe of numbers ≥ 101).
+  // findFirst(ISSUED) alone is unsafe: on re-seed the wipe deletes 9100+/9301+/9401+
+  // while notification rows are immutable, leaving a stale entityId → ADMIN bell 404.
+  const invoice =
+    (await prisma.invoice.findUnique({
+      where: { number: formatInvoiceNumber(100) },
+    })) ??
+    (await prisma.invoice.findFirst({
+      where: {
+        status: InvoiceStatus.ISSUED,
+        documentType: DocumentType.INVOICE,
+        number: { not: null },
+      },
+      orderBy: { number: "asc" },
+    }));
+  if (!invoice) {
+    console.warn("skip e2e notifications: no ISSUED invoice for INVOICE_OVERDUE entityId");
+    return;
+  }
   const asOf = todayInSofia(new Date());
   const expires = new Date(`${asOf}T00:00:00.000Z`);
   expires.setUTCDate(expires.getUTCDate() + 30);
@@ -1888,7 +1970,7 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
       userId: admin.id,
       kind: NotificationKind.INVOICE_OVERDUE,
       entityType: "invoices",
-      entityId: invoice?.id ?? "019a0000-0000-7000-8000-0000000000a2",
+      entityId: invoice.id,
       thresholdDay: 0,
       priority: NotificationPriority.HIGH,
       titleI18nKey: "kinds.INVOICE_OVERDUE.title",
@@ -1942,31 +2024,33 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
   ];
 
   const e2eIds = rows.map((spec) => spec.id);
+  // Recreate fixtures so entityId stays aligned (content is otherwise immutable).
+  // eslint-disable-next-line no-restricted-syntax -- e2e reset of immutable notifications
+  await prisma.$executeRawUnsafe(`
+    DROP TRIGGER IF EXISTS trg_notifications_no_delete ON notifications;
+    DELETE FROM email_events WHERE notification_id IN (${e2eIds.map((id) => `'${id}'::uuid`).join(",")});
+    DELETE FROM notifications WHERE id IN (${e2eIds.map((id) => `'${id}'::uuid`).join(",")});
+    CREATE TRIGGER trg_notifications_no_delete
+      BEFORE DELETE ON notifications
+      FOR EACH ROW
+      EXECUTE FUNCTION notifications_reject_delete();
+  `);
   for (const spec of rows) {
-    const existing = await prisma.notification.findUnique({ where: { id: spec.id } });
-    if (!existing) {
-      await prisma.notification.create({
-        data: {
-          id: spec.id,
-          recipientUserId: spec.userId,
-          recipientType: NotificationRecipientType.SYSTEM_USER,
-          kind: spec.kind,
-          entityType: spec.entityType,
-          entityId: spec.entityId,
-          thresholdDay: spec.thresholdDay,
-          priority: spec.priority,
-          titleI18nKey: spec.titleI18nKey,
-          bodyI18nKey: spec.bodyI18nKey,
-          bodyParams: spec.bodyParams,
-        },
-      });
-    } else {
-      // Trigger: only read_at / dismissed_at may change on existing rows.
-      await prisma.notification.update({
-        where: { id: spec.id },
-        data: { readAt: null, dismissedAt: null },
-      });
-    }
+    await prisma.notification.create({
+      data: {
+        id: spec.id,
+        recipientUserId: spec.userId,
+        recipientType: NotificationRecipientType.SYSTEM_USER,
+        kind: spec.kind,
+        entityType: spec.entityType,
+        entityId: spec.entityId,
+        thresholdDay: spec.thresholdDay,
+        priority: spec.priority,
+        titleI18nKey: spec.titleI18nKey,
+        bodyI18nKey: spec.bodyI18nKey,
+        bodyParams: spec.bodyParams,
+      },
+    });
   }
 
   // Sweep noise crowds the bell/list (createdAt desc, immutable content).
