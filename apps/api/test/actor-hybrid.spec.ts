@@ -11,7 +11,7 @@ import { startTestDb, type TestDb } from "./helpers/db";
 const password = "correct-horse-battery";
 
 /** Inactive bootstrap user re-seeded by resetDb() (company_profile.updated_by). */
-const SYSTEM_SEED_EMAIL = "system-company-profile@local";
+const SYSTEM_SEED_EMAIL = "system-company-profile@ddcrm.local";
 
 describe("hybrid actor context", () => {
   let db: TestDb;

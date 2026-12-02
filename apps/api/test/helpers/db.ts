@@ -112,7 +112,7 @@ export async function startTestDb(): Promise<TestDb> {
           failed_login_count, password_changed_at, created_at, updated_at
         ) VALUES (
           '00000000-0000-7000-8000-0000000000c1',
-          'system-company-profile@local',
+          'system-company-profile@ddcrm.local',
           'System (company profile seed)',
           'ADMIN',
           '!',

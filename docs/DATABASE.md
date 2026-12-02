@@ -321,7 +321,7 @@ Single migration: `20261201120000_task22_invoicing_correctness`.
 
 - One row, `id TEXT PRIMARY KEY DEFAULT 'default'` with `CHECK (id = 'default')` (`company_profile_id_default_chk`) — a second row is impossible.
 - `NOT NULL`: `legal_name`, `eik`, `registered_address`, `mol`, `iban`, `bank_name`, `updated_by` (FK → `users`, RESTRICT). Nullable: `vat_number`, `logo_file_id` (FK → `stored_files`, RESTRICT). `CHECK (length(trim(legal_name)) >= 2)`.
-- Audited (`audit_attach`). The migration seeds a **placeholder** row (`legal_name = 'Настройте фирмените данни'`, `eik = '000000000'`) owned by an inactive bootstrap user `00000000-0000-7000-8000-0000000000c1` (`system-company-profile@local`), because fresh databases have no users yet. Issuing an invoice while the placeholder is set returns **422 `COMPANY_PROFILE_NOT_SET`**. Only ADMIN may read/edit it (`GET`/`PATCH /api/company-profile`).
+- Audited (`audit_attach`). The migration seeds a **placeholder** row (`legal_name = 'Настройте фирмените данни'`, `eik = '000000000'`) owned by an inactive bootstrap user `00000000-0000-7000-8000-0000000000c1` (`system-company-profile@ddcrm.local`), because fresh databases have no users yet. Issuing an invoice while the placeholder is set returns **422 `COMPANY_PROFILE_NOT_SET`**. Only ADMIN may read/edit it (`GET`/`PATCH /api/company-profile`).
 - Replaces the hardcoded `SUPPLIER` constant (`apps/api/src/config/supplier.ts`, now unused).
 
 ### `invoice_lines.vat_basis` and its CHECK (relaxed)
