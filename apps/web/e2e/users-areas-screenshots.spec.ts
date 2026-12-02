@@ -18,7 +18,7 @@ test("capture users and areas screenshots at 1440 and 390", async ({ page }, tes
 
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(ADMIN.email);
-  await page.getByLabel("Парола").fill(ADMIN.password);
+  await page.getByLabel("Парола", { exact: true }).fill(ADMIN.password);
   await page.getByRole("button", { name: "Вход" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Табло" })).toBeVisible();
 

@@ -188,7 +188,14 @@ function QuickJumpDialog({
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  banner,
+}: {
+  children: ReactNode;
+  /** Optional strip rendered directly under the header (e.g. connection status). */
+  banner?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { t: tn } = useTranslation("nav");
   const { user } = useRouteContext({ from: "/_shell" });
@@ -268,6 +275,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ShellUserMenu user={user} />
             </div>
           </header>
+
+          {banner}
 
           <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
             {children}

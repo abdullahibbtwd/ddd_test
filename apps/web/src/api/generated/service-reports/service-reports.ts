@@ -5,23 +5,30 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { ServiceReportControllerGetReportParams } from "../model";
+import type {
+  ServiceReportControllerGetReportParams,
+  ServiceReportEmailBodyDto,
+  ServiceReportEmailResultDtoOutput,
+} from "../model";
 
 import { apiFetch } from "../../mutator";
-import type { ErrorType } from "../../mutator";
+import type { ErrorType, BodyType } from "../../mutator";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -239,3 +246,136 @@ export function useServiceReportControllerGetReport<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type serviceReportControllerEmailReportResponseDefault = {
+  data: ServiceReportEmailResultDtoOutput;
+  status: number;
+};
+
+export type serviceReportControllerEmailReportResponseError =
+  serviceReportControllerEmailReportResponseDefault & {
+    headers: Headers;
+  };
+
+export type serviceReportControllerEmailReportResponse =
+  serviceReportControllerEmailReportResponseError;
+
+export const getServiceReportControllerEmailReportUrl = (id: string) => {
+  return `/api/visits/${id}/service-report/email`;
+};
+
+export const serviceReportControllerEmailReport = async (
+  id: string,
+  serviceReportEmailBodyDto: ServiceReportEmailBodyDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<serviceReportControllerEmailReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<serviceReportControllerEmailReportResponse>(
+    getServiceReportControllerEmailReportUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(serviceReportEmailBodyDto),
+    },
+  );
+};
+
+export const getServiceReportControllerEmailReportMutationKey = () =>
+  ["serviceReportControllerEmailReport"] as const;
+
+export const getServiceReportControllerEmailReportMutationOptions = <
+  TError = ErrorType<ServiceReportEmailResultDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof serviceReportControllerEmailReport>>,
+    TError,
+    ServiceReportControllerEmailReportMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof serviceReportControllerEmailReport>>,
+  TError,
+  ServiceReportControllerEmailReportMutationVariables,
+  TContext
+> => {
+  const mutationKey = getServiceReportControllerEmailReportMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof serviceReportControllerEmailReport>>,
+    ServiceReportControllerEmailReportMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return serviceReportControllerEmailReport(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ServiceReportControllerEmailReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof serviceReportControllerEmailReport>>
+>;
+export type ServiceReportControllerEmailReportMutationBody =
+  BodyType<ServiceReportEmailBodyDto>;
+export type ServiceReportControllerEmailReportMutationError =
+  ErrorType<ServiceReportEmailResultDtoOutput>;
+export type ServiceReportControllerEmailReportMutationVariables = {
+  id: string;
+  data: BodyType<ServiceReportEmailBodyDto>;
+};
+
+export const useServiceReportControllerEmailReport = <
+  TError = ErrorType<ServiceReportEmailResultDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof serviceReportControllerEmailReport>>,
+      TError,
+      ServiceReportControllerEmailReportMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof serviceReportControllerEmailReport>>,
+  TError,
+  ServiceReportControllerEmailReportMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getServiceReportControllerEmailReportMutationOptions(options),
+    queryClient,
+  );
+};

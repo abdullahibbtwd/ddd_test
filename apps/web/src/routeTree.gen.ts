@@ -33,6 +33,8 @@ import { Route as ShellInvoicesNewRouteImport } from './routes/_shell/invoices_.
 import { Route as ShellReportsKindRouteImport } from './routes/_shell/reports_.$kind'
 import { Route as ShellSettingsAreasRouteImport } from './routes/_shell/settings.areas'
 import { Route as ShellSettingsAuditRouteImport } from './routes/_shell/settings.audit'
+import { Route as ShellSettingsCompanyRouteImport } from './routes/_shell/settings.company'
+import { Route as ShellSettingsNotificationsRouteImport } from './routes/_shell/settings.notifications'
 import { Route as ShellSettingsSiteTypesRouteImport } from './routes/_shell/settings.site-types'
 import { Route as ShellSettingsUsersRouteImport } from './routes/_shell/settings.users'
 import { Route as ShellVisitsNewRouteImport } from './routes/_shell/visits_.new'
@@ -159,6 +161,17 @@ const ShellSettingsAuditRoute = ShellSettingsAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => ShellSettingsRoute,
 } as any)
+const ShellSettingsCompanyRoute = ShellSettingsCompanyRouteImport.update({
+  id: '/company',
+  path: '/company',
+  getParentRoute: () => ShellSettingsRoute,
+} as any)
+const ShellSettingsNotificationsRoute =
+  ShellSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => ShellSettingsRoute,
+  } as any)
 const ShellSettingsSiteTypesRoute = ShellSettingsSiteTypesRouteImport.update({
   id: '/site-types',
   path: '/site-types',
@@ -216,6 +229,8 @@ export interface FileRoutesByFullPath {
   '/reports/$kind': typeof ShellReportsKindRoute
   '/settings/areas': typeof ShellSettingsAreasRoute
   '/settings/audit': typeof ShellSettingsAuditRoute
+  '/settings/company': typeof ShellSettingsCompanyRoute
+  '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
   '/visits/new': typeof ShellVisitsNewRoute
@@ -247,6 +262,8 @@ export interface FileRoutesByTo {
   '/reports/$kind': typeof ShellReportsKindRoute
   '/settings/areas': typeof ShellSettingsAreasRoute
   '/settings/audit': typeof ShellSettingsAuditRoute
+  '/settings/company': typeof ShellSettingsCompanyRoute
+  '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
   '/visits/new': typeof ShellVisitsNewRoute
@@ -280,6 +297,8 @@ export interface FileRoutesById {
   '/_shell/reports_/$kind': typeof ShellReportsKindRoute
   '/_shell/settings/areas': typeof ShellSettingsAreasRoute
   '/_shell/settings/audit': typeof ShellSettingsAuditRoute
+  '/_shell/settings/company': typeof ShellSettingsCompanyRoute
+  '/_shell/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/_shell/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/_shell/settings/users': typeof ShellSettingsUsersRoute
   '/_shell/visits_/new': typeof ShellVisitsNewRoute
@@ -313,6 +332,8 @@ export interface FileRouteTypes {
     | '/reports/$kind'
     | '/settings/areas'
     | '/settings/audit'
+    | '/settings/company'
+    | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
     | '/visits/new'
@@ -344,6 +365,8 @@ export interface FileRouteTypes {
     | '/reports/$kind'
     | '/settings/areas'
     | '/settings/audit'
+    | '/settings/company'
+    | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
     | '/visits/new'
@@ -376,6 +399,8 @@ export interface FileRouteTypes {
     | '/_shell/reports_/$kind'
     | '/_shell/settings/areas'
     | '/_shell/settings/audit'
+    | '/_shell/settings/company'
+    | '/_shell/settings/notifications'
     | '/_shell/settings/site-types'
     | '/_shell/settings/users'
     | '/_shell/visits_/new'
@@ -560,6 +585,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellSettingsAuditRouteImport
       parentRoute: typeof ShellSettingsRoute
     }
+    '/_shell/settings/company': {
+      id: '/_shell/settings/company'
+      path: '/company'
+      fullPath: '/settings/company'
+      preLoaderRoute: typeof ShellSettingsCompanyRouteImport
+      parentRoute: typeof ShellSettingsRoute
+    }
+    '/_shell/settings/notifications': {
+      id: '/_shell/settings/notifications'
+      path: '/notifications'
+      fullPath: '/settings/notifications'
+      preLoaderRoute: typeof ShellSettingsNotificationsRouteImport
+      parentRoute: typeof ShellSettingsRoute
+    }
     '/_shell/settings/site-types': {
       id: '/_shell/settings/site-types'
       path: '/site-types'
@@ -608,6 +647,8 @@ declare module '@tanstack/react-router' {
 interface ShellSettingsRouteChildren {
   ShellSettingsAreasRoute: typeof ShellSettingsAreasRoute
   ShellSettingsAuditRoute: typeof ShellSettingsAuditRoute
+  ShellSettingsCompanyRoute: typeof ShellSettingsCompanyRoute
+  ShellSettingsNotificationsRoute: typeof ShellSettingsNotificationsRoute
   ShellSettingsSiteTypesRoute: typeof ShellSettingsSiteTypesRoute
   ShellSettingsUsersRoute: typeof ShellSettingsUsersRoute
 }
@@ -615,6 +656,8 @@ interface ShellSettingsRouteChildren {
 const ShellSettingsRouteChildren: ShellSettingsRouteChildren = {
   ShellSettingsAreasRoute: ShellSettingsAreasRoute,
   ShellSettingsAuditRoute: ShellSettingsAuditRoute,
+  ShellSettingsCompanyRoute: ShellSettingsCompanyRoute,
+  ShellSettingsNotificationsRoute: ShellSettingsNotificationsRoute,
   ShellSettingsSiteTypesRoute: ShellSettingsSiteTypesRoute,
   ShellSettingsUsersRoute: ShellSettingsUsersRoute,
 }

@@ -19,6 +19,7 @@ import {
   CashLedgerResponseDto,
   HandoverCreateBodyDto,
   HandoverCreateResultDto,
+  HandoverReverseBodyDto,
   OutstandingPageDto,
   OutstandingQueryDto,
   PaymentCreateFieldBodyDto,
@@ -146,6 +147,20 @@ export class CashHandoversController {
     @Body() body: HandoverCreateBodyDto,
   ): Promise<HandoverCreateResultDto> {
     return this.payments.createHandover(user, body);
+  }
+
+  /** D27: append a reversal row (≤ 1 per handover); ledger shows a negative row. */
+  @Can("create", "CashHandover")
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @ApiBody({ type: HandoverReverseBodyDto })
+  @ZodResponse({ type: HandoverCreateResultDto })
+  @Post(":id/reverse")
+  async reverse(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: HandoverReverseBodyDto,
+  ): Promise<HandoverCreateResultDto> {
+    return this.payments.reverseHandover(user, id, body);
   }
 }
 

@@ -39,7 +39,10 @@
     "notes": "Notes",
     "lastCertifiedAt": "Last certified",
     "nextRenewalAt": "Next renewal",
-    "history": "Certificate history"
+    "history": "Certificate history",
+    "clientPlaceholder": "Search for a client…",
+    "clientEmpty": "No clients found.",
+    "sitePlaceholder": "Pick a client first"
   },
   "status": {
     "CURRENT": "Current",

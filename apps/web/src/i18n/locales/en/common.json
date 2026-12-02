@@ -54,5 +54,11 @@
   "errors": {
     "unknown": "An error occurred. Please try again.",
     "network": "Unable to reach the server."
+  },
+  "connection": {
+    "banner": "Connection problem. Retrying..."
+  },
+  "drawer": {
+    "dirtyHint": "Close with the X button or Save"
   }
 }

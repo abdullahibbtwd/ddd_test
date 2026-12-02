@@ -4,6 +4,7 @@ export * from "./audit-log/audit-log";
 export * from "./auth/auth";
 export * from "./client-employees/client-employees";
 export * from "./clients/clients";
+export * from "./company-profile/company-profile";
 export * from "./dev/dev";
 export * from "./food-records/food-records";
 export * from "./food-schedules/food-schedules";

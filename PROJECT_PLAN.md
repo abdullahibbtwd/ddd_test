@@ -266,6 +266,10 @@ Every line comes from the requirements document. "Target" is the phase where it 
 | 9 | How many years of history to migrate? | [ ] open | clients and sites only |
 | 10 | Hosting and data ownership requirements? | [ ] open | EU VPS |
 | 20 | Can a field employee record a payment before the invoice exists (prepayment), or is the payment always against an already-issued invoice? | [ ] open | always against an issued invoice; prepayment is a future feature |
+| 27 | Same as Q20 / D10 — pay before invoice? | [ ] open | not implemented (Task 23 parking) |
+| 28 | Should batch subscription invoices also bill per-visit extras? | [ ] open | subscription-only + visit links (Task 23 D4) |
+| 29 | Combined treatments on one visit (QA D22) — change the visit model? | [ ] open | **no code change**; tracked only (Task 24 out of scope) |
+| 30 | Cash handover reversal model: at most one reversal per handover, amount may be less than original? | [ ] open | implemented as default in Task 24 (D27); confirm with client |
 
 Also to confirm with the client's accountant: invoice format and legal wording, VAT handling, rounding rule, currency handling for older documents.
 

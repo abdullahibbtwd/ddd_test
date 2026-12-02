@@ -5,6 +5,7 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
+import type { AgreementPageDtoOutputItemsItemDisplayStatus } from "./agreementPageDtoOutputItemsItemDisplayStatus";
 import type { AgreementPageDtoOutputItemsItemServiceType } from "./agreementPageDtoOutputItemsItemServiceType";
 import type { AgreementPageDtoOutputItemsItemStatus } from "./agreementPageDtoOutputItemsItemStatus";
 import type { AgreementPageDtoOutputItemsItemStoredStatus } from "./agreementPageDtoOutputItemsItemStoredStatus";
@@ -25,6 +26,7 @@ export type AgreementPageDtoOutputItemsItem = {
   expiresAt: string;
   contractValue: string;
   status: AgreementPageDtoOutputItemsItemStatus;
+  displayStatus?: AgreementPageDtoOutputItemsItemDisplayStatus;
   storedStatus: AgreementPageDtoOutputItemsItemStoredStatus;
   /**
    * @nullable

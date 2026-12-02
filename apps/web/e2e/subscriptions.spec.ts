@@ -25,7 +25,7 @@ function uniqueEik(n: number): string {
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -138,8 +138,8 @@ test.describe("subscriptions", () => {
       await page.getByRole("alertdialog").getByRole("button", { name: "Потвърди" }).click();
       await expect(edit).toHaveCount(0, { timeout: 15_000 });
 
-      const statusFilter = page.locator("div.space-y-1\\.5").filter({ hasText: /^Статус/ });
-      await statusFilter.getByRole("combobox").click();
+      const statusFilter = page.getByRole("combobox", { name: "Статус" });
+      await statusFilter.click();
       await page.getByRole("option", { name: "Прекратени" }).click();
       await page.getByLabel("Търсене").fill(siteName);
       await expect(page.getByRole("cell", { name: siteName })).toBeVisible({ timeout: 15_000 });
@@ -162,8 +162,8 @@ test.describe("subscriptions", () => {
     await page.goto("/sites");
     await expect(page.getByRole("heading", { name: "Обекти" })).toBeVisible({ timeout: 15_000 });
 
-    // List rows are interactive TableRows with role=button.
-    const siteRow = page.locator("tbody tr[role='button']").first();
+    // Phone viewport uses ResponsiveList cards (table rows stay in DOM but hidden).
+    const siteRow = page.locator("ul.space-y-3 button").first();
     await expect(siteRow).toBeVisible({ timeout: 15_000 });
     await siteRow.click();
 

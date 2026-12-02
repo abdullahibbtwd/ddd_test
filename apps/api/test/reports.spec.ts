@@ -17,6 +17,7 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 const password = "correct-horse-battery";
 
@@ -120,6 +121,7 @@ describe("reports (Task 21)", () => {
         },
       ],
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
     await ctx.db.prisma.userArea.create({
       data: { id: createId(), userId: fieldId, areaId },
     });
@@ -187,6 +189,24 @@ describe("reports (Task 21)", () => {
     });
     expect(res.statusCode).toBe(422);
     expect(res.json().code).toBe(ErrorCode.REPORT_FILTER_INVALID);
+  });
+
+  it("SERVICE_COVERAGE 13-month range is 422; 12-month range is 200", async () => {
+    const tooLong = await ctx.inject({
+      method: "GET",
+      url: "/api/reports/SERVICE_COVERAGE?from=2025-01-01&to=2026-01-31",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+    });
+    expect(tooLong.statusCode).toBe(422);
+    expect(tooLong.json().code).toBe(ErrorCode.REPORT_FILTER_INVALID);
+
+    const ok = await ctx.inject({
+      method: "GET",
+      url: "/api/reports/SERVICE_COVERAGE?from=2025-01-01&to=2025-12-31",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toHaveProperty("items");
   });
 
   it("invalid format is 400 INVALID_EXPORT_FORMAT", async () => {

@@ -102,6 +102,30 @@ export type { SubscriptionFrequency as SubscriptionFrequencyType } from "./subsc
 export { ServiceType, ServiceTypeSchema } from "./service-type";
 export type { ServiceType as ServiceTypeType } from "./service-type";
 
+export {
+  AgreementServiceType,
+  AgreementServiceTypeSchema,
+} from "./agreement-service-type";
+export type { AgreementServiceType as AgreementServiceTypeType } from "./agreement-service-type";
+
+export { isDueMonth, nextDueMonthFromStart } from "./is-due-month";
+export type { IsDueMonthInput } from "./is-due-month";
+
+export { clientOutstanding } from "./client-outstanding";
+export type {
+  ClientOutstandingInvoice,
+  ClientOutstandingDebitNote,
+} from "./client-outstanding";
+
+export {
+  issueDataComplete,
+  ISSUE_REQUIRED_CLIENT_FIELDS,
+} from "./issue-data-complete";
+export type {
+  ClientIssueSnapshot,
+  IssueRequiredClientField,
+} from "./issue-data-complete";
+
 export { VisitStatus, VisitStatusSchema } from "./visit-status";
 export type { VisitStatus as VisitStatusType } from "./visit-status";
 
@@ -121,6 +145,8 @@ export type {
 
 export {
   roundHalfUp,
+  ALLOWED_VAT_RATES,
+  isValidVatRate,
   computeVatAmount,
   computeLineTotal,
   sumLines,
@@ -131,7 +157,12 @@ export {
   vatBreakdown,
   EmptyInvoiceError,
 } from "./money";
-export type { MoneyLine, MoneyTotals, VatBreakdownGroup } from "./money";
+export type {
+  AllowedVatRate,
+  MoneyLine,
+  MoneyTotals,
+  VatBreakdownGroup,
+} from "./money";
 
 export {
   PaymentRecordMethod,
@@ -145,6 +176,9 @@ export {
   PaymentCreateOfficeBodySchema,
   PaymentCreateFieldBodySchema,
   HandoverCreateBodySchema,
+  HandoverReverseBodySchema,
+  HandoverKind,
+  HandoverKindSchema,
   ReminderSendBodySchema,
   OutstandingQuerySchema,
   CashLedgerQuerySchema,
@@ -160,6 +194,7 @@ export {
   CashLedgerResponseSchema,
   computeOutstanding,
   classifyInvoice,
+  agingBucketFor,
   agingBuckets,
   computeEmployeeCash,
   defaultDueDateFromIssued,
@@ -172,6 +207,8 @@ export type {
   PaymentCreateOfficeBody,
   PaymentCreateFieldBody,
   HandoverCreateBody,
+  HandoverReverseBody,
+  HandoverKind as HandoverKindType,
   ReminderSendBody,
   OutstandingQuery,
   CashLedgerQuery,
@@ -191,6 +228,7 @@ export type {
 } from "./payments";
 
 export {
+  VAT_BASIS_OPTIONS,
   InvoiceLineInputSchema,
   InvoiceLineItemSchema,
   InvoiceVisitSummarySchema,
@@ -208,6 +246,11 @@ export {
   EmailSendBodySchema,
   BatchCreateBodySchema,
   BatchCreateResultSchema,
+  BatchDueSkipReason,
+  BatchDueSkipReasonSchema,
+  BatchDueSkippedItemSchema,
+  BatchCreatedItemSchema,
+  BatchFailedItemSchema,
   BatchIssueBodySchema,
   BatchIssueResultSchema,
   EmailEnqueueResultSchema,
@@ -235,12 +278,38 @@ export type {
   EmailSendBody,
   BatchCreateBody,
   BatchCreateResult,
+  BatchDueSkipReason as BatchDueSkipReasonType,
+  BatchDueSkippedItem,
+  BatchCreatedItem,
+  BatchFailedItem,
   BatchIssueBody,
   BatchIssueResult,
   EmailEnqueueResult,
   EmailEventItem,
   EmailEventList,
 } from "./invoices";
+
+export {
+  COMPANY_PROFILE_PLACEHOLDER_LEGAL_NAME,
+  CompanyProfileId,
+  CompanyProfileItemSchema,
+  CompanyProfileUpdateSchema,
+  isCompanyProfilePlaceholder,
+} from "./company-profile";
+export type {
+  CompanyProfileItem,
+  CompanyProfileUpdate,
+} from "./company-profile";
+
+export {
+  computeOutstandingV2,
+  creditNoteWouldExceed,
+  batchLineFromSubscription,
+} from "./invoice-outstanding";
+export type {
+  ComputeOutstandingV2Input,
+  CreditNoteWouldExceedInput,
+} from "./invoice-outstanding";
 
 export {
   EmployeeRoleOnVisit,
@@ -262,23 +331,33 @@ export {
   VisitEmployeeInputSchema,
   VisitEmployeeSchema,
   VisitSiteSummarySchema,
+  VisitInvoiceSummarySchema,
   VisitItemSchema,
   VisitListQuerySchema,
   VisitPageSchema,
   CreateVisitBodySchema,
   UpdateVisitBodySchema,
   CancelVisitBodySchema,
+  IssueVisitInvoiceBodySchema,
+  IssueVisitInvoiceResultSchema,
+  ServiceReportEmailBodySchema,
+  ServiceReportEmailResultSchema,
 } from "./visits";
 export type {
   VisitEmployeeInput,
   VisitEmployee,
   VisitSiteSummary,
+  VisitInvoiceSummary,
   VisitItem,
   VisitListQuery,
   VisitPage,
   CreateVisitBody,
   UpdateVisitBody,
   CancelVisitBody,
+  IssueVisitInvoiceBody,
+  IssueVisitInvoiceResult,
+  ServiceReportEmailBody,
+  ServiceReportEmailResult,
 } from "./visits";
 
 export {
@@ -314,6 +393,9 @@ export {
   calendarDaysBetween,
   certificateStatus,
   agreementStatus,
+  agreementDisplayStatus,
+  AgreementDisplayStatus,
+  AgreementDisplayStatusSchema,
   foodScheduleDue,
   expiresWithin,
   redactPersonForField,
@@ -353,6 +435,7 @@ export {
   SiteCertificateCountsSchema,
 } from "./compliance";
 export type {
+  AgreementDisplayStatus as AgreementDisplayStatusType,
   FoodScheduleDueResult,
   ClientEmployeeCreateBody,
   ClientEmployeeUpdateBody,
@@ -403,6 +486,7 @@ export type {
 
 export {
   REPORT_EXPORT_ROW_CAP,
+  SERVICE_COVERAGE_MAX_MONTHS,
   ReportKind,
   ReportKindSchema,
   ReportExportFormat,
@@ -606,6 +690,7 @@ export type {
 export {
   defineAbilityFor,
   createAppAbility,
+  fieldMayIssueVisitInvoice,
 } from "./ability";
 export type {
   AppAction,
@@ -726,6 +811,7 @@ export {
   NotificationSummaryQuerySchema,
   NotificationSummaryKindSchema,
   NotificationSummarySchema,
+  NotificationSweepResultSchema,
   shouldNotifyExpiring,
   notificationPriority,
   buildBodyParams,
@@ -745,6 +831,7 @@ export type {
   NotificationReadAllResult,
   NotificationSummaryQuery,
   NotificationSummary,
+  NotificationSweepResult,
 } from "./notifications";
 
 export { QUEUE_NAMES, QUEUE_NAME_LIST, jobId } from "./queues";

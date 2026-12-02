@@ -19,6 +19,8 @@
     "db:migrate": "pnpm --filter @ddcrm/api db:migrate",
     "db:deploy": "pnpm --filter @ddcrm/api db:deploy",
     "db:studio": "pnpm --filter @ddcrm/api db:studio",
+    "qa:reset": "pnpm --filter @ddcrm/api exec tsx scripts/reset-qa-environment.ts",
+    "notifications:sweep": "pnpm --filter @ddcrm/api exec tsx scripts/notifications-sweep-cli.ts",
     "openapi": "pnpm --filter @ddcrm/api openapi",
     "api:client": "pnpm openapi && pnpm --filter @ddcrm/web api:generate"
   },

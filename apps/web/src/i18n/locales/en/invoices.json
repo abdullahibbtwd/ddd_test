@@ -35,6 +35,14 @@
   "creditNoteIssueTitle": "Issue credit note?",
   "debitNoteIssueTitle": "Issue debit note?",
   "creditNoteIssueDescription": "The original invoice will be marked as cancelled by credit note. The number is assigned on issue.",
+  "creditNotePartialTitle": "Issue a partial credit note?",
+  "creditNotePartialDescription": "The invoice balance will decrease by the stated amount. The original invoice remains issued.",
+  "creditNoteFullTitle": "Issue a credit note?",
+  "creditNoteFullDescription": "The original invoice will be marked as cancelled by credit note. The number is assigned on issue.",
+  "creditNotesList": "Credit notes",
+  "creditNoteListItem": "{{number}} · {{date}} · {{amount}}",
+  "outstandingRemaining": "Outstanding: {{amount}}",
+  "relatedNoteLabel": "↳ {{type}} {{number}}",
   "debitNoteIssueDescription": "A debit note will be created. The original invoice remains issued.",
   "reason": "Reason",
   "reasonRequired": "Enter a reason (at least 3 characters).",
@@ -65,7 +73,16 @@
     "statusAll": "All",
     "statusDraft": "Draft",
     "statusIssued": "Issued",
-    "statusOther": "Other (cancelled)"
+    "statusOther": "Other (cancelled)",
+    "client": "Client",
+    "clientEmpty": "No clients found.",
+    "type": "Document type",
+    "typeAll": "All types",
+    "typeInvoice": "Invoices",
+    "typeCredit": "Credit notes",
+    "typeDebit": "Debit notes",
+    "from": "From date",
+    "to": "To date"
   },
   "columns": {
     "number": "Number",
@@ -93,10 +110,15 @@
     "quantity": "Quantity",
     "unitPrice": "Unit price",
     "vatRate": "VAT %",
+    "vatBasis": "0% VAT basis",
+    "vatBasisPlaceholder": "Select a basis",
     "lineTotal": "Amount",
     "net": "Net",
     "vat": "VAT",
-    "gross": "Total"
+    "gross": "Total",
+    "site": "Site",
+    "sitePlaceholder": "No site",
+    "siteHelp": "Optional. If left empty, the invoice is not counted by site or area."
   },
   "vatRates": {
     "20": "20%",
@@ -114,7 +136,9 @@
     "issuedBy": "Issued by",
     "lines": "Lines",
     "visits": "Visits",
-    "email": "Email"
+    "email": "Email",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details"
   },
   "validation": {
     "clientRequired": "Select a client.",
@@ -123,5 +147,21 @@
   "emDash": "—",
   "metaSep": " · ",
   "labelSep": ": ",
-  "percentSuffix": "%"
+  "percentSuffix": "%",
+  "batchResult": {
+    "created": "Created: {{count}}",
+    "skipped": "Skipped: {{count}}",
+    "failed": "Failed: {{count}}",
+    "reasonNOT_DUE": "Not a due month",
+    "reasonNO_ACTIVE_SUBSCRIPTION": "No active subscription",
+    "unnamedSite": "Unnamed site",
+    "unnamedClient": "Unknown client",
+    "technical": "Technical details (IDs)",
+    "technicalInvoices": "Invoices",
+    "technicalSites": "Sites"
+  },
+  "docTag": {
+    "CREDIT_NOTE": "Credit",
+    "DEBIT_NOTE": "Debit"
+  }
 }

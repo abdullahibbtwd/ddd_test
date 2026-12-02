@@ -81,7 +81,24 @@ export default tseslint.config(
     rules: {
       "react/jsx-no-literals": [
         "error",
-        { noStrings: true, ignoreProps: true, allowedStrings: [] },
+        {
+          noStrings: true,
+          ignoreProps: true,
+          // Punctuation / decorative glyphs only — real copy must stay in i18n.
+          allowedStrings: [
+            ":",
+            "%",
+            "*",
+            "·",
+            " · ",
+            "→",
+            "(",
+            ")",
+            "+",
+            "A",
+            "B",
+          ],
+        },
       ],
     },
   },

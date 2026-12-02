@@ -3,14 +3,30 @@ import {
   DocumentType,
   ErrorCode,
   InvoiceStatus,
+  todayInSofia,
   vatBreakdown,
 } from "@ddcrm/shared";
+import { dateToIsoDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
-import { SUPPLIER } from "../config/supplier";
+import { loadCompanyProfileOrThrow } from "../company-profile/company-profile.service";
+import type { CompanyProfile } from "../generated/prisma/client";
 import { PdfService } from "../pdf/pdf.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 export type InvoicePdfStamp = "ОРИГИНАЛ" | "КОПИЕ";
+
+const PAYMENT_METHOD_LABELS_BG: Record<string, string> = {
+  CASH: "В брой",
+  BANK_TRANSFER: "Банков превод",
+  CARD: "Карта",
+  OTHER: "Друго",
+};
+
+/** YYYY-MM-DD → dd.mm.yyyy (Bulgarian display format). */
+export function formatDateBg(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-");
+  return `${d}.${m}.${y}`;
+}
 
 const LINES_PER_PAGE = 20;
 
@@ -20,6 +36,9 @@ type PdfInvoiceRow = {
   status: string;
   documentType: string;
   issuedAt: Date | null;
+  /** DATE column (UTC midnight) — printed as «Дата на падеж». */
+  dueDate?: Date | null;
+  clientId?: string;
   clientLegalName: string | null;
   clientEik: string | null;
   clientVatNumber: string | null;
@@ -41,6 +60,7 @@ type PdfInvoiceRow = {
     vatRate: { toString(): string };
     lineTotal: { toString(): string };
     vatAmount: { toString(): string };
+    vatBasis?: string | null;
   }>;
 };
 
@@ -70,7 +90,17 @@ export class InvoicePdfService {
 
   async renderFromRow(row: PdfInvoiceRow, stamp: InvoicePdfStamp): Promise<Buffer> {
     try {
-      const html = this.buildHtml(row, stamp);
+      const profile = await loadCompanyProfileOrThrow(this.prisma);
+      // D12: the client's preferred payment method (live value; omitted when unset).
+      let paymentMethod: string | null = null;
+      if (row.clientId) {
+        const client = await this.prisma.client.findUnique({
+          where: { id: row.clientId },
+          select: { preferredPaymentMethod: true },
+        });
+        paymentMethod = client?.preferredPaymentMethod ?? null;
+      }
+      const html = this.buildHtml(row, stamp, profile, paymentMethod);
       return await this.pdf.fromHtml(html);
     } catch (error) {
       if (error instanceof AppException) throw error;
@@ -96,12 +126,28 @@ export class InvoicePdfService {
     return n.toFixed(2);
   }
 
+  /** Issue timestamp → Sofia calendar day, dd.mm.yyyy. */
   private formatDate(value: Date | null): string {
     if (!value) return "—";
-    return value.toISOString().slice(0, 10);
+    return formatDateBg(todayInSofia(value));
   }
 
-  private buildHtml(row: PdfInvoiceRow, stamp: InvoicePdfStamp): string {
+  /** DATE column → dd.mm.yyyy. */
+  private formatDateOnly(value: Date | null | undefined): string | null {
+    if (!value) return null;
+    return formatDateBg(dateToIsoDate(value));
+  }
+
+  private buildHtml(
+    row: PdfInvoiceRow,
+    stamp: InvoicePdfStamp,
+    profile: CompanyProfile,
+    paymentMethod: string | null,
+  ): string {
+    const dueDateText = this.formatDateOnly(row.dueDate);
+    const paymentMethodText = paymentMethod
+      ? (PAYMENT_METHOD_LABELS_BG[paymentMethod] ?? paymentMethod)
+      : null;
     const lines = row.lines;
     const pages: typeof lines[] = [];
     if (lines.length === 0) {
@@ -127,7 +173,11 @@ export class InvoicePdfService {
           .map(
             (line) => `<tr>
               <td>${line.lineNo}</td>
-              <td>${escapeHtml(line.description)}</td>
+              <td>${escapeHtml(line.description)}${
+                Number(line.vatRate.toString()) === 0 && line.vatBasis
+                  ? `<div class="muted" style="font-size:10px;">Основание за 0% ДДС: ${escapeHtml(line.vatBasis)}</div>`
+                  : ""
+              }</td>
               <td class="amount">${this.formatMoney(line.quantity)}</td>
               <td class="amount">${this.formatMoney(line.unitPrice)}</td>
               <td class="amount">${this.formatMoney(line.vatRate)}</td>
@@ -174,6 +224,16 @@ export class InvoicePdfService {
               <h1>${escapeHtml(title)} № <span class="mono">${escapeHtml(row.number ?? "")}</span></h1>
               <p class="muted">Дата: ${this.formatDate(row.issuedAt)}</p>
               ${
+                dueDateText
+                  ? `<p class="muted">Дата на падеж: ${escapeHtml(dueDateText)}</p>`
+                  : ""
+              }
+              ${
+                paymentMethodText
+                  ? `<p class="muted">Начин на плащане: ${escapeHtml(paymentMethodText)}</p>`
+                  : ""
+              }
+              ${
                 row.referencesInvoiceId
                   ? `<p class="muted">Към документ: ${escapeHtml(row.referencesInvoiceId)}</p>`
                   : ""
@@ -187,12 +247,17 @@ export class InvoicePdfService {
           <div style="display:flex;gap:32px;margin-top:16px;">
             <div style="flex:1;">
               <h3>Доставчик</h3>
-              <p><strong>${escapeHtml(SUPPLIER.name)}</strong></p>
-              <p>ЕИК: <span class="mono">${escapeHtml(SUPPLIER.eik)}</span></p>
-              <p>ДДС №: <span class="mono">${escapeHtml(SUPPLIER.vatNumber)}</span></p>
-              <p>${escapeHtml(SUPPLIER.address)}</p>
-              <p>IBAN: <span class="mono">${escapeHtml(SUPPLIER.iban)}</span></p>
-              <p>Банка: ${escapeHtml(SUPPLIER.bank)}</p>
+              <p><strong>${escapeHtml(profile.legalName)}</strong></p>
+              <p>ЕИК: <span class="mono">${escapeHtml(profile.eik)}</span></p>
+              ${
+                profile.vatNumber
+                  ? `<p>ДДС №: <span class="mono">${escapeHtml(profile.vatNumber)}</span></p>`
+                  : ""
+              }
+              <p>${escapeHtml(profile.registeredAddress)}</p>
+              <p>МОЛ: ${escapeHtml(profile.mol)}</p>
+              <p>IBAN: <span class="mono">${escapeHtml(profile.iban)}</span></p>
+              <p>Банка: ${escapeHtml(profile.bankName)}</p>
             </div>
             <div style="flex:1;">
               <h3>Получател</h3>

@@ -1,15 +1,18 @@
 import { Role, todayInSofia } from "@ddcrm/shared";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   useCashHandoversControllerCreate,
+  useCashHandoversControllerReverse,
   useCashLedgerControllerCashLedger,
 } from "@/api/generated/payments/payments";
+import type { CashLedgerResponseDtoOutputEmployeesItemDaysItemEntriesItem as LedgerEntry } from "@/api/generated/model";
 import { useUsersControllerList } from "@/api/generated/users/users";
 import { isApiRequestError } from "@/api/mutator";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -45,11 +48,19 @@ function CashLedgerPage() {
   const isOffice = user?.role === Role.ADMIN || user?.role === Role.OFFICE;
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [handoverOpen, setHandoverOpen] = useState(false);
+  const [reverseTarget, setReverseTarget] = useState<LedgerEntry | null>(null);
 
   const ledgerQuery = useCashLedgerControllerCashLedger();
   const employees = ledgerQuery.data?.data.employees ?? [];
   const selected =
     employees.find((e) => e.employeeId === selectedEmployeeId) ?? employees[0] ?? null;
+  // D27: ≤ 1 reversal per handover — hide «Реверсирай» for handovers that already have one.
+  const reversedIds = new Set(
+    (selected?.days ?? [])
+      .flatMap((d) => d.entries ?? [])
+      .filter((e) => e.kind === "REVERSAL" && e.relatedHandoverId)
+      .map((e) => e.relatedHandoverId as string),
+  );
 
   return (
     <div data-testid="cash-ledger">
@@ -131,19 +142,73 @@ function CashLedgerPage() {
             </TableHeader>
             <TableBody>
               {selected.days.map((d) => (
-                <TableRow key={d.date}>
-                  <TableCell className="tabular-nums">{formatIsoDate(d.date)}</TableCell>
-                  <TableCell numeric className="num">
-                    {formatMoney(Number(d.collected))}
-                  </TableCell>
-                  <TableCell numeric className="num">
-                    {formatMoney(Number(d.handedOver))}
-                  </TableCell>
-                </TableRow>
+                <Fragment key={d.date}>
+                  <TableRow>
+                    <TableCell className="tabular-nums">{formatIsoDate(d.date)}</TableCell>
+                    <TableCell numeric className="num">
+                      {formatMoney(Number(d.collected))}
+                    </TableCell>
+                    <TableCell numeric className="num">
+                      {formatMoney(Number(d.handedOver))}
+                    </TableCell>
+                  </TableRow>
+                  {(d.entries ?? []).map((entry) => {
+                    const isReversal = entry.kind === "REVERSAL";
+                    return (
+                      <TableRow
+                        key={entry.id}
+                        data-testid={
+                          isReversal ? `cash-reversal-${entry.id}` : `cash-handover-${entry.id}`
+                        }
+                      >
+                        <TableCell className="pl-8 text-xs text-ink-muted">
+                          {isReversal ? (
+                            <span data-testid="cash-reversal-label">
+                              {t("reversalLabel")}
+                              {entry.reason ? `${t("dayDetailSep")}${entry.reason}` : ""}
+                            </span>
+                          ) : (
+                            t("handoverEntry")
+                          )}
+                        </TableCell>
+                        <TableCell numeric />
+                        <TableCell
+                          numeric
+                          className={`num text-xs ${isReversal ? "text-ink-muted" : ""}`}
+                        >
+                          <span className="inline-flex items-center justify-end gap-2">
+                            {formatMoney(Number(entry.amount))}
+                            {isOffice && !isReversal && !reversedIds.has(entry.id) ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                data-testid={`cash-reverse-${entry.id}`}
+                                onClick={() => setReverseTarget(entry)}
+                              >
+                                {t("reverse")}
+                              </Button>
+                            ) : null}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
         </div>
+      ) : null}
+
+      {isOffice ? (
+        <ReverseDialog
+          target={reverseTarget}
+          onClose={() => setReverseTarget(null)}
+          onDone={() => void ledgerQuery.refetch()}
+          te={te}
+          t={t}
+        />
       ) : null}
 
       {isOffice && user ? (
@@ -296,5 +361,104 @@ function HandoverDrawer({
         </Button>
       </div>
     </Drawer>
+  );
+}
+
+/** D27: reverse one handover — amount (default = original, partial allowed) + mandatory reason. */
+function ReverseDialog({
+  target,
+  onClose,
+  onDone,
+  t,
+  te,
+}: {
+  target: LedgerEntry | null;
+  onClose: () => void;
+  onDone: () => void;
+  t: TFunction<"cash">;
+  te: TFunction<"errors">;
+}) {
+  const reverseMutation = useCashHandoversControllerReverse();
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [lastTargetId, setLastTargetId] = useState<string | null>(null);
+
+  // Reset the form whenever a different handover is opened (default amount = original).
+  if (target && target.id !== lastTargetId) {
+    setLastTargetId(target.id);
+    setAmount(target.amount);
+    setReason("");
+    setError(null);
+  }
+
+  async function handleConfirm() {
+    if (!target) return;
+    const value = Number(amount.replace(",", "."));
+    if (!Number.isFinite(value) || value <= 0 || value > Number(target.amount)) {
+      setError(t("reverseAmountInvalid", { max: formatMoney(Number(target.amount)) }));
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setError(t("reverseReasonRequired"));
+      return;
+    }
+    try {
+      await reverseMutation.mutateAsync({
+        id: target.id,
+        data: { amount: value.toFixed(2), reason: reason.trim() },
+      });
+      toast.success(t("reverseSuccess"));
+      onClose();
+      onDone();
+    } catch (err) {
+      toast.error(isApiRequestError(err) ? translateApiError(te, err.code) : te("unknown"));
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          setLastTargetId(null);
+          onClose();
+        }
+      }}
+      title={t("reverseTitle")}
+      description={t("reverseDescription", {
+        amount: target ? formatMoney(Number(target.amount)) : "",
+      })}
+      confirmLabel={t("reverseConfirm")}
+      loading={reverseMutation.isPending}
+      onConfirm={() => void handleConfirm()}
+    >
+      <div className="space-y-3" data-testid="cash-reverse-dialog">
+        <div className="space-y-1">
+          <Label htmlFor="reverse-amount">{t("fields.amount")}</Label>
+          <Input
+            id="reverse-amount"
+            data-testid="reverse-amount"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="reverse-reason">{t("fields.reason")}</Label>
+          <Input
+            id="reverse-reason"
+            data-testid="reverse-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-bad-ink" data-testid="reverse-error">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </ConfirmDialog>
   );
 }

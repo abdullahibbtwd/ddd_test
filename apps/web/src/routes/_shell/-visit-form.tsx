@@ -51,6 +51,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
+import { assistCandidates, buildVisitEmployees, leadCandidates } from "@/lib/visit-team";
+import { VisitInvoiceActions } from "./-visit-invoice-actions";
 import { VisitProductsPanel } from "./-visit-products-panel";
 
 const ALL_TYPES = Object.values(ServiceType) as ServiceTypeT[];
@@ -84,10 +86,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     { page: 1, pageSize: 100, isActive: true },
     { query: { enabled: canListUsers } },
   );
-  const userOptions = useMemo(() => {
-    const items = usersQuery.data?.data.items ?? [];
-    return items.map((u) => ({ value: u.id, label: u.name }));
-  }, [usersQuery.data]);
+  const teamUsers = useMemo(() => usersQuery.data?.data.items ?? [], [usersQuery.data]);
 
   const today = todayInSofia(new Date());
   const minDate = isField ? addCalendarDays(today, -7) : undefined;
@@ -102,10 +101,18 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   const [treatmentType, setTreatmentType] = useState<ServiceTypeT>(
     visit?.treatmentType ?? ServiceType.INSECT_CONTROL,
   );
-  const [employeeIds, setEmployeeIds] = useState<string[]>(() => {
-    if (visit) return visit.employees.map((e) => e.userId);
-    return [user.id];
+  // D18: exactly one LEAD (FIELD only) + additional employees (FIELD or OFFICE).
+  const initialLegacyLeadId =
+    visit?.employees.find((e) => e.role === EmployeeRoleOnVisit.LEAD)?.userId ?? null;
+  const [leadId, setLeadId] = useState<string | null>(() => {
+    if (visit) return initialLegacyLeadId;
+    return user.role === Role.FIELD ? user.id : null;
   });
+  const [assistIds, setAssistIds] = useState<string[]>(() =>
+    visit
+      ? visit.employees.filter((e) => e.role !== EmployeeRoleOnVisit.LEAD).map((e) => e.userId)
+      : [],
+  );
   const [amount, setAmount] = useState(() => {
     if (visit) return String(visit.chargedAmount);
     if (currentSub) return String(currentSub.rate);
@@ -136,10 +143,15 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   const cancelled = visit?.status === VisitStatus.CANCELLED;
   const readOnly = cancelled;
 
-  const leadEmployeeId = useMemo(() => {
-    if (employeeIds.length === 0) return null;
-    return employeeIds.includes(user.id) ? user.id : employeeIds[0]!;
-  }, [employeeIds, user.id]);
+  const leadOptions = useMemo(
+    () => leadCandidates(teamUsers, initialLegacyLeadId),
+    [teamUsers, initialLegacyLeadId],
+  );
+  const assistOptions = useMemo(
+    () => assistCandidates(teamUsers, leadId),
+    [teamUsers, leadId],
+  );
+  const employeeCount = (leadId ? 1 : 0) + assistIds.filter((id) => id !== leadId).length;
 
   const goBackToVisitsTab = () => {
     void navigate({
@@ -162,20 +174,22 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     } else if (amount.trim() !== "" && (Number.isNaN(Number(amount)) || Number(amount) < 0)) {
       next.amount = t("validation.amountInvalid");
     }
-    if (employeeIds.length === 0) {
-      next.employees = t("validation.employeesRequired");
+    if (canListUsers && !leadId) {
+      next.employees = t("validation.leadRequired");
     }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   };
 
   const buildEmployees = () => {
-    // Actor is LEAD by default; others ASSIST. If actor not in list, first selected is LEAD.
-    const leadId = employeeIds.includes(user.id) ? user.id : employeeIds[0]!;
-    return employeeIds.map((id) => ({
-      userId: id,
-      role: id === leadId ? EmployeeRoleOnVisit.LEAD : EmployeeRoleOnVisit.ASSIST,
-    }));
+    if (!canListUsers) {
+      // FIELD cannot list users: create → self as LEAD; edit → keep the stored team as is.
+      if (visit) {
+        return visit.employees.map((e) => ({ userId: e.userId, role: e.role }));
+      }
+      return buildVisitEmployees(user.id, []);
+    }
+    return buildVisitEmployees(leadId!, assistIds);
   };
 
   const handleSave = async () => {
@@ -365,25 +379,49 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
               </div>
               {canListUsers ? (
                 <span className="text-xs font-medium text-ink-muted tabular-nums">
-                  {t("team.selectedCount", { count: employeeIds.length })}
+                  {t("team.selectedCount", { count: employeeCount })}
                 </span>
               ) : null}
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               {canListUsers ? (
-                <CheckboxGroup
-                  options={userOptions}
-                  value={employeeIds}
-                  onChange={setEmployeeIds}
-                  disabled={readOnly}
-                  searchable
-                  searchPlaceholder={t("team.searchPlaceholder")}
-                  emptyMessage={t("team.empty")}
-                  selectedLabel={t("team.selectedCount", { count: employeeIds.length })}
-                  badgeForValue={(id) =>
-                    id === leadEmployeeId ? t("roles.LEAD") : undefined
-                  }
-                />
+                <>
+                  <FormField label={t("team.lead")} error={fieldErrors.employees}>
+                    <Select
+                      value={leadId ?? ""}
+                      onValueChange={(v) => {
+                        setLeadId(v);
+                        setAssistIds((ids) => ids.filter((id) => id !== v));
+                      }}
+                      disabled={readOnly}
+                    >
+                      <SelectTrigger data-testid="visit-lead" aria-label={t("team.lead")}>
+                        <SelectValue placeholder={t("team.leadPlaceholder")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {leadOptions.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField label={t("team.additional")} hint={t("team.additionalHint")}>
+                    <div data-testid="visit-assistants">
+                      <CheckboxGroup
+                        options={assistOptions}
+                        value={assistIds}
+                        onChange={setAssistIds}
+                        disabled={readOnly}
+                        searchable
+                        searchPlaceholder={t("team.searchPlaceholder")}
+                        emptyMessage={t("team.empty")}
+                        selectedLabel={t("team.selectedCount", { count: assistIds.length })}
+                      />
+                    </div>
+                  </FormField>
+                </>
               ) : (
                 <div
                   className="flex items-center justify-between rounded-lg border border-border bg-surface-muted px-3 py-2.5 text-sm text-ink"
@@ -395,7 +433,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
                   </span>
                 </div>
               )}
-              {fieldErrors.employees ? (
+              {!canListUsers && fieldErrors.employees ? (
                 <p role="alert" className="mt-2 text-xs text-bad-ink">
                   {fieldErrors.employees}
                 </p>
@@ -509,8 +547,19 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
         </FormField>
       </ConfirmDialog>
 
+      {mode === "edit" && visit ? (
+        <div className="space-y-4" data-testid="visit-invoice-actions">
+          <VisitInvoiceActions visit={visit} />
+        </div>
+      ) : null}
+
       {mode === "edit" && visit && !cancelled ? (
-        <VisitProductsPanel visitId={visit.id} siteId={siteId} />
+        <VisitProductsPanel
+          visitId={visit.id}
+          siteId={siteId}
+          canEmailServiceReport={visit.canEmailServiceReport === true}
+          defaultEmailTo={visit.clientEmail ?? null}
+        />
       ) : null}
     </div>
   );

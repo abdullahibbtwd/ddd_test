@@ -27,7 +27,7 @@ function uniqueEik(n: number): string {
 async function login(page: Page, creds: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(creds.email);
-  await page.getByLabel("Парола").fill(creds.password);
+  await page.getByLabel("Парола", { exact: true }).fill(creds.password);
   await page.getByRole("button", { name: "Вход" }).click();
 }
 
@@ -48,7 +48,12 @@ async function openClients(page: Page, isPhone: boolean) {
 /** Desktop table cell or mobile card button. */
 function clientListItem(page: Page, name: string, isPhone: boolean) {
   if (isPhone) {
-    return page.getByRole("button", { name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+    // Card accessible name is `${name} Активен|Архивиран …`. Anchor on the
+    // status token so a shorter name does not also match `name + " ЕООД"`.
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return page.getByRole("button", {
+      name: new RegExp(`^${escaped}\\s+(Активен|Архивиран)`),
+    });
   }
   return page.getByRole("cell", { name, exact: true });
 }
@@ -146,10 +151,10 @@ test.describe("Task 10: clients", () => {
     const isPhone = testInfo.project.name === "phone-390";
 
     await login(page, FIELD);
-    await expect(page).toHaveURL(/\/sites/);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto("/clients");
     await expect(page).not.toHaveURL(/\/clients/);
-    await expect(page).toHaveURL(/\/sites/);
+    await expect(page).toHaveURL(/\/$/);
 
     await login(page, ADMIN);
     await expect(page.getByRole("heading", { level: 1, name: "Табло" })).toBeVisible();

@@ -46,7 +46,8 @@
     "bucket61_90": "61–90 days",
     "bucket90": "90+ days",
     "invoices": "{{count}} invoices",
-    "openReport": "Open outstanding"
+    "openReport": "Open outstanding",
+    "bucketNotDue": "Not yet due"
   },
   "health": {
     "ok": "OK",

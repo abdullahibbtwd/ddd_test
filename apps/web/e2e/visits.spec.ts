@@ -6,7 +6,7 @@ const FIELD = { email: "field@e2e.local", password: "E2eFieldPass1!" };
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -21,20 +21,27 @@ async function stubOsmTiles(page: Page) {
   });
 }
 
-async function setDateInput(page: Page, value: string) {
-  const dateInput = page.getByTestId("visit-date");
-  await dateInput.evaluate((el, v) => {
-    const input = el as HTMLInputElement;
-    input.removeAttribute("min");
-    input.removeAttribute("max");
+/** Drive the hidden native picker so React onChange bypasses text-field min/max. */
+async function setDateInput(page: Page, iso: string) {
+  await page.getByTestId("visit-date").evaluate((el, v) => {
+    const root = el.parentElement;
+    const picker = root?.querySelector('input[type="date"]') as HTMLInputElement | null;
+    if (!picker) throw new Error("DateInput native picker not found");
+    picker.removeAttribute("min");
+    picker.removeAttribute("max");
     const proto = Object.getOwnPropertyDescriptor(
       window.HTMLInputElement.prototype,
       "value",
     );
-    proto?.set?.call(input, v);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }, value);
+    proto?.set?.call(picker, v);
+    picker.dispatchEvent(new Event("input", { bubbles: true }));
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  }, iso);
+}
+
+function isoToBg(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
 }
 
 test.describe("visits", () => {
@@ -81,6 +88,9 @@ test.describe("visits", () => {
       await page.getByTestId("visit-treatment-type").click();
       await page.getByRole("option", { name: "Друго" }).click();
       await page.getByTestId("visit-notes").fill(notes);
+      // D18: the lead is a FIELD employee and must be chosen explicitly by OFFICE/ADMIN.
+      await page.getByTestId("visit-lead").click();
+      await page.getByRole("option", { name: "E2E Field", exact: true }).click();
 
       const createResp = page.waitForResponse(
         (r) =>
@@ -142,9 +152,10 @@ test.describe("visits", () => {
       await login(page, FIELD.email, FIELD.password);
       await page.goto("/sites");
       await page.getByLabel("Търсене").fill("E2E Обект 1");
-      const cell = page.getByRole("cell", { name: /E2E Обект 1/ });
-      await expect(cell).toBeVisible({ timeout: 15_000 });
-      await cell.click();
+      // Phone uses ResponsiveList cards; table cells are display:none.
+      const siteItem = page.getByRole("button", { name: /E2E Обект 1/ }).filter({ visible: true });
+      await expect(siteItem).toBeVisible({ timeout: 15_000 });
+      await siteItem.click();
 
       const drawer = page.getByRole("dialog");
       await drawer.getByRole("tab", { name: "Посещения" }).click();
@@ -185,7 +196,7 @@ test.describe("visits", () => {
         return `${y}-${m}-${day}`;
       })();
       await setDateInput(page, eightAgo);
-      await expect(page.getByTestId("visit-date")).toHaveValue(eightAgo);
+      await expect(page.getByTestId("visit-date")).toHaveValue(isoToBg(eightAgo));
       await page.getByRole("button", { name: "Запази" }).click();
       await expect(
         page.getByText(/извън позволения период|7 дни/i),

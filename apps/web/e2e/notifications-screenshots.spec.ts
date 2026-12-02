@@ -14,7 +14,7 @@ const OUT = path.resolve(
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }

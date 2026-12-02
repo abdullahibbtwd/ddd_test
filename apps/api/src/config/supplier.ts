@@ -1,9 +1,8 @@
 /**
- * Supplier (issuer) details printed on invoice PDFs.
- *
- * TODO(Phase 13 — settings): replace this hardcoded object with values from
- * a settings UI / DB row. The client must provide the real company details and
- * the accountant must confirm wording and layout (Q-accountant).
+ * @deprecated Task 22: supplier (issuer) details now live in the singleton
+ * `company_profile` table (Settings → Фирма, GET/PATCH /api/company-profile).
+ * Nothing in the app imports this file any more; kept only as a reference to
+ * the previous hardcoded placeholder values.
  */
 export const SUPPLIER = {
   name: "ДД Пест Контрол ЕООД",

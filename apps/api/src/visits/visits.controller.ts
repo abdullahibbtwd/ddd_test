@@ -20,22 +20,31 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import {
   CancelVisitBodyDto,
   CreateVisitBodyDto,
+  IssueVisitInvoiceBodyDto,
+  IssueVisitInvoiceResultDto,
   UpdateVisitBodyDto,
   VisitItemDto,
   VisitListQueryDto,
   VisitPageDto,
 } from "./dto/visits.dto";
+import { VisitInvoiceService } from "./visit-invoice.service";
 import { VisitsService } from "./visits.service";
 
 @ApiTags("visits")
 @Controller("visits")
 export class VisitsController {
-  constructor(@Inject(VisitsService) private readonly visitsService: VisitsService) {}
+  constructor(
+    @Inject(VisitsService) private readonly visitsService: VisitsService,
+    @Inject(VisitInvoiceService)
+    private readonly visitInvoiceService: VisitInvoiceService,
+  ) {}
 
   @Can("read", "Visit")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "siteId", required: false, type: String })
+  @ApiQuery({ name: "areaId", required: false, type: String })
+  @ApiQuery({ name: "employeeId", required: false, type: String })
   @ApiQuery({ name: "from", required: false, type: String })
   @ApiQuery({ name: "to", required: false, type: String })
   @ApiQuery({ name: "treatmentType", required: false, type: String })
@@ -99,5 +108,19 @@ export class VisitsController {
     @Body() body: CancelVisitBodyDto,
   ): Promise<VisitItemDto> {
     return this.visitsService.cancel(user, id, body);
+  }
+
+  @Can("issueForOwnVisit", "Invoice")
+  @HttpCode(201)
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @ApiBody({ type: IssueVisitInvoiceBodyDto })
+  @ZodResponse({ type: IssueVisitInvoiceResultDto })
+  @Post(":id/issue-invoice")
+  async issueInvoice(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() _body: IssueVisitInvoiceBodyDto,
+  ): Promise<IssueVisitInvoiceResultDto> {
+    return this.visitInvoiceService.issueForVisit(user, id);
   }
 }

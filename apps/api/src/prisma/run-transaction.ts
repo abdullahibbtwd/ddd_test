@@ -40,6 +40,8 @@ export type AppTransactionClient = ActorSettingClient & {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   invoiceCounter: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  companyProfile: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   emailEvent: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payment: any;

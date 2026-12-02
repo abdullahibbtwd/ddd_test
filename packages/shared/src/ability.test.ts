@@ -14,6 +14,9 @@ describe("defineAbilityFor", () => {
     expect(ability.can("manage", "Subscription")).toBe(true);
     expect(ability.can("manage", "Visit")).toBe(true);
     expect(ability.can("manage", "Invoice")).toBe(true);
+    expect(ability.can("issue", "Invoice")).toBe(true);
+    expect(ability.can("issueForOwnVisit", "Invoice")).toBe(true);
+    expect(ability.can("email", "ServiceReport")).toBe(true);
     expect(ability.can("manage", "SiteType")).toBe(true);
     expect(ability.can("read", "AuditLog")).toBe(true);
     expect(ability.can("manage", "Setting")).toBe(true);
@@ -30,10 +33,12 @@ describe("defineAbilityFor", () => {
     expect(ability.can("manage", "Visit")).toBe(true);
     expect(ability.can("manage", "Invoice")).toBe(true);
     expect(ability.can("issue", "Invoice")).toBe(true);
+    expect(ability.can("issueForOwnVisit", "Invoice")).toBe(true);
     expect(ability.can("cancelViaCreditNote", "Invoice")).toBe(true);
     expect(ability.can("sendEmail", "Invoice")).toBe(true);
     expect(ability.can("batchCreate", "Invoice")).toBe(true);
     expect(ability.can("sendReminder", "Invoice")).toBe(true);
+    expect(ability.can("email", "ServiceReport")).toBe(true);
     expect(ability.can("manage", "Payment")).toBe(true);
     expect(ability.can("manage", "CashHandover")).toBe(true);
     expect(ability.can("read", "Outstanding")).toBe(true);
@@ -116,10 +121,12 @@ describe("defineAbilityFor", () => {
     expect(ability.can("manage", "Invoice")).toBe(false);
     expect(ability.can("create", "Invoice")).toBe(false);
     expect(ability.can("issue", "Invoice")).toBe(false);
+    expect(ability.can("issueForOwnVisit", "Invoice")).toBe(true);
     expect(ability.can("cancelViaCreditNote", "Invoice")).toBe(false);
     expect(ability.can("sendEmail", "Invoice")).toBe(false);
     expect(ability.can("sendReminder", "Invoice")).toBe(false);
     expect(ability.can("batchCreate", "Invoice")).toBe(false);
+    expect(ability.can("email", "ServiceReport")).toBe(true);
 
     expect(ability.can("create", "Payment")).toBe(true);
     expect(ability.can("read", "Payment")).toBe(true);

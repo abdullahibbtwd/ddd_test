@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { AgreementStatus } from "./agreement-status";
 import { CertificateStatus } from "./certificate-status";
 import {
+  agreementDisplayStatus,
+  AgreementDisplayStatus,
   agreementStatus,
   calendarDaysBetween,
   certificateStatus,
@@ -197,3 +199,63 @@ describe("DST safety (asOf is a DATE string; helpers stay pure)", () => {
 function DATE_LIKE(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
+
+describe("agreementDisplayStatus (D30)", () => {
+  const asOf = "2026-11-25";
+  const run = (expiresAt: string, storedStatus: AgreementStatus) =>
+    agreementDisplayStatus({ expiresAt, storedStatus, asOf });
+
+  it("TERMINATED and RENEWED stored statuses always win", () => {
+    for (const expiresAt of ["2026-01-01", "2026-11-25", "2026-12-10", "2027-06-01"]) {
+      expect(run(expiresAt, AgreementStatus.TERMINATED)).toBe(
+        AgreementDisplayStatus.TERMINATED,
+      );
+      expect(run(expiresAt, AgreementStatus.RENEWED)).toBe(
+        AgreementDisplayStatus.RENEWED,
+      );
+    }
+  });
+
+  it("expired when expiresAt < asOf", () => {
+    expect(run("2026-11-24", AgreementStatus.ACTIVE)).toBe(
+      AgreementDisplayStatus.EXPIRED,
+    );
+    expect(run("2020-01-01", AgreementStatus.EXPIRED)).toBe(
+      AgreementDisplayStatus.EXPIRED,
+    );
+  });
+
+  it("expiring on asOf day (0 days)", () => {
+    expect(run("2026-11-25", AgreementStatus.ACTIVE)).toBe(
+      AgreementDisplayStatus.EXPIRING,
+    );
+  });
+
+  it("expiring at exactly 30 days, active at 31", () => {
+    expect(run("2026-12-25", AgreementStatus.ACTIVE)).toBe(
+      AgreementDisplayStatus.EXPIRING,
+    );
+    expect(run("2026-12-26", AgreementStatus.ACTIVE)).toBe(
+      AgreementDisplayStatus.ACTIVE,
+    );
+  });
+
+  it("active when far in the future", () => {
+    expect(run("2027-11-25", AgreementStatus.ACTIVE)).toBe(
+      AgreementDisplayStatus.ACTIVE,
+    );
+  });
+
+  it("stored EXPIRED with future calendar date is recomputed", () => {
+    expect(run("2027-11-25", AgreementStatus.EXPIRED)).toBe(
+      AgreementDisplayStatus.ACTIVE,
+    );
+    expect(run("2026-12-01", AgreementStatus.EXPIRED)).toBe(
+      AgreementDisplayStatus.EXPIRING,
+    );
+  });
+
+  it("rejects malformed dates", () => {
+    expect(() => run("2026/12/01", AgreementStatus.ACTIVE)).toThrow();
+  });
+});

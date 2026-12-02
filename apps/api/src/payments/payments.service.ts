@@ -4,9 +4,10 @@ import {
   classifyInvoice,
   compareMoney,
   computeEmployeeCash,
-  computeOutstanding,
+  computeOutstandingV2,
   createId,
   defineAbilityFor,
+  DocumentType,
   EmailEventKind,
   ErrorCode,
   InvoicePaymentClassification,
@@ -14,6 +15,7 @@ import {
   jobId,
   PaymentRecordMethod,
   Role,
+  subtractMoney,
   todayInSofia,
   type CashLedgerQuery,
   type CashLedgerResponse,
@@ -21,6 +23,8 @@ import {
   type EmailEventList,
   type HandoverCreateBody,
   type HandoverCreateResult,
+  type HandoverItem,
+  type HandoverReverseBody,
   type OutstandingPage,
   type OutstandingQuery,
   type PaymentCreateFieldBody,
@@ -38,6 +42,7 @@ import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
 import type { PaymentMethod as PrismaPaymentMethod } from "../generated/prisma/client";
 import { lockInvoiceForUpdate } from "../prisma/lock-invoice";
+import { noteTotalsByInvoice, ZERO_NOTE_TOTALS } from "../invoices/invoice-note-totals";
 import { PrismaService } from "../prisma/prisma.service";
 
 export const PAYMENT_REMINDER_JOB = "send-payment-reminder";
@@ -162,6 +167,23 @@ export class PaymentsService {
     return moneyString(agg._sum.amount ?? 0);
   }
 
+  /** gross − payments − credit notes + debit notes for one invoice. */
+  private async outstandingForInvoice(
+    invoiceId: string,
+    gross: string,
+    paid: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tx?: { invoice: { groupBy: (...args: any[]) => Promise<any> } },
+  ): Promise<string> {
+    const totals = (await noteTotalsByInvoice(tx ?? this.prisma, [invoiceId])).get(invoiceId) ?? ZERO_NOTE_TOTALS;
+    return computeOutstandingV2({
+      gross,
+      paymentsTotal: paid,
+      creditNotesTotal: totals.credit,
+      debitNotesTotal: totals.debit,
+    });
+  }
+
   async createOfficePayment(
     user: AuthRequestUser,
     invoiceId: string,
@@ -204,9 +226,12 @@ export class PaymentsService {
           select: { grossAmount: true },
         });
         const paid = await this.paidSumForInvoice(invoiceId, tx);
-        const outstanding = computeOutstanding(moneyString(invoice.grossAmount), [
+        const outstanding = await this.outstandingForInvoice(
+          invoiceId,
+          moneyString(invoice.grossAmount),
           paid,
-        ]);
+          tx,
+        );
         if (compareMoney(body.amount, outstanding) > 0) {
           throw new AppException(
             ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING,
@@ -292,9 +317,12 @@ export class PaymentsService {
           select: { grossAmount: true },
         });
         const paid = await this.paidSumForInvoice(invoiceId, tx);
-        const outstanding = computeOutstanding(moneyString(invoice.grossAmount), [
+        const outstanding = await this.outstandingForInvoice(
+          invoiceId,
+          moneyString(invoice.grossAmount),
           paid,
-        ]);
+          tx,
+        );
         if (compareMoney(body.amount, outstanding) > 0) {
           throw new AppException(
             ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING,
@@ -366,7 +394,7 @@ export class PaymentsService {
     const gross = moneyString(invoice.grossAmount);
     return {
       items: rows.map((r) => this.toPaymentItem(r)),
-      outstanding: computeOutstanding(gross, [paidSum]),
+      outstanding: await this.outstandingForInvoice(invoiceId, gross, paidSum),
       grossAmount: gross,
       paidSum,
     };
@@ -416,12 +444,118 @@ export class PaymentsService {
     }
   }
 
+  /**
+   * D27: reverse a handover. At most one reversal per handover (DB unique index +
+   * pre-check). The original row stays untouched (immutable); the ledger shows
+   * the reversal as a separate negative row so the net is the arithmetic sum.
+   */
+  async reverseHandover(
+    user: AuthRequestUser,
+    handoverId: string,
+    body: HandoverReverseBody,
+  ): Promise<HandoverCreateResult> {
+    this.assertCan(user, "create", "CashHandover");
+
+    const handover = await this.prisma.cashHandover.findUnique({
+      where: { id: handoverId },
+      include: {
+        employee: { select: { name: true } },
+        receivedBy: { select: { name: true } },
+        reversal: { select: { id: true } },
+      },
+    });
+    if (!handover) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Cash handover not found");
+    }
+    if (handover.reversal) {
+      throw new AppException(
+        ErrorCode.HANDOVER_ALREADY_REVERSED,
+        "Handover is already reversed",
+        { handoverId, reversalId: handover.reversal.id },
+      );
+    }
+    if (compareMoney(body.amount, moneyString(handover.amount)) > 0) {
+      throw new AppException(
+        ErrorCode.VALIDATION_FAILED,
+        "Reversal amount cannot exceed the handover amount",
+        { handoverAmount: moneyString(handover.amount), amount: body.amount },
+      );
+    }
+
+    try {
+      const reversal = await this.prisma.cashHandoverReversal.create({
+        data: {
+          id: createId(),
+          handoverId,
+          amount: body.amount,
+          reason: body.reason,
+          reversedAt: new Date(),
+          reversedBy: user.id,
+        },
+      });
+      const cash = await this.employeeCashTotals(handover.employeeId);
+      return {
+        handover: this.toReversalItem(reversal, handover),
+        ...cash,
+      };
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (
+        this.isSqlState(error, "23505") ||
+        this.isSqlState(error, "P2002") ||
+        /cash_handover_reversals_handover_uidx/i.test(msg)
+      ) {
+        throw new AppException(
+          ErrorCode.HANDOVER_ALREADY_REVERSED,
+          "Handover is already reversed",
+          { handoverId },
+        );
+      }
+      this.mapWriteError(error, "handover");
+    }
+  }
+
+  /** Ledger row for a reversal: negative amount, kind REVERSAL. */
+  private toReversalItem(
+    reversal: {
+      id: string;
+      handoverId: string;
+      amount: { toString(): string };
+      reason: string;
+      reversedAt: Date;
+      reversedBy: string;
+      createdAt: Date;
+    },
+    handover: {
+      employeeId: string;
+      receivedByUserId: string;
+      employee: { name: string };
+      receivedBy: { name: string };
+    },
+  ): HandoverItem {
+    return {
+      id: reversal.id,
+      employeeId: handover.employeeId,
+      employeeName: handover.employee.name,
+      amount: `-${moneyString(reversal.amount)}`,
+      handedOverAt: todayInSofia(reversal.reversedAt),
+      receivedByUserId: handover.receivedByUserId,
+      receivedByName: handover.receivedBy.name,
+      notes: null,
+      createdAt: reversal.createdAt.toISOString(),
+      createdById: reversal.reversedBy,
+      kind: "REVERSAL",
+      relatedHandoverId: reversal.handoverId,
+      reason: reversal.reason,
+    };
+  }
+
   private async employeeCashTotals(employeeId: string): Promise<{
     collected: string;
     handedOver: string;
     outstanding: string;
   }> {
-    const [payAgg, handAgg] = await Promise.all([
+    const [payAgg, handAgg, revAgg] = await Promise.all([
       this.prisma.payment.aggregate({
         where: {
           method: PaymentRecordMethod.CASH,
@@ -433,9 +567,17 @@ export class PaymentsService {
         where: { employeeId },
         _sum: { amount: true },
       }),
+      this.prisma.cashHandoverReversal.aggregate({
+        where: { handover: { employeeId } },
+        _sum: { amount: true },
+      }),
     ]);
     const collected = moneyString(payAgg._sum.amount ?? 0);
-    const handedOver = moneyString(handAgg._sum.amount ?? 0);
+    // Reversals are negative contributions to the handed-over total.
+    const handedOver = subtractMoney(
+      moneyString(handAgg._sum.amount ?? 0),
+      moneyString(revAgg._sum.amount ?? 0),
+    );
     return computeEmployeeCash({
       payments: collected === "0.00" ? [] : [collected],
       handovers: handedOver === "0.00" ? [] : [handedOver],
@@ -452,7 +594,8 @@ export class PaymentsService {
     const page = query.page;
     const pageSize = query.pageSize;
 
-    // Aggregate paid sums in SQL via groupBy, then join in app for classification.
+    // D7: invoice rows use (gross − payments − credits); debit notes are
+    // separate outstanding rows with their own due_date / classification.
     const invoices = await this.prisma.invoice.findMany({
       where: {
         status: {
@@ -461,7 +604,12 @@ export class PaymentsService {
         documentType: "INVOICE",
         ...(query.clientId ? { clientId: query.clientId } : {}),
         ...(query.areaId
-          ? { site: { areaId: query.areaId } }
+          ? {
+              OR: [
+                { areaId: query.areaId },
+                { site: { areaId: query.areaId } },
+              ],
+            }
           : {}),
         ...(query.from || query.to
           ? {
@@ -484,6 +632,41 @@ export class PaymentsService {
       orderBy: [{ dueDate: "desc" }, { number: "desc" }],
     });
 
+    const debitNotes = await this.prisma.invoice.findMany({
+      where: {
+        status: InvoiceStatus.ISSUED,
+        documentType: DocumentType.DEBIT_NOTE,
+        ...(query.clientId ? { clientId: query.clientId } : {}),
+        ...(query.areaId
+          ? {
+              OR: [
+                { areaId: query.areaId },
+                { site: { areaId: query.areaId } },
+              ],
+            }
+          : {}),
+        ...(query.from || query.to
+          ? {
+              dueDate: {
+                ...(query.from ? { gte: isoDateToDate(query.from) } : {}),
+                ...(query.to ? { lte: isoDateToDate(query.to) } : {}),
+              },
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        number: true,
+        clientId: true,
+        dueDate: true,
+        grossAmount: true,
+        status: true,
+        referencesInvoiceId: true,
+        client: { select: { name: true } },
+      },
+      orderBy: [{ dueDate: "desc" }, { number: "desc" }],
+    });
+
     const paidGroups = await this.prisma.payment.groupBy({
       by: ["invoiceId"],
       where: { invoiceId: { in: invoices.map((i) => i.id) } },
@@ -492,11 +675,22 @@ export class PaymentsService {
     const paidMap = new Map(
       paidGroups.map((g) => [g.invoiceId, moneyString(g._sum.amount ?? 0)]),
     );
+    const noteTotals = await noteTotalsByInvoice(
+      this.prisma,
+      invoices.map((i) => i.id),
+    );
 
-    const rows = invoices.map((inv) => {
+    const invoiceRows = invoices.map((inv) => {
       const paidSum = paidMap.get(inv.id) ?? "0.00";
       const gross = moneyString(inv.grossAmount);
-      const outstanding = computeOutstanding(gross, [paidSum]);
+      const notes = noteTotals.get(inv.id) ?? ZERO_NOTE_TOTALS;
+      // Invoice row excludes debit notes (they appear as separate rows).
+      const outstanding = computeOutstandingV2({
+        gross,
+        paymentsTotal: paidSum,
+        creditNotesTotal: notes.credit,
+        debitNotesTotal: "0.00",
+      });
       const dueDate = inv.dueDate ? dateToIsoDate(inv.dueDate) : asOf;
       const classification = classifyInvoice({
         status: inv.status,
@@ -519,8 +713,44 @@ export class PaymentsService {
         outstanding,
         classification,
         agingBucket,
+        documentType: "INVOICE" as const,
+        referencesInvoiceId: null as string | null,
       };
     });
+
+    const debitRows = debitNotes.map((dn) => {
+      const gross = moneyString(dn.grossAmount);
+      const dueDate = dn.dueDate ? dateToIsoDate(dn.dueDate) : asOf;
+      const outstanding = gross;
+      const classification = classifyInvoice({
+        status: dn.status,
+        dueDate: dn.dueDate ? dueDate : null,
+        outstanding,
+        asOf,
+      });
+      const agingBucket =
+        classification === InvoicePaymentClassification.OVERDUE
+          ? agingBuckets(dueDate, asOf)
+          : null;
+      return {
+        invoiceId: dn.id,
+        number: dn.number ?? "",
+        clientId: dn.clientId,
+        clientName: dn.client.name,
+        dueDate,
+        grossAmount: gross,
+        paidSum: "0.00",
+        outstanding,
+        classification,
+        agingBucket,
+        documentType: "DEBIT_NOTE" as const,
+        referencesInvoiceId: dn.referencesInvoiceId,
+      };
+    });
+
+    const rows = [...invoiceRows, ...debitRows].filter(
+      (r) => compareMoney(r.outstanding, "0.00") > 0,
+    );
 
     const filtered = query.status
       ? rows.filter((r) => r.classification === query.status)
@@ -572,7 +802,11 @@ export class PaymentsService {
         : {}),
     };
 
-    const [payments, handovers] = await Promise.all([
+    // Reversals are dated by their Sofia calendar day (reversed_at is timestamptz),
+    // so the from/to window is applied in memory below.
+    const reversalWhere = employeeId ? { handover: { employeeId } } : {};
+
+    const [payments, handovers, reversals] = await Promise.all([
       this.prisma.payment.findMany({
         where: paymentWhere,
         select: {
@@ -586,10 +820,29 @@ export class PaymentsService {
         where: handoverWhere,
         select: {
           amount: true,
+          id: true,
           handedOverAt: true,
           employeeId: true,
+          receivedByUserId: true,
+          notes: true,
+          createdAt: true,
+          createdById: true,
           employee: { select: { id: true, name: true } },
+          receivedBy: { select: { name: true } },
         },
+        orderBy: [{ handedOverAt: "asc" }, { createdAt: "asc" }],
+      }),
+      this.prisma.cashHandoverReversal.findMany({
+        where: reversalWhere,
+        include: {
+          handover: {
+            include: {
+              employee: { select: { id: true, name: true } },
+              receivedBy: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: { reversedAt: "asc" },
       }),
     ]);
 
@@ -598,8 +851,17 @@ export class PaymentsService {
       employeeName: string;
       payments: string[];
       handovers: string[];
-      dayMap: Map<string, { collected: string; handedOver: string }>;
+      dayMap: Map<
+        string,
+        { collected: string; handedOver: string; reversed: string; entries: HandoverItem[] }
+      >;
     };
+    const emptyDay = () => ({
+      collected: "0.00",
+      handedOver: "0.00",
+      reversed: "0.00",
+      entries: [] as HandoverItem[],
+    });
 
     const byEmployee = new Map<string, Acc>();
 
@@ -624,11 +886,8 @@ export class PaymentsService {
       const amt = moneyString(p.amount);
       acc.payments.push(amt);
       const day = dateToIsoDate(p.paidAt);
-      const prev = acc.dayMap.get(day) ?? { collected: "0.00", handedOver: "0.00" };
-      acc.dayMap.set(day, {
-        collected: addMoney(prev.collected, amt),
-        handedOver: prev.handedOver,
-      });
+      const prev = acc.dayMap.get(day) ?? emptyDay();
+      acc.dayMap.set(day, { ...prev, collected: addMoney(prev.collected, amt) });
     }
 
     for (const h of handovers) {
@@ -636,10 +895,44 @@ export class PaymentsService {
       const amt = moneyString(h.amount);
       acc.handovers.push(amt);
       const day = dateToIsoDate(h.handedOverAt);
-      const prev = acc.dayMap.get(day) ?? { collected: "0.00", handedOver: "0.00" };
+      const prev = acc.dayMap.get(day) ?? emptyDay();
       acc.dayMap.set(day, {
-        collected: prev.collected,
+        ...prev,
         handedOver: addMoney(prev.handedOver, amt),
+        entries: [
+          ...prev.entries,
+          {
+            id: h.id,
+            employeeId: h.employeeId,
+            employeeName: h.employee.name,
+            amount: amt,
+            handedOverAt: day,
+            receivedByUserId: h.receivedByUserId,
+            receivedByName: h.receivedBy.name,
+            notes: h.notes,
+            createdAt: h.createdAt.toISOString(),
+            createdById: h.createdById,
+            kind: "HANDOVER",
+          },
+        ],
+      });
+    }
+
+    // D27: reversals are separate negative rows; handed-over total is the
+    // arithmetic sum (original positive + reversal negative).
+    for (const r of reversals) {
+      const day = todayInSofia(r.reversedAt);
+      if (query.from && day < query.from) continue;
+      if (query.to && day > query.to) continue;
+      const acc = ensure(r.handover.employeeId, r.handover.employee.name);
+      const item = this.toReversalItem(r, r.handover);
+      acc.handovers.push(item.amount);
+      const prev = acc.dayMap.get(day) ?? emptyDay();
+      acc.dayMap.set(day, {
+        ...prev,
+        handedOver: addMoney(prev.handedOver, item.amount),
+        reversed: addMoney(prev.reversed, item.amount),
+        entries: [...prev.entries, item],
       });
     }
 
@@ -654,6 +947,8 @@ export class PaymentsService {
           date,
           collected: v.collected,
           handedOver: v.handedOver,
+          reversed: v.reversed,
+          entries: v.entries,
         }));
       return {
         employeeId: acc.employeeId,
@@ -695,9 +990,11 @@ export class PaymentsService {
     }
 
     const paidSum = await this.paidSumForInvoice(invoiceId);
-    const outstanding = computeOutstanding(moneyString(invoice.grossAmount), [
+    const outstanding = await this.outstandingForInvoice(
+      invoiceId,
+      moneyString(invoice.grossAmount),
       paidSum,
-    ]);
+    );
     const asOf = todayInSofia(new Date());
     const dueDate = invoice.dueDate ? dateToIsoDate(invoice.dueDate) : null;
     const classification = classifyInvoice({

@@ -12,7 +12,9 @@
   "filters": {
     "status": "Статус",
     "allStatuses": "Всички",
-    "expiringWithin": "Изтичащи в дни"
+    "expiringWithin": "Изтичащи в дни",
+    "serviceType": "Вид услуга",
+    "allServices": "Всички услуги"
   },
   "columns": {
     "client": "Клиент",
@@ -30,16 +32,24 @@
     "signedAt": "Дата на подпис",
     "expiresAt": "Валиден до",
     "contractValue": "Стойност",
-    "notes": "Бележки"
+    "notes": "Бележки",
+    "clientPlaceholder": "Потърсете клиент…",
+    "clientEmpty": "Няма намерени клиенти."
   },
   "status": {
     "ACTIVE": "Активен",
     "EXPIRED": "Изтекъл",
     "TERMINATED": "Прекратен",
-    "RENEWED": "Поднонен"
+    "RENEWED": "Подновен",
+    "EXPIRING": "Изтича"
   },
   "toast": {
     "created": "Договорът е създаден.",
     "renewed": "Договорът е подновен."
+  },
+  "serviceType": {
+    "SMS": "СЖП",
+    "FOOD_SAMPLING": "Вземане на проби от храна",
+    "OTHER": "Друго"
   }
 }

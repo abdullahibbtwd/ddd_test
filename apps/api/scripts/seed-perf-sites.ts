@@ -80,7 +80,7 @@ async function main(): Promise<void> {
         }
       });
     }
-    const areas = await prisma.area.findMany({ where: { isActive: true }, take: 3 });
+    const areas = await prisma.area.findMany({ where: { isActive: true, name: { not: "Я Task23 E2E Район" } }, take: 3 });
     const areaIds = areas.map((a) => a.id);
     while (areaIds.length < 3) areaIds.push(areaIds[0]!);
 

@@ -10,6 +10,7 @@ export type InvoicesControllerListParams = {
   to?: string;
   from?: string;
   clientId?: string;
+  type?: string;
   status?: string;
   pageSize?: number;
   page?: number;

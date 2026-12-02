@@ -1,10 +1,17 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
 import {
+  EmailEventKind,
   ErrorCode,
   NotificationKind,
   NotificationRecipientType,
+  QUEUE_NAMES,
+  Role,
   addCalendarDays,
   buildBodyParams,
+  createId,
+  defineAbilityFor,
+  jobId,
   todayInSofia,
   type NotificationItem,
   type NotificationListQuery,
@@ -13,10 +20,19 @@ import {
   type NotificationSummary,
   type NotificationSummaryQuery,
 } from "@ddcrm/shared";
+import type { Queue } from "bullmq";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { AppException } from "../common/errors/app.exception";
 import { isoDateToDate } from "../common/date-string";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  NOTIFICATION_EMAIL_JOB,
+} from "../processors/notification-schedule";
+import type { NotificationEmailJobData } from "./deliver-notification-email";
+import {
+  NotificationSweepService,
+  type PendingNotificationEmail,
+} from "./notification-sweep.service";
 
 const NOT_FOUND = "Известието не беше намерено.";
 const ALREADY_DISMISSED = "Известието вече е скрито.";
@@ -32,9 +48,19 @@ const ALREADY_DISMISSED = "Известието вече е скрито.";
  * read or dismissed returns 404 — the office does not own that row.
  * Error messages contain no ids, names, or addresses.
  */
+export type NotificationSweepTriggerResult = {
+  created: number;
+  byKind: Record<string, number>;
+  emails: number;
+};
+
 @Injectable()
 export class NotificationsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(NotificationSweepService) private readonly sweep: NotificationSweepService,
+    @InjectQueue(QUEUE_NAMES.NOTIFICATIONS) private readonly queue: Queue,
+  ) {}
 
   async listMine(user: AuthRequestUser, query: NotificationListQuery): Promise<NotificationPage> {
     const where = {
@@ -95,6 +121,84 @@ export class NotificationsService {
       data: { readAt: new Date() },
     });
     return { count: result.count };
+  }
+
+  /**
+   * ADMIN-only on-demand sweep (D26). Same service the 07:00 Sofia cron uses.
+   */
+  async triggerSweep(
+    user: AuthRequestUser,
+    asOf?: string,
+    options: { noEmail?: boolean } = {},
+  ): Promise<NotificationSweepTriggerResult> {
+    const ability = defineAbilityFor({
+      id: user.id,
+      role: user.role,
+      areaIds: user.areaIds,
+    });
+    if (
+      user.role !== Role.ADMIN &&
+      !ability.can("manage", "Notification") &&
+      !ability.can("sweep", "Notification")
+    ) {
+      throw new AppException(
+        ErrorCode.SWEEP_TRIGGER_FORBIDDEN,
+        "Само администратор може да стартира проверката за известия.",
+      );
+    }
+
+    const day =
+      asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf)
+        ? asOf
+        : todayInSofia(new Date());
+
+    const result = await this.sweep.run(
+      day,
+      (emails) => this.enqueueEmails(emails),
+      { noEmail: options.noEmail === true },
+    );
+    return {
+      created: result.created,
+      byKind: result.byKind,
+      emails: result.emails,
+    };
+  }
+
+  private async enqueueEmails(emails: PendingNotificationEmail[]): Promise<void> {
+    for (const email of emails) {
+      const deterministicJobId = jobId("notification_email", email.notificationId);
+      const emailEventId = createId();
+      try {
+        await this.prisma.emailEvent.create({
+          data: {
+            id: emailEventId,
+            invoiceId: null,
+            notificationId: email.notificationId,
+            kind: EmailEventKind.NOTIFICATION,
+            toAddress: email.to,
+            jobId: deterministicJobId,
+          },
+        });
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        if (/email_events_job_id|unique|P2002/i.test(msg)) continue;
+        throw error;
+      }
+      const data: NotificationEmailJobData = {
+        notificationId: email.notificationId,
+        emailEventId,
+        to: email.to,
+      };
+      try {
+        await this.queue.add(NOTIFICATION_EMAIL_JOB, data, {
+          jobId: deterministicJobId,
+        });
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        if (/already exists|JobId|duplicat/i.test(msg)) continue;
+        throw error;
+      }
+    }
   }
 
   /**

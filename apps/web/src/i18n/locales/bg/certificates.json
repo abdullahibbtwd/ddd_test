@@ -39,7 +39,10 @@
     "notes": "Бележки",
     "lastCertifiedAt": "Последно сертифициран",
     "nextRenewalAt": "Следващо подновяване",
-    "history": "История на сертификатите"
+    "history": "История на сертификатите",
+    "clientPlaceholder": "Потърсете клиент…",
+    "clientEmpty": "Няма намерени клиенти.",
+    "sitePlaceholder": "Първо изберете клиент"
   },
   "status": {
     "CURRENT": "Актуален",

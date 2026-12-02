@@ -1,18 +1,37 @@
 import {
+  createId,
   defineAbilityFor,
+  EmailEventKind,
   ErrorCode,
   groupRecommendationsForReport,
+  jobId,
+  QUEUE_NAMES,
+  Role,
   ServiceType,
+  type ServiceReportEmailBody,
+  type ServiceReportEmailResult,
   type VisitProductSnapshotEntry,
 } from "@ddcrm/shared";
+import { InjectQueue } from "@nestjs/bullmq";
 import { Inject, Injectable } from "@nestjs/common";
+import type { Queue } from "bullmq";
 import { accessibleVisitWhere } from "../auth/accessible-where";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { dateToIsoDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
-import { SUPPLIER } from "../config/supplier";
+import { loadCompanyProfileOrThrow } from "../company-profile/company-profile.service";
+import type { CompanyProfile, Prisma } from "../generated/prisma/client";
 import { PdfService } from "../pdf/pdf.service";
 import { PrismaService } from "../prisma/prisma.service";
+
+export const SERVICE_REPORT_EMAIL_JOB = "send-service-report-email";
+
+export type ServiceReportEmailJobData = {
+  visitId: string;
+  emailEventId: string;
+  to: string;
+  attempt: number;
+};
 
 const TREATMENT_LABELS: Record<string, string> = {
   [ServiceType.INSECT_CONTROL]: "Дезинсекция",
@@ -68,11 +87,33 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const visitReportInclude = {
+  site: {
+    include: {
+      client: { select: { name: true, email: true } },
+    },
+  },
+  employees: {
+    include: { user: { select: { name: true } } },
+    orderBy: [{ roleOnVisit: "asc" as const }, { userId: "asc" as const }],
+  },
+  visitProducts: {
+    include: { product: true },
+    orderBy: { createdAt: "asc" as const },
+  },
+  pointChecks: {
+    include: { point: { select: { label: true, type: true } } },
+    orderBy: { point: { label: "asc" as const } },
+  },
+} satisfies Prisma.VisitInclude;
+
 @Injectable()
 export class ServiceReportService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PdfService) private readonly pdf: PdfService,
+    @InjectQueue(QUEUE_NAMES.SERVICE_REPORT_EMAIL)
+    private readonly serviceReportEmailQueue: Queue<ServiceReportEmailJobData>,
   ) {}
 
   private abilityFor(user: AuthRequestUser) {
@@ -81,6 +122,27 @@ export class ServiceReportService {
       role: user.role,
       areaIds: user.areaIds,
     });
+  }
+
+  private assertReady(visit: {
+    siteId: string | null;
+    site: unknown;
+    visitDate: Date | null;
+    treatmentType: string | null;
+    employees: unknown[];
+  }, code: typeof ErrorCode.REPORT_INSUFFICIENT_DATA | typeof ErrorCode.SERVICE_REPORT_NOT_READY) {
+    const missing: string[] = [];
+    if (!visit.siteId || !visit.site) missing.push("обект (site)");
+    if (!visit.visitDate) missing.push("дата на посещение (visit_date)");
+    if (!visit.treatmentType) missing.push("вид обработка (treatment_type)");
+    if (visit.employees.length === 0) missing.push("поне един служител");
+    if (missing.length > 0) {
+      throw new AppException(
+        code,
+        `Недостатъчни данни за доклад: необходими са ${missing.join(", ")}`,
+        { required: ["site", "visit_date", "treatment_type", "at_least_one_employee"], missing },
+      );
+    }
   }
 
   async render(
@@ -94,44 +156,65 @@ export class ServiceReportService {
 
     const visit = await this.prisma.visit.findFirst({
       where: { AND: [{ id: visitId }, accessibleVisitWhere(ability)] },
-      include: {
-        site: {
-          include: {
-            client: { select: { name: true } },
-          },
-        },
-        employees: {
-          include: { user: { select: { name: true } } },
-          orderBy: [{ roleOnVisit: "asc" }, { userId: "asc" }],
-        },
-        visitProducts: {
-          include: { product: true },
-          orderBy: { createdAt: "asc" },
-        },
-        pointChecks: {
-          include: { point: { select: { label: true, type: true } } },
-          orderBy: { point: { label: "asc" } },
-        },
-      },
+      include: visitReportInclude,
     });
 
     if (!visit) {
       throw new AppException(ErrorCode.NOT_FOUND, "Visit not found");
     }
 
-    const missing: string[] = [];
-    if (!visit.siteId || !visit.site) missing.push("обект (site)");
-    if (!visit.visitDate) missing.push("дата на посещение (visit_date)");
-    if (!visit.treatmentType) missing.push("вид обработка (treatment_type)");
-    if (visit.employees.length === 0) missing.push("поне един служител");
-    if (missing.length > 0) {
-      throw new AppException(
-        ErrorCode.REPORT_INSUFFICIENT_DATA,
-        `Недостатъчни данни за доклад: необходими са ${missing.join(", ")}`,
-        { required: ["site", "visit_date", "treatment_type", "at_least_one_employee"], missing },
-      );
-    }
+    this.assertReady(visit, ErrorCode.REPORT_INSUFFICIENT_DATA);
+    return this.renderLoaded(visit as never);
+  }
 
+  /** Worker path — no actor ability check; visit must already exist. */
+  async renderByVisitId(visitId: string): Promise<{ buffer: Buffer; filename: string }> {
+    const visit = await this.prisma.visit.findUnique({
+      where: { id: visitId },
+      include: visitReportInclude,
+    });
+    if (!visit) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Visit not found");
+    }
+    this.assertReady(visit, ErrorCode.SERVICE_REPORT_NOT_READY);
+    return this.renderLoaded(visit as never);
+  }
+
+  private async renderLoaded(visit: {
+    visitDate: Date;
+    treatmentType: string;
+    visitProductsSnapshot: unknown;
+    site: {
+      name: string;
+      address: string;
+      client: { name: string; email?: string | null };
+    };
+    employees: Array<{
+      roleOnVisit: string;
+      user: { name: string };
+    }>;
+    visitProducts: Array<{
+      productId: string;
+      quantity: { toString(): string };
+      unit: string;
+      notes: string | null;
+      product: {
+        name: string;
+        activeSubstances: string[];
+        formulation: string;
+        permitNumber: string | null;
+        antidote: string | null;
+        ventilationPeriod: string | null;
+        exposurePeriod: string | null;
+        recommendations: string | null;
+      };
+    }>;
+    pointChecks: Array<{
+      status: string;
+      notes: string | null;
+      point: { label: string; type: string };
+    }>;
+  }): Promise<{ buffer: Buffer; filename: string }> {
     const snapshot = visit.visitProductsSnapshot as VisitProductSnapshotEntry[] | null;
     const products: VisitProductSnapshotEntry[] =
       snapshot != null
@@ -140,19 +223,20 @@ export class ServiceReportService {
             productId: vp.productId,
             name: vp.product.name,
             activeSubstances: vp.product.activeSubstances,
-            formulation: vp.product.formulation,
+            formulation: vp.product.formulation as VisitProductSnapshotEntry["formulation"],
             permitNumber: vp.product.permitNumber,
             antidote: vp.product.antidote,
             ventilationPeriod: vp.product.ventilationPeriod,
             exposurePeriod: vp.product.exposurePeriod,
             recommendations: vp.product.recommendations,
             quantity: vp.quantity.toString(),
-            unit: vp.unit,
+            unit: vp.unit as VisitProductSnapshotEntry["unit"],
             notes: vp.notes,
           }));
 
     try {
-      const html = this.pdf.renderTemplate(this.buildContent(visit, products));
+      const profile = await loadCompanyProfileOrThrow(this.prisma);
+      const html = this.pdf.renderTemplate(this.buildContent(visit, products, profile));
       const buffer = await this.pdf.fromHtml(html, { footer: false });
       const visitDate = dateToIsoDate(visit.visitDate);
       const filename = `service-report-${slugify(visit.site.name)}-${visitDate}.pdf`;
@@ -163,6 +247,103 @@ export class ServiceReportService {
         cause: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  async enqueueEmail(
+    user: AuthRequestUser,
+    visitId: string,
+    body: ServiceReportEmailBody = {},
+  ): Promise<ServiceReportEmailResult> {
+    const ability = this.abilityFor(user);
+    if (!ability.can("email", "ServiceReport") && !ability.can("manage", "all")) {
+      throw new AppException(ErrorCode.FORBIDDEN, "Cannot email service report");
+    }
+
+    const visit = await this.prisma.visit.findFirst({
+      where: { AND: [{ id: visitId }, accessibleVisitWhere(ability)] },
+      include: {
+        site: { include: { client: { select: { email: true, name: true } } } },
+        employees: { select: { userId: true } },
+      },
+    });
+
+    if (!visit) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Visit not found");
+    }
+
+    if (user.role === Role.FIELD && visit.createdById !== user.id) {
+      throw new AppException(
+        ErrorCode.VISIT_NOT_OWNED,
+        "Можете да изпращате доклад само за собствените си посещения",
+      );
+    }
+
+    this.assertReady(visit, ErrorCode.SERVICE_REPORT_NOT_READY);
+
+    const override = body.to?.trim() || "";
+    const clientEmail = visit.site.client?.email?.trim() || "";
+    const to = override || clientEmail;
+    if (!to) {
+      throw new AppException(
+        ErrorCode.NO_RECIPIENT_EMAIL,
+        "Няма имейл адрес на клиента и не е посочен получател",
+      );
+    }
+    const overrideUsed = Boolean(override);
+
+    const attempt = 1;
+    const deterministicJobId = jobId("service_report_email", visitId, attempt);
+    const emailEventId = createId();
+
+    try {
+      await this.prisma.emailEvent.create({
+        data: {
+          id: emailEventId,
+          visitId,
+          kind: EmailEventKind.SERVICE_REPORT,
+          toAddress: to,
+          jobId: deterministicJobId,
+        },
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (/email_events_job_id|unique|P2002/i.test(msg)) {
+        const existing = await this.prisma.emailEvent.findUnique({
+          where: { jobId: deterministicJobId },
+        });
+        if (existing) {
+          return {
+            jobId: deterministicJobId,
+            ...(overrideUsed ? { overrideUsed: true } : {}),
+          };
+        }
+      }
+      throw new AppException(ErrorCode.EMAIL_ENQUEUE_FAILED, "Failed to record email event", {
+        cause: msg,
+      });
+    }
+
+    try {
+      await this.serviceReportEmailQueue.add(
+        SERVICE_REPORT_EMAIL_JOB,
+        { visitId, emailEventId, to, attempt },
+        { jobId: deterministicJobId },
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (/already exists|JobId|duplicat/i.test(msg)) {
+        return {
+          jobId: deterministicJobId,
+          ...(overrideUsed ? { overrideUsed: true } : {}),
+        };
+      }
+      throw new AppException(ErrorCode.EMAIL_ENQUEUE_FAILED, "Failed to enqueue email job");
+    }
+
+    return {
+      jobId: deterministicJobId,
+      ...(overrideUsed ? { overrideUsed: true } : {}),
+    };
   }
 
   private buildContent(
@@ -185,6 +366,7 @@ export class ServiceReportService {
       }>;
     },
     products: VisitProductSnapshotEntry[],
+    profile: CompanyProfile,
   ): string {
     const visitDate = dateToIsoDate(visit.visitDate);
     const treatment = TREATMENT_LABELS[visit.treatmentType] ?? visit.treatmentType;
@@ -212,6 +394,14 @@ export class ServiceReportService {
                 <td>${escapeHtml(p.activeSubstances.join(", ") || "—")}</td>
                 <td>${escapeHtml(p.quantity)} ${escapeHtml(UNIT_LABELS[p.unit] ?? p.unit)}</td>
                 <td>${escapeHtml(p.recommendations ?? "—")}</td>
+              </tr>
+              <tr class="product-details">
+                <td colspan="5" style="padding:0 2px 6px;color:#374151;font-size:10px">
+                  <span>Разрешение №: ${escapeHtml(p.permitNumber ?? "—")}</span> ·
+                  <span>Антидот: ${escapeHtml(p.antidote ?? "—")}</span> ·
+                  <span>Проветряване: ${escapeHtml(p.ventilationPeriod ?? "—")}</span> ·
+                  <span>Експозиция: ${escapeHtml(p.exposurePeriod ?? "—")}</span>
+                </td>
               </tr>`;
             })
             .join("");
@@ -247,8 +437,8 @@ export class ServiceReportService {
     return `
 <section style="font-family:Inter,sans-serif;color:#111827;font-size:11px;line-height:1.45">
   <header style="border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:16px">
-    <div style="font-size:16px;font-weight:700">${escapeHtml(SUPPLIER.name)}</div>
-    <div>${escapeHtml(SUPPLIER.address)} · ЕИК ${escapeHtml(SUPPLIER.eik)} · ${escapeHtml(SUPPLIER.phone)}</div>
+    <div style="font-size:16px;font-weight:700">${escapeHtml(profile.legalName)}</div>
+    <div>${escapeHtml(profile.registeredAddress)} · ЕИК ${escapeHtml(profile.eik)}${profile.vatNumber ? ` · ${escapeHtml(profile.vatNumber)}` : ""}</div>
     <div style="margin-top:8px;font-size:14px;font-weight:600">Доклад за извършена обработка — ${escapeHtml(treatment)}</div>
   </header>
 

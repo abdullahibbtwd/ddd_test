@@ -1,3 +1,4 @@
+import { computeLineTotal, sumLines } from "@ddcrm/shared";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,8 +32,23 @@ type LineDraft = {
   quantity: string;
   unitPrice: string;
   vatRate: string;
+  vatBasis: string | null;
   originalNet: number;
 };
+
+/** Gross of the entered credit lines; null when any line is not yet a valid number. */
+function creditGross(lines: LineDraft[]): string | null {
+  try {
+    return sumLines(
+      lines.map((line) => ({
+        amount: computeLineTotal(line.quantity || "0", line.unitPrice || "0"),
+        vatRate: line.vatRate || "0",
+      })),
+    ).gross;
+  } catch {
+    return null;
+  }
+}
 
 function CreditNotePage() {
   const { id } = Route.useParams();
@@ -56,9 +72,18 @@ function CreditNotePage() {
       quantity: line.quantity,
       unitPrice: line.unitPrice,
       vatRate: line.vatRate,
+      vatBasis: line.vatBasis ?? null,
       originalNet: Number(line.lineTotal),
     }));
   }, [invoice, lines]);
+
+  // Partial vs full is derived from the entered amount vs the original gross.
+  // The server decides independently; this only drives confirmation copy.
+  const enteredGross = creditGross(drafts);
+  const isFullCancellation =
+    !!invoice &&
+    enteredGross !== null &&
+    Number(enteredGross).toFixed(2) === Number(invoice.grossAmount).toFixed(2);
 
   function updateLine(index: number, patch: Partial<LineDraft>) {
     const next = drafts.map((line, i) => (i === index ? { ...line, ...patch } : line));
@@ -88,11 +113,14 @@ function CreditNotePage() {
       const res = await createCreditNote(id, {
         referencesInvoiceId: id,
         reason: reason.trim(),
+        // UI bookkeeping only — the server derives full vs partial from the amount.
+        isFullCancellation,
         lines: drafts.map((line) => ({
           description: line.description.trim(),
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           vatRate: line.vatRate,
+          vatBasis: Number(line.vatRate) === 0 ? line.vatBasis : null,
         })),
       });
       setConfirmOpen(false);
@@ -205,8 +233,12 @@ function CreditNotePage() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={t("creditNoteIssueTitle")}
-        description={t("creditNoteIssueDescription")}
+        title={isFullCancellation ? t("creditNoteFullTitle") : t("creditNotePartialTitle")}
+        description={
+          isFullCancellation
+            ? t("creditNoteFullDescription")
+            : t("creditNotePartialDescription")
+        }
         confirmLabel={t("creditNoteIssue")}
         onConfirm={() => void handleIssue()}
         loading={saving}

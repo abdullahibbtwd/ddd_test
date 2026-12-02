@@ -10,7 +10,9 @@ import { Inject, Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import type { FastifyReply } from "fastify";
 import { AppException } from "../common/errors/app.exception";
-import { SUPPLIER } from "../config/supplier";
+import { loadCompanyProfileOrThrow } from "../company-profile/company-profile.service";
+import type { CompanyProfile } from "../generated/prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { PdfService } from "../pdf/pdf.service";
 import { ReportsQueryService } from "./reports-query.service";
@@ -18,12 +20,45 @@ import { ReportsQueryService } from "./reports-query.service";
 const BATCH = 500;
 
 /** Excel streams via WorkbookWriter + PassThrough; peak memory ≈ one batch of rows. */
+/** BG names of report kinds (audit labels). */
+export const REPORT_KIND_LABELS_BG: Record<string, string> = {
+  REVENUE: "Приходи",
+  SERVICE_COVERAGE: "Покритие на обслужването",
+  OUTSTANDING: "Дължими суми",
+  CASH: "Каса",
+  EXPIRATIONS: "Срокове",
+  PRODUCTS: "Продукти",
+};
+
+export const REPORT_EXPORT_LABEL_BG = "Експорт на справка";
+export const PII_EXPORT_LABEL_BG = "Експорт на лични данни";
+
+export function exportAuditLabels(
+  kind: string,
+  pii: boolean,
+): {
+  label: string;
+  kindLabel: string;
+  labelFull: string;
+  entityTypeLabel: string;
+} {
+  const kindLabel = REPORT_KIND_LABELS_BG[kind] ?? kind;
+  const label = pii ? PII_EXPORT_LABEL_BG : REPORT_EXPORT_LABEL_BG;
+  return {
+    label,
+    kindLabel,
+    labelFull: `${label} · ${kindLabel}`,
+    entityTypeLabel: "Справка",
+  };
+}
+
 @Injectable()
 export class ReportsExportService {
   constructor(
     @Inject(ReportsQueryService) private readonly queries: ReportsQueryService,
     @Inject(PdfService) private readonly pdf: PdfService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
   exportRowCap(): number {
@@ -66,15 +101,24 @@ export class ReportsExportService {
 
     const page = await this.loadAll(kind, filter, actorUserId);
 
-    if (kind === ReportKind.EXPIRATIONS) {
-      await this.audit.log({
-        action: AuditSecurityAction.EXPORT,
-        entityType: "reports",
-        entityId: kind,
-        actorUserId,
-        meta: { kind, format, count: page.items.length },
-      });
-    }
+    // D32: every report export is audited. Only EXPIRATIONS touches personal
+    // data (certificates / employees) and keeps the personal-data label (it also
+    // writes READ_PII via the query service). REVENUE / CASH / PRODUCTS / … are
+    // non-PII: «Експорт на справка · <вид справка>».
+    const isPii = kind === ReportKind.EXPIRATIONS;
+    await this.audit.log({
+      action: AuditSecurityAction.EXPORT,
+      entityType: "reports",
+      entityId: kind,
+      actorUserId,
+      meta: {
+        kind,
+        format,
+        count: page.items.length,
+        pii: isPii,
+        ...exportAuditLabels(kind, isPii),
+      },
+    });
 
     if (format === ReportExportFormat.EXCEL) {
       const buffer = await this.buildExcel(kind, page);
@@ -89,7 +133,8 @@ export class ReportsExportService {
     }
 
     try {
-      const html = this.buildPdfHtml(kind, page, filter);
+      const profile = await loadCompanyProfileOrThrow(this.prisma);
+      const html = this.buildPdfHtml(kind, page, filter, profile);
       const buffer = await this.pdf.fromHtml(this.pdf.renderTemplate(html));
       void reply
         .header("Content-Type", "application/pdf")
@@ -214,7 +259,8 @@ export class ReportsExportService {
     page: { items: Array<Record<string, unknown>>; totals: Record<string, unknown> },
   ): Promise<Buffer> {
     // Rows are already fetched in BATCH pages (O(batch) DB memory). Workbook
-    // writeBuffer holds the sheet for the response; under REPORT_EXPORT_ROW_CAP
+    // writeBuffer holds the sheet for the response under REPORT_EXPORT_ROW_CAP
+    // (50k for now; raise when streaming lands).
     // this stays within the safety envelope. For true pipe streaming later,
     // swap to ExcelJS.stream.xlsx.WorkbookWriter + PassThrough.
     const workbook = new ExcelJS.Workbook();
@@ -261,6 +307,7 @@ export class ReportsExportService {
     kind: ReportKindT,
     page: { items: Array<Record<string, unknown>>; totals: Record<string, unknown> },
     filter: Record<string, unknown>,
+    profile: CompanyProfile,
   ): string {
     const cols = this.columns(kind);
     const filterSummary = Object.entries(filter)
@@ -270,10 +317,10 @@ export class ReportsExportService {
 
     const supplier = `
       <div class="supplier">
-        <strong>${SUPPLIER.name}</strong><br/>
-        ЕИК ${SUPPLIER.eik} · ${SUPPLIER.vatNumber}<br/>
-        ${SUPPLIER.address}<br/>
-        ${SUPPLIER.phone} · ${SUPPLIER.email}
+        <strong>${escapeHtml(profile.legalName)}</strong><br/>
+        ЕИК ${escapeHtml(profile.eik)}${profile.vatNumber ? ` · ${escapeHtml(profile.vatNumber)}` : ""}<br/>
+        ${escapeHtml(profile.registeredAddress)}<br/>
+        IBAN ${escapeHtml(profile.iban)} · ${escapeHtml(profile.bankName)}
       </div>`;
 
     if (page.items.length === 0) {

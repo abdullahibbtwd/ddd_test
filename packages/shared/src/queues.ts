@@ -8,6 +8,11 @@ export const QUEUE_NAMES = {
   INVOICE_EMAIL: "invoice-email",
   /** Payment reminder emails (outstanding amount + due date). */
   PAYMENT_REMINDER: "payment-reminder",
+  /**
+   * Service-report PDF email (render from visit on the fly, attach, SMTP).
+   * Separate from invoice-email: payload is visit-scoped, not invoice-scoped.
+   */
+  SERVICE_REPORT_EMAIL: "service-report-email",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];

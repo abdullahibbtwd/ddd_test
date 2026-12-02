@@ -17,4 +17,5 @@ export interface CreditNoteCreateBodyDto {
    * @maxLength 2000
    */
   reason: string;
+  isFullCancellation?: boolean;
 }

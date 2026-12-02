@@ -1,16 +1,15 @@
 import {
   addMoney,
-  agingBucketFromDueDate,
-  classifyInvoice,
+  AgreementStatus,
+  agingBucketFor,
   compareMoney,
-  computeOutstanding,
+  computeOutstandingV2,
   computeScheduleStatus,
   DocumentType,
   EmployeeRoleOnVisit,
   ExpirationKind,
   firstDayOfMonth,
   groupingKey,
-  InvoicePaymentClassification,
   InvoiceStatus,
   lastDayOfMonth,
   monthOf,
@@ -38,6 +37,7 @@ import {
   type RevenueGroupingInput,
 } from "@ddcrm/shared";
 import { Inject, Injectable } from "@nestjs/common";
+import { noteTotalsByInvoice, ZERO_NOTE_TOTALS } from "../invoices/invoice-note-totals";
 import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { auditReadPii } from "../compliance/pii-audit";
 import { AuditService } from "../audit/audit.service";
@@ -94,7 +94,15 @@ export class ReportsQueryService {
         : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(query.siteId ? { siteId: query.siteId } : {}),
-      ...(query.areaId ? { site: { areaId: query.areaId } } : {}),
+      // D29: filter/group by snapshot area_id (falls back to site.area for legacy).
+      ...(query.areaId
+        ? {
+            OR: [
+              { areaId: query.areaId },
+              { areaId: null, site: { areaId: query.areaId } },
+            ],
+          }
+        : {}),
     };
 
     const rows = await this.prisma.invoice.findMany({
@@ -109,6 +117,7 @@ export class ReportsQueryService {
             area: { select: { id: true, name: true } },
           },
         },
+        area: { select: { id: true, name: true } },
         visits: {
           include: {
             visit: {
@@ -140,10 +149,13 @@ export class ReportsQueryService {
         const vat = moneyString(r.vatAmount);
         const gross = moneyString(r.grossAmount);
         const periodMonth = r.issuedAt ? monthOf(dateToIsoDate(r.issuedAt)) : null;
+        // Prefer snapshot area_id; fall back to live site.area for unmigrated rows.
+        const areaId = r.areaId ?? r.site?.areaId ?? null;
+        const areaName = r.area?.name ?? r.site?.area.name ?? null;
         const dims: RevenueGroupingInput = {
           clientId: r.clientId,
           siteId: r.siteId,
-          areaId: r.site?.areaId ?? null,
+          areaId,
           employeeId: lead?.id ?? null,
           serviceKey: r.visits[0]?.visit.treatmentType ?? null,
           periodMonth,
@@ -159,8 +171,8 @@ export class ReportsQueryService {
           clientEik: r.clientEik,
           siteId: r.siteId,
           siteName: r.site?.name ?? null,
-          areaId: r.site?.areaId ?? null,
-          areaName: r.site?.area.name ?? null,
+          areaId,
+          areaName,
           employeeId: lead?.id ?? null,
           employeeName: lead?.name ?? null,
           serviceKey: dims.serviceKey,
@@ -363,6 +375,24 @@ export class ReportsQueryService {
     query: ReportOutstandingQuery,
   ): Promise<ReportOutstandingPage> {
     const asOf = query.asOf ?? todayInSofia(new Date());
+    const areaFilter = query.areaId
+      ? {
+          OR: [
+            { areaId: query.areaId },
+            { areaId: null, site: { areaId: query.areaId } },
+          ],
+        }
+      : {};
+    const dueFilter =
+      query.from || query.to
+        ? {
+            dueDate: {
+              ...(query.from ? { gte: isoDateToDate(query.from) } : {}),
+              ...(query.to ? { lte: isoDateToDate(query.to) } : {}),
+            },
+          }
+        : {};
+
     const invoices = await this.prisma.invoice.findMany({
       where: {
         status: {
@@ -370,15 +400,8 @@ export class ReportsQueryService {
         },
         documentType: DocumentType.INVOICE,
         ...(query.clientId ? { clientId: query.clientId } : {}),
-        ...(query.areaId ? { site: { areaId: query.areaId } } : {}),
-        ...(query.from || query.to
-          ? {
-              dueDate: {
-                ...(query.from ? { gte: isoDateToDate(query.from) } : {}),
-                ...(query.to ? { lte: isoDateToDate(query.to) } : {}),
-              },
-            }
-          : {}),
+        ...areaFilter,
+        ...dueFilter,
       },
       select: {
         id: true,
@@ -394,6 +417,30 @@ export class ReportsQueryService {
       orderBy: [{ dueDate: "asc" }, { id: "asc" }],
     });
 
+    // D7: debit notes as separate outstanding rows.
+    const debitNotes = await this.prisma.invoice.findMany({
+      where: {
+        status: InvoiceStatus.ISSUED,
+        documentType: DocumentType.DEBIT_NOTE,
+        ...(query.clientId ? { clientId: query.clientId } : {}),
+        ...areaFilter,
+        ...dueFilter,
+      },
+      select: {
+        id: true,
+        number: true,
+        clientId: true,
+        dueDate: true,
+        grossAmount: true,
+        status: true,
+        clientLegalName: true,
+        clientEik: true,
+        referencesInvoiceId: true,
+        client: { select: { name: true } },
+      },
+      orderBy: [{ dueDate: "asc" }, { id: "asc" }],
+    });
+
     const paidGroups = await this.prisma.payment.groupBy({
       by: ["invoiceId"],
       where: { invoiceId: { in: invoices.map((i) => i.id) } },
@@ -403,40 +450,71 @@ export class ReportsQueryService {
       paidGroups.map((g) => [g.invoiceId, moneyString(g._sum.amount ?? 0)]),
     );
 
-    const rows = invoices
-      .map((inv) => {
-        const paidSum = paidMap.get(inv.id) ?? "0.00";
-        const gross = moneyString(inv.grossAmount);
-        const outstanding = computeOutstanding(gross, [paidSum]);
-        const dueDate = inv.dueDate ? dateToIsoDate(inv.dueDate) : asOf;
-        const classification = classifyInvoice({
-          status: inv.status,
-          dueDate: inv.dueDate ? dueDate : null,
-          outstanding,
-          asOf,
-        });
-        const agingBucket =
-          classification === InvoicePaymentClassification.OVERDUE
-            ? agingBucketFromDueDate(dueDate, asOf)
-            : null;
-        return {
-          invoiceId: inv.id,
-          number: inv.number ?? "",
-          clientId: inv.clientId,
-          clientName: inv.client.name,
-          clientLegalName: inv.clientLegalName,
-          clientEik: inv.clientEik,
-          dueDate,
-          grossAmount: gross,
-          paidSum,
-          outstanding,
-          agingBucket,
-        };
-      })
-      .filter((r) => compareMoney(r.outstanding, "0.00") > 0);
+    const noteTotals = await noteTotalsByInvoice(
+      this.prisma,
+      invoices.map((i) => i.id),
+    );
+
+    const invoiceRows = invoices.map((inv) => {
+      const paidSum = paidMap.get(inv.id) ?? "0.00";
+      const gross = moneyString(inv.grossAmount);
+      const notes = noteTotals.get(inv.id) ?? ZERO_NOTE_TOTALS;
+      const outstanding = computeOutstandingV2({
+        gross,
+        paymentsTotal: paidSum,
+        creditNotesTotal: notes.credit,
+        debitNotesTotal: "0.00",
+      });
+      const dueDate = inv.dueDate ? dateToIsoDate(inv.dueDate) : asOf;
+      // D31: every open row lands in exactly one bucket (incl. not_due) so the
+      // buckets always sum to the outstanding total.
+      const agingBucket = agingBucketFor(dueDate, asOf);
+      return {
+        invoiceId: inv.id,
+        number: inv.number ?? "",
+        clientId: inv.clientId,
+        clientName: inv.client.name,
+        clientLegalName: inv.clientLegalName,
+        clientEik: inv.clientEik,
+        dueDate,
+        grossAmount: gross,
+        paidSum,
+        outstanding,
+        agingBucket,
+        documentType: "INVOICE" as const,
+        referencesInvoiceId: null as string | null,
+      };
+    });
+
+    const debitRows = debitNotes.map((dn) => {
+      const gross = moneyString(dn.grossAmount);
+      const dueDate = dn.dueDate ? dateToIsoDate(dn.dueDate) : asOf;
+      const outstanding = gross;
+      const agingBucket = agingBucketFor(dueDate, asOf);
+      return {
+        invoiceId: dn.id,
+        number: dn.number ?? "",
+        clientId: dn.clientId,
+        clientName: dn.client.name,
+        clientLegalName: dn.clientLegalName,
+        clientEik: dn.clientEik,
+        dueDate,
+        grossAmount: gross,
+        paidSum: "0.00",
+        outstanding,
+        agingBucket,
+        documentType: "DEBIT_NOTE" as const,
+        referencesInvoiceId: dn.referencesInvoiceId,
+      };
+    });
+
+    const rows = [...invoiceRows, ...debitRows].filter(
+      (r) => compareMoney(r.outstanding, "0.00") > 0,
+    );
 
     const totals = {
       outstanding: "0.00",
+      not_due: "0.00",
       "0_30": "0.00",
       "31_60": "0.00",
       "61_90": "0.00",
@@ -444,9 +522,7 @@ export class ReportsQueryService {
     };
     for (const r of rows) {
       totals.outstanding = addMoney(totals.outstanding, r.outstanding);
-      if (r.agingBucket) {
-        totals[r.agingBucket] = addMoney(totals[r.agingBucket], r.outstanding);
-      }
+      totals[r.agingBucket] = addMoney(totals[r.agingBucket], r.outstanding);
     }
 
     return {
@@ -492,7 +568,7 @@ export class ReportsQueryService {
         : {}),
     };
 
-    const [payments, handovers] = await Promise.all([
+    const [payments, handovers, reversals] = await Promise.all([
       this.prisma.payment.findMany({
         where: paymentWhere,
         select: {
@@ -509,6 +585,22 @@ export class ReportsQueryService {
           handedOverAt: true,
           employeeId: true,
           employee: { select: { id: true, name: true } },
+        },
+      }),
+      // D27: reversals count as negative handovers (dated by Sofia day).
+      this.prisma.cashHandoverReversal.findMany({
+        where: query.employeeId
+          ? { handover: { employeeId: query.employeeId } }
+          : {},
+        select: {
+          amount: true,
+          reversedAt: true,
+          handover: {
+            select: {
+              employeeId: true,
+              employee: { select: { id: true, name: true } },
+            },
+          },
         },
       }),
     ]);
@@ -547,6 +639,21 @@ export class ReportsQueryService {
         handedOver: "0.00",
       };
       prev.handedOver = addMoney(prev.handedOver, moneyString(h.amount));
+      map.set(key, prev);
+    }
+    for (const r of reversals) {
+      const date = todayInSofia(r.reversedAt);
+      if (query.from && date < query.from) continue;
+      if (query.to && date > query.to) continue;
+      const key = `${r.handover.employeeId}|${date}`;
+      const prev = map.get(key) ?? {
+        employeeId: r.handover.employeeId,
+        employeeName: r.handover.employee.name,
+        date,
+        collected: "0.00",
+        handedOver: "0.00",
+      };
+      prev.handedOver = subtractMoney(prev.handedOver, moneyString(r.amount));
       map.set(key, prev);
     }
 
@@ -680,6 +787,8 @@ export class ReportsQueryService {
     if (kinds.includes(ExpirationKind.AGREEMENT)) {
       const agreements = await this.prisma.agreement.findMany({
         where: {
+          // D30: a renewed agreement is superseded by its successor.
+          status: { not: AgreementStatus.RENEWED },
           ...(query.from || query.to
             ? {
                 expiresAt: {
@@ -717,14 +826,13 @@ export class ReportsQueryService {
       const foods = await this.prisma.foodSamplingSchedule.findMany({
         where: {
           active: true,
-          ...(query.from || query.to
-            ? {
-                nextDueAt: {
-                  ...(query.from ? { gte: isoDateToDate(query.from) } : {}),
-                  ...(query.to ? { lte: isoDateToDate(query.to) } : {}),
-                },
-              }
-            : {}),
+          // D30: entries not yet due (nextDueAt > asOf) are not "expirations".
+          nextDueAt: {
+            ...(query.from ? { gte: isoDateToDate(query.from) } : {}),
+            lte: isoDateToDate(
+              query.to && query.to < asOf ? query.to : asOf,
+            ),
+          },
           ...(query.areaId ? { site: { areaId: query.areaId } } : {}),
         },
         select: {

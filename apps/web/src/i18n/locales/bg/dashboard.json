@@ -9,7 +9,13 @@
     "aging": "Вземания по давност",
     "cashByEmployee": "Каса по служители",
     "fieldSites": "Обекти за днес",
-    "notifications": "Непрочетени известия"
+    "notifications": "Известия"
+  },
+  "notificationsCard": {
+    "title": "Известия",
+    "empty": "Няма нови известия",
+    "viewAll": "Виж всички",
+    "loading": "Зареждане…"
   },
   "kpi": {
     "overdueInvoices": "Просрочени фактури",
@@ -46,7 +52,8 @@
     "bucket61_90": "61–90 дни",
     "bucket90": "90+ дни",
     "invoices": "{{count}} фактури",
-    "openReport": "Отвори задължения"
+    "openReport": "Отвори задължения",
+    "bucketNotDue": "Още не са дължими"
   },
   "health": {
     "ok": "ОК",

@@ -16,6 +16,8 @@ import {
   ProductListQuerySchema,
   ProductPageSchema,
   ProductUpdateBodySchema,
+  ServiceReportEmailBodySchema,
+  ServiceReportEmailResultSchema,
   ServiceReportQuerySchema,
   VisitProductCreateBodySchema,
   VisitProductItemSchema,
@@ -70,3 +72,7 @@ export class MonitoringPointCheckListDto extends createZodDto(
 ) {}
 
 export class ServiceReportQueryDto extends createZodDto(ServiceReportQuerySchema) {}
+export class ServiceReportEmailBodyDto extends createZodDto(ServiceReportEmailBodySchema) {}
+export class ServiceReportEmailResultDto extends createZodDto(
+  ServiceReportEmailResultSchema,
+) {}

@@ -1,7 +1,7 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject, Logger } from "@nestjs/common";
 import {
-  computeOutstanding,
+  computeOutstandingV2,
   InvoiceStatus,
   QUEUE_NAMES,
 } from "@ddcrm/shared";
@@ -15,6 +15,7 @@ import {
 } from "../payments/payments.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { dateToIsoDate } from "../common/date-string";
+import { noteTotalsByInvoice, ZERO_NOTE_TOTALS } from "../invoices/invoice-note-totals";
 
 @Processor(QUEUE_NAMES.PAYMENT_REMINDER)
 export class PaymentReminderProcessor extends WorkerHost {
@@ -76,7 +77,15 @@ export class PaymentReminderProcessor extends WorkerHost {
         });
         const paidSum = Number(paidAgg._sum.amount ?? 0).toFixed(2);
         const gross = Number(invoice.grossAmount).toFixed(2);
-        const outstanding = computeOutstanding(gross, [paidSum]);
+        const notes =
+          (await noteTotalsByInvoice(this.prisma, [invoiceId])).get(invoiceId) ??
+          ZERO_NOTE_TOTALS;
+        const outstanding = computeOutstandingV2({
+          gross,
+          paymentsTotal: paidSum,
+          creditNotesTotal: notes.credit,
+          debitNotesTotal: notes.debit,
+        });
 
         if (outstanding === "0.00") {
           await this.prisma.emailEvent.update({

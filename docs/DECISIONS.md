@@ -206,9 +206,9 @@ One line of reasoning each. Newest themes last.
 ## Notifications (Task 20 / Phase 11)
 
 - **Stored rows, not computed on read** — a daily job inserts notification rows. The bell reads the user's unread rows. There is no "should this exist?" check when the list is opened.
-- **Dedup is a partial unique key** — `(recipient, kind, entity, threshold_day)`. Thresholds are exactly 30, 14 and 7 for expiries, and 0 for due/overdue. A second run the same day is a no-op (`ON CONFLICT DO NOTHING`).
+- **Dedup is a partial unique key** — `(recipient, kind, entity, threshold_day, due_date_of_this_notification)` with `NULLS NOT DISTINCT`. Thresholds are exactly 30, 14 and 7 for expiries, and 0 for due/overdue. A second run the same day is a no-op (`ON CONFLICT DO NOTHING`).
 - **Recipient rules live in code, not a table** — `apps/api/src/notifications/rules.ts`. Certificate → office + admin. Agreement → office + admin + client contact when `clients.notify_by_email`. Food schedule → office + the lead on the site's latest active visit. Overdue invoice → office + admin.
-- **Overdue invoice is notified once, not weekly** — `threshold_day = 0`. A sweep the next day does not add another row. R-4.6-04 was not found in the repo; the office already has the outstanding list. Food schedules use the same 0, so a schedule notifies once for its lifetime under this key. Recurrence would need the due date inside the threshold. That was not changed.
+- **Overdue invoice is notified once, not weekly** — `threshold_day = 0`, `due_date_of_this_notification` NULL. A sweep the next day does not add another row. R-4.6-04 was not found in the repo; the office already has the outstanding list. **Food recurrence (Task 20b)** — same `threshold_day = 0`, but `due_date_of_this_notification = next_due_at` per occurrence so each cadence fires; `NULLS NOT DISTINCT` keeps non-food NULL due dates deduped.
 - **Two channels** — system-user email is always enqueued; client-contact email only when the rule includes it and `notify_by_email` is true (default false). The row is committed before the email job. SMTP failure does not roll back the bell item.
 - **System actor** — sweep creates are audited as `source = system`, `actor_user_id = null`, `actor_label = system:notification-sweep`. No reserved user row (it would appear in the user list and interact with the last-admin rule). Email send updates use `source = worker`, same as Tasks 16–17.
 - **Summary is ADMIN-only** — the bell is per user. OFFICE and FIELD can read and update their own rows. They cannot open the aggregate summary, and nobody can read another user's body or a client-contact body through `/me`.
@@ -221,5 +221,49 @@ One line of reasoning each. Newest themes last.
 - **Reports are live queries, not snapshots** — no `report_runs` table, no scheduled/emailed reports, no stored result sets. JSON paginates; export uses page/batch cursor (500 rows) then writes the file.
 - **ExcelJS 4.4.0 for XLSX; Gotenberg for PDF** — only new export package (named for review). PDF reuses the invoice HTML→Gotenberg path and supplier block. No CSV as a named format.
 - **ADMIN/OFFICE only; FIELD excluded** — CASL `read Report`; nav «Справки»; both JSON and export return 403 for FIELD.
-- **Export safety cap 200,000 rows** (`REPORT_EXPORT_TOO_LARGE` 413) before streaming starts; empty Excel keeps headers; empty PDF is one page «Няма данни за избрания период». Expirations export = `READ_PII` + `EXPORT` (certificate dates).
-- **Pins:** ExcelJS `4.4.0` added under `apps/api` (review). `minimumReleaseAge` unchanged. No other new packages.
+- **Export safety cap 50,000 rows** (`REPORT_EXPORT_TOO_LARGE` 413) before the file is built; raise when true streaming lands. Empty Excel keeps headers; empty PDF is one page «Няма данни за избрания период». Expirations export = `READ_PII` + `EXPORT` (certificate dates).
+- **Service coverage date range ≤ 12 inclusive months** at the Zod filter layer (`REPORT_FILTER_INVALID` 422) — the matrix is sites × months in memory.
+- **Pins:** ExcelJS `4.4.0` added under `apps/api` (justified: sole XLSX writer in the tree; no `xlsx` / SheetJS / excel4node). `minimumReleaseAge` unchanged. No other new packages.
+
+## Invoicing correctness (Task 22)
+
+- **`vat_basis` CHECK is relaxed, enforcement is at issue.** 0% lines may have NULL `vat_basis` in the DB so a draft can be saved and then rejected with 409 `VAT_BASIS_REQUIRED` at issue; the CHECK still forbids a basis on non-zero VAT and short (<3 char) bases. Do not tighten it to NOT NULL.
+- **Credit notes are cumulative, not one-per-invoice.** The partial UNIQUE is dropped; a `BEFORE INSERT` guard raises `23P07` when **Σ payments + Σ credits > original gross** (API: 409 `CREDIT_NOTE_EXCEEDS_ORIGINAL`). Cap is against current outstanding, not gross alone — prevents negative outstanding after pay-then-credit. Only a single credit equal to the full gross cancels the original; partials leave it `ISSUED`. Two partials that sum to the full amount do not auto-cancel (accepted). Debit notes do not raise the credit ceiling.
+- **Outstanding V2** = gross − payments − credits + debits everywhere.
+- **Supplier identity is data, not code** — singleton `company_profile`, ADMIN-only; issue blocked with 422 until set. Hardcoded `SUPPLIER` retired.
+- **Batch subscription VAT** — inclusive rates are split (net = rate/1.20, invoice gross = rate); exclusive rates add VAT.
+
+
+## QA highs (Task 23)
+
+- **Due months anchor on the subscription start month.** `isDueMonth` uses `month(start) + k·n` (MONTHLY 1, EVERY_2_MONTHS 2, QUARTERLY 3, ON_DEMAND never), not calendar quarters; a mid-year start is legal. A not-due or subscription-less site is reported in `dueSkipped` (`NOT_DUE` / `NO_ACTIVE_SUBSCRIPTION`) in both preview and create — never silently dropped.
+- **A batch draft is the subscription only; visits are linked, not billed.** Month visits go to `invoice_visit` (unique per visit) so they cannot be double-linked; no per-visit lines (**Q28 open**). Visits already on an `ISSUED` invoice are never moved.
+- **Debit notes are separate outstanding rows; the formula is untouched.** Invoice rows carry `debitNotesTotal = 0`, each debit note is its own row with its own due date. `computeOutstandingV2` and the client total (`clientOutstanding`) are unchanged — the fix is presentation/row shape, so nothing is counted twice.
+- **Invoice issue requires client data.** `legal_name`, `eik`, `registered_address`, `mol` → 422 `CLIENT_ISSUE_DATA_INCOMPLETE` with snake_case `details.missing`; rollback burns no number. Chosen over a form-level block because batch issue and API clients also need the guard.
+- **Agreements get their own `AgreementServiceType` (SMS / FOOD_SAMPLING / OTHER)** instead of reusing the pest-control `ServiceType`; legacy values map to `SMS` (OTHER stays OTHER) and are rejected afterwards (400).
+- **Revenue groups on an invoice snapshot (`site_id`, `area_id`)**, not on the site's current area; NULL → «—». The notification sweep is one service with three entry points (07:00 Sofia cron, ADMIN-only `POST /api/notifications/sweep`, CLI `pnpm notifications:sweep [--dryRun]`) so manual runs cannot drift from the schedule.
+- **Not done on purpose:** pay-before-invoice (D10 / **Q27 open**, see `PAYMENTS.md`). **Pins:** none — no new packages, `minimumReleaseAge` unchanged.
+
+## QA defects (Task 24)
+
+- **D8 — VAT is 0 / 9 / 20 only.** API rejects anything else with 422 `INVALID_VAT_RATE` (create and update); the form offers only those three options.
+- **D18 — visit team.** Exactly one LEAD, and the LEAD must be a FIELD user (picker lists FIELD only). Additional employees are FIELD or OFFICE. A legacy non-FIELD lead stays selectable when editing an old visit; a FIELD actor creating a visit is LEAD automatically. OFFICE/ADMIN must pick a lead explicitly (no more "actor is lead by default").
+- **D19 — `/invoices` filters:** client (SearchSelect), status, document type (`type` = `documentType`), period. Credit/debit rows carry a muted «Кредитно»/«Дебитно» tag.
+- **D20 — issued invoice below ~1000px:** header stacks; qty / unit price / VAT are hidden behind «Покажи детайли» (description + amount always visible).
+- **D21 — dirty drawer.** An outside click does not close a drawer with unsaved input; a muted hint says «Затворете с бутона X или Запази». **Escape still closes** on purpose (existing e2e and keyboard users rely on it).
+- **D23 — `/visits` is a global list** (nav «Посещения» for ADMIN/OFFICE/FIELD; filters period/area/employee/type/status; row → edit). **API change:** `GET /api/visits` no longer requires `siteId` for FIELD; the FIELD area scope still applies. `/visits/new` and `/month` are unchanged.
+- **D25 — dashboard tiles** link with exactly the params the target page reads (`status=OVERDUE`, `expiringWithin=7`, `due=true`).
+- **D27 — cash reversal.** At most one reversal per handover (DB unique index; second → 409 `HANDOVER_ALREADY_REVERSED`); amount may be ≤ the original (partial OK) and needs a reason. `cash_handovers` stays INSERT-only. The ledger shows the original and a negative «Реверсия» row.
+- **D28 — certificates / agreements:** client first (SearchSelect), sites filtered server-side by `clientId`.
+- **D30 / D31 —** agreements show `displayStatus` (Активен / Изтича ≤30д / Изтекъл / Подновен); overdue food schedules get a warn badge. Aging has a `not_due` bucket so buckets sum to the outstanding total (dashboard bar and report labels updated).
+- **Parking 1 / 2:** a batch draft may not collide with a visit already linked to another invoice (API only); the notification sweep accepts `noEmail` («Без имейли» in Settings → Известия) and then creates bell rows but enqueues no e-mail.
+- **Not done on purpose:** no visit-model change (D22 → **Q29**), no geocoding. **Pins:** none.
+
+## Feature gaps (Task 25)
+
+- **D1 — FIELD invoice issuance scope.** FIELD may issue only for a visit they recorded (`visit.created_by = actor`) on a site in their `areaIds`. Out-of-area → 404 (no existence leak). Same create+issue transaction as office visit-derived lines (`charged_amount` as net + 20% VAT). No draft UI, no manual lines, no credit/debit. DB immutability trigger remains the last guard; API fast-fail on general invoice routes is `FIELD_INVOICE_FORBIDDEN`.
+- **D2 — FIELD UI.** Visit detail shows «Издай фактура» only when the server sets `canIssueInvoice`; after issue, muted «Фактура № …» + «Изтегли PDF». Visibility is never derived client-side.
+- **D3 — Service-report email.** New queue `service-report-email` (separate from `invoice-email` because the payload is visit-scoped). Recipient = `body.to` or client email; 422 `NO_RECIPIENT_EMAIL` / `SERVICE_REPORT_NOT_READY`. PDF not stored. Job id `service_report_email_<visitId>_<attempt>`.
+- **D4 — Dashboard notifications card.** Muted «Известия» card on home for all roles; data from `GET /api/notifications/me?unreadOnly=true&pageSize=5` (same as the bell). Static load (no dedicated poll); click marks read + navigates. Empty: «Няма нови известия». **Pins:** none; `minimumReleaseAge` unchanged.
+
+**Schema note:** Task brief said “no schema changes”; `EmailEventKind.SERVICE_REPORT` + `email_events.visit_id` (+ check-constraint update) were required for the email_events row to reference a visit. No domain-table changes.

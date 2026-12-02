@@ -34,12 +34,46 @@ function decimalString(scale: number, opts?: { minExclusive?: boolean; max?: num
     });
 }
 
-export const InvoiceLineInputSchema = z.object({
-  description: z.string().trim().min(1).max(500),
-  quantity: decimalString(3, { minExclusive: true }),
-  unitPrice: decimalString(2),
-  vatRate: decimalString(2, { max: 100 }),
-});
+/**
+ * Common Bulgarian 0% VAT legal bases (Q-accountant — placeholder list).
+ * Exact wording may change; the field + enforcement are Task 22.
+ */
+export const VAT_BASIS_OPTIONS = [
+  "чл. 113, ал. 9 ЗДДС (освободена доставка)",
+  "чл. 21, ал. 2 ЗДДС (място на изпълнение извън България)",
+  "чл. 69, ал. 1 ЗДДС (освободена доставка)",
+  "Не се облага с ДДС (чл. 3, ал. 2 ЗДДС)",
+] as const;
+
+export const InvoiceLineInputSchema = z
+  .object({
+    description: z.string().trim().min(1).max(500),
+    quantity: decimalString(3, { minExclusive: true }),
+    unitPrice: decimalString(2),
+    vatRate: decimalString(2, { max: 100 }),
+    /** Required when vatRate = 0 (enforced at issue + DB CHECK). */
+    vatBasis: z
+      .string()
+      .trim()
+      .min(3)
+      .max(500)
+      .nullable()
+      .optional(),
+  })
+  .superRefine((line, ctx) => {
+    const isZero = Number(line.vatRate) === 0;
+    if (isZero) {
+      // Allow null/empty on draft create; issue route enforces VAT_BASIS_REQUIRED.
+      return;
+    }
+    if (line.vatBasis != null && line.vatBasis !== "") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["vatBasis"],
+        message: "vatBasis is only allowed when vatRate is 0",
+      });
+    }
+  });
 
 export type InvoiceLineInput = z.infer<typeof InvoiceLineInputSchema>;
 
@@ -52,6 +86,7 @@ export const InvoiceLineItemSchema = z.object({
   vatRate: z.string(),
   lineTotal: z.string(),
   vatAmount: z.string(),
+  vatBasis: z.string().nullable().optional(),
 });
 
 export type InvoiceLineItem = z.infer<typeof InvoiceLineItemSchema>;
@@ -122,6 +157,8 @@ export const InvoiceItemSchema = z.object({
     .nullable()
     .optional(),
   siteId: z.uuid().nullable().optional(),
+  /** Snapshot of site.area_id at create/issue (D29); null when no site. */
+  areaId: z.uuid().nullable().optional(),
   emailSentAt: z.string().datetime().nullable().optional(),
   emailLastError: z.string().nullable().optional(),
   /** Set on issue (issued date + 30); null while DRAFT. */
@@ -130,7 +167,10 @@ export const InvoiceItemSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
-  /** Present when this invoice was cancelled by a credit note. */
+  /**
+   * Present when this invoice was fully cancelled by a credit note
+   * (status CANCELLED_BY_CREDIT_NOTE). Partial credits use creditNotes[].
+   */
   creditNote: z
     .object({
       id: z.uuid(),
@@ -138,6 +178,30 @@ export const InvoiceItemSchema = z.object({
       issuedAt: z.string().datetime(),
     })
     .nullable()
+    .optional(),
+  /** Outstanding = gross − payments − credits + debits (server-computed). */
+  outstanding: z.string().optional(),
+  /** All credit notes referencing this invoice (partial or full). */
+  creditNotes: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        number: z.string().nullable(),
+        grossAmount: z.string(),
+        createdAt: z.string().datetime(),
+      }),
+    )
+    .optional(),
+  /** All debit notes referencing this invoice. */
+  debitNotes: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        number: z.string().nullable(),
+        grossAmount: z.string(),
+        createdAt: z.string().datetime(),
+      }),
+    )
     .optional(),
 });
 
@@ -154,12 +218,25 @@ export const InvoiceListItemSchema = z.object({
   grossAmount: z.string(),
   issuedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
+  /** Child credit/debit notes under a parent invoice (list indentation). */
+  relatedNotes: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        number: z.string().nullable(),
+        documentType: DocumentTypeSchema,
+        grossAmount: z.string(),
+        createdAt: z.string().datetime(),
+      }),
+    )
+    .optional(),
 });
 
 export type InvoiceListItem = z.infer<typeof InvoiceListItemSchema>;
 
 export const InvoiceListQuerySchema = PageQuerySchema.extend({
   status: InvoiceStatusSchema.optional(),
+  type: DocumentTypeSchema.optional(),
   clientId: z.uuid().optional(),
   from: z
     .string()
@@ -184,6 +261,8 @@ export type InvoicePage = z.infer<typeof InvoicePageSchema>;
 
 export const CreateInvoiceBodySchema = z.object({
   clientId: z.uuid(),
+  /** Optional site for revenue grouping (D29); sets site_id + area_id snapshot. */
+  siteId: z.uuid().optional(),
   visitIds: z.array(z.uuid()).optional(),
   lines: z.array(InvoiceLineInputSchema).optional(),
   notes: optionalNotes,
@@ -228,11 +307,18 @@ const reasonOptional = z
   .nullable()
   .optional();
 
-/** Credit note: references an issued invoice; reason required (≥ 3 chars). */
+/**
+ * Credit note: references an issued invoice; reason required (≥ 3 chars).
+ *
+ * `isFullCancellation` is UI-only confirmation copy: the server derives
+ * partial vs full cancellation from the credit note's gross_amount vs the
+ * original invoice gross — never from this flag.
+ */
 export const CreditNoteCreateBodySchema = z.object({
   referencesInvoiceId: z.uuid(),
   lines: z.array(InvoiceLineInputSchema).min(1),
   reason: reasonRequired,
+  isFullCancellation: z.boolean().optional(),
 });
 
 export type CreditNoteCreateBody = z.infer<typeof CreditNoteCreateBodySchema>;
@@ -265,11 +351,60 @@ export const BatchCreateBodySchema = z.object({
 
 export type BatchCreateBody = z.infer<typeof BatchCreateBodySchema>;
 
+export const BatchDueSkipReason = {
+  NOT_DUE: "NOT_DUE",
+  NO_ACTIVE_SUBSCRIPTION: "NO_ACTIVE_SUBSCRIPTION",
+} as const;
+
+export const BatchDueSkipReasonSchema = z.enum([
+  BatchDueSkipReason.NOT_DUE,
+  BatchDueSkipReason.NO_ACTIVE_SUBSCRIPTION,
+]);
+
+export type BatchDueSkipReason = z.infer<typeof BatchDueSkipReasonSchema>;
+
+export const BatchDueSkippedItemSchema = z.object({
+  siteId: z.uuid(),
+  reason: BatchDueSkipReasonSchema,
+  /** Optional display names for the batch drawer (D13). */
+  siteName: z.string().optional(),
+  clientName: z.string().optional(),
+  clientId: z.uuid().optional(),
+});
+
+export type BatchDueSkippedItem = z.infer<typeof BatchDueSkippedItemSchema>;
+
+export const BatchCreatedItemSchema = z.object({
+  /** Present after create; omitted on dryRun preview. */
+  invoiceId: z.uuid().optional(),
+  siteId: z.uuid(),
+  siteName: z.string().optional(),
+  clientId: z.uuid().optional(),
+  clientName: z.string().optional(),
+});
+
+export type BatchCreatedItem = z.infer<typeof BatchCreatedItemSchema>;
+
+export const BatchFailedItemSchema = z.object({
+  siteId: z.uuid().optional(),
+  invoiceId: z.uuid().optional(),
+  reason: z.string(),
+  siteName: z.string().optional(),
+  clientName: z.string().optional(),
+});
+
+export type BatchFailedItem = z.infer<typeof BatchFailedItemSchema>;
+
 export const BatchCreateResultSchema = z.object({
   created: z.number().int().nonnegative(),
   skipped: z.number().int().nonnegative(),
+  /** Sites skipped because the month is not a due month / no active sub (D3). */
+  dueSkipped: z.array(BatchDueSkippedItemSchema).optional(),
   siteIds: z.array(z.uuid()),
   createdIds: z.array(z.uuid()).optional(),
+  /** Rich rows for the batch drawer (names, not just ids). */
+  createdItems: z.array(BatchCreatedItemSchema).optional(),
+  failedItems: z.array(BatchFailedItemSchema).optional(),
 });
 
 export type BatchCreateResult = z.infer<typeof BatchCreateResultSchema>;
@@ -303,7 +438,10 @@ export const EmailEventItemSchema = z.object({
   id: z.uuid(),
   invoiceId: z.uuid().nullable(),
   notificationId: z.uuid().nullable(),
-  kind: z.enum(["INVOICE", "REMINDER", "NOTIFICATION"]).default("INVOICE"),
+  visitId: z.uuid().nullable().optional(),
+  kind: z
+    .enum(["INVOICE", "REMINDER", "NOTIFICATION", "SERVICE_REPORT"])
+    .default("INVOICE"),
   toAddress: z.string(),
   sentAt: z.string().datetime().nullable(),
   failedAt: z.string().datetime().nullable(),

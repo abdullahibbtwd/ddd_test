@@ -95,5 +95,13 @@
     "eik": "Company ID"
   },
   "totals": "Total",
-  "pageSize": "Per page"
+  "pageSize": "Per page",
+  "noSiteNote": "Invoices without a site are shown as “—” and are not part of the site or area breakdown.",
+  "agingBuckets": {
+    "not_due": "Not yet due",
+    "0_30": "0–30 days",
+    "31_60": "31–60 days",
+    "61_90": "61–90 days",
+    "90_plus": "90+ days"
+  }
 }

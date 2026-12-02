@@ -1,11 +1,12 @@
 import {
   FoodResultStatus,
   ServiceType,
+  todayInSofia,
   type FoodRecordItem,
   type FoodScheduleItem,
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import {
 import {
   getFoodSchedulesControllerListQueryKey,
   useFoodSchedulesControllerCreate,
+  useFoodSchedulesControllerDue,
   useFoodSchedulesControllerList,
   useFoodSchedulesControllerUpdate,
 } from "@/api/generated/food-schedules/food-schedules";
@@ -52,12 +54,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatIsoDate } from "@/lib/format";
 import { translateApiError } from "@/lib/error-message";
 
+/** D25: the dashboard «ХВП за пробовземане» tile links here with `?due=true` (due ≤ today). */
 export const Route = createFileRoute("/_shell/food")({
+  validateSearch: (search: Record<string, unknown>): { due?: boolean } => ({
+    due: search.due === true || search.due === "true" ? true : undefined,
+  }),
   component: FoodPage,
 });
 
 const PAGE_SIZE = 20;
 const SERVICES = Object.values(ServiceType);
+
+/** D30: an active schedule whose next due date is already in the past gets a warn badge. */
+function isOverdue(row: { active: boolean; nextDueAt: string }): boolean {
+  return row.active && row.nextDueAt < todayInSofia(new Date());
+}
 
 function resultVariant(status: string) {
   if (status === FoodResultStatus.CONFORMING) return "ok" as const;
@@ -92,7 +103,17 @@ function FoodPage() {
     [page],
   );
 
-  const schedulesQuery = useFoodSchedulesControllerList(scheduleParams);
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/food" });
+  const dueOnly = search.due === true;
+  const allSchedulesQuery = useFoodSchedulesControllerList(scheduleParams, {
+    query: { enabled: !dueOnly },
+  });
+  const dueSchedulesQuery = useFoodSchedulesControllerDue(
+    { asOf: todayInSofia(new Date()), ...scheduleParams },
+    { query: { enabled: dueOnly } },
+  );
+  const schedulesQuery = dueOnly ? dueSchedulesQuery : allSchedulesQuery;
   const recordsQuery = useFoodRecordsControllerList(recordParams);
   const sitesQuery = useSitesControllerList({ page: 1, pageSize: 100 });
   const createSchedule = useFoodSchedulesControllerCreate();
@@ -198,6 +219,22 @@ function FoodPage() {
         </TabsList>
 
         <TabsContent value="schedules" className="mt-4">
+          {dueOnly ? (
+            <p
+              className="mb-3 flex items-center gap-2 text-sm text-ink-muted"
+              data-testid="food-due-filter"
+            >
+              {t("dueOnly")}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void navigate({ search: {} })}
+              >
+                {t("showAll")}
+              </Button>
+            </p>
+          ) : null}
           {schedules.length === 0 ? (
             <EmptyState message={t("emptySchedules")} />
           ) : (
@@ -217,7 +254,16 @@ function FoodPage() {
                   <TableRow key={row.id}>
                     <TableCell className="font-medium text-[#0F172A]">{row.siteName ?? t("emDash")}</TableCell>
                     <TableCell>{row.cadenceMonths}</TableCell>
-                    <TableCell>{formatIsoDate(row.nextDueAt)}</TableCell>
+                    <TableCell>
+                      <span className="inline-flex items-center gap-2">
+                        {formatIsoDate(row.nextDueAt)}
+                        {isOverdue(row) ? (
+                          <StatusBadge variant="warn" data-testid="food-overdue-badge">
+                            {t("overdue")}
+                          </StatusBadge>
+                        ) : null}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <Button
                         type="button"
@@ -257,7 +303,14 @@ function FoodPage() {
                         <span>
                           {t("columns.cadence")}: {row.cadenceMonths}
                         </span>
-                        <span>{formatIsoDate(row.nextDueAt)}</span>
+                        <span className="inline-flex items-center gap-2">
+                          {formatIsoDate(row.nextDueAt)}
+                          {isOverdue(row) ? (
+                            <StatusBadge variant="warn" data-testid="food-overdue-badge">
+                              {t("overdue")}
+                            </StatusBadge>
+                          ) : null}
+                        </span>
                       </div>
                     </li>
                   ))}

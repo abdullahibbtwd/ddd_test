@@ -1,19 +1,30 @@
 import {
+  BatchDueSkipReason,
   CURRENCY,
   DocumentType,
   ErrorCode,
   InvoiceStatus,
   ServiceType,
   SiteStatus,
+  VisitStatus,
+  addMoney,
   assertCreditNoteLinesWithinOriginal,
+  batchLineFromSubscription,
   buildLineAmounts,
+  creditNoteWouldExceed,
   createId,
   defineAbilityFor,
+  firstDayOfMonth,
   formatInvoiceNumber,
+  isDueMonth,
   jobId,
+  lastDayOfMonth,
   sumLines,
   type BatchCreateBody,
   type BatchCreateResult,
+  type BatchCreatedItem,
+  type BatchDueSkippedItem,
+  type BatchFailedItem,
   type BatchIssueBody,
   type BatchIssueResult,
   type CreditNoteCreateBody,
@@ -23,13 +34,14 @@ import {
   type EmailSendBody,
   type InvoiceItem,
   type InvoiceLineInput,
+  type SubscriptionFrequencyType,
 } from "@ddcrm/shared";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Inject, Injectable } from "@nestjs/common";
 import { QUEUE_NAMES } from "@ddcrm/shared";
 import type { Queue } from "bullmq";
 import type { AuthRequestUser } from "../auth/auth.types";
-import { isoDateToDate } from "../common/date-string";
+import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
 import type { ServiceType as PrismaServiceType } from "../generated/prisma/client";
 import {
@@ -38,6 +50,8 @@ import {
   readInvoiceCounterValue,
 } from "../prisma/lock-invoice";
 import { PrismaService } from "../prisma/prisma.service";
+import { normalizeVatBasis } from "./invoice-line-vat-basis";
+import { assertValidVatRates } from "./invoice-vat-rate";
 import { InvoicePdfService } from "./invoice-pdf.service";
 import { InvoicesService } from "./invoices.service";
 
@@ -100,8 +114,47 @@ export class InvoicesDocumentsService {
         vatRate: line.vatRate,
         lineTotal: amounts.lineTotal,
         vatAmount: amounts.vatAmount,
+        vatBasis: normalizeVatBasis(line),
       };
     });
+  }
+
+  /**
+   * Credit/debit notes inherit the original's 0%-VAT legal basis when the
+   * client omitted it; still rejects with VAT_BASIS_REQUIRED if none is known.
+   */
+  private withInheritedVatBasis(
+    lines: InvoiceLineInput[],
+    originalLines: Array<{ vatRate: { toString(): string }; vatBasis: string | null }>,
+  ): InvoiceLineInput[] {
+    const fallback =
+      originalLines.find((l) => Number(l.vatRate) === 0 && l.vatBasis?.trim())?.vatBasis ?? null;
+    const out = lines.map((line) =>
+      Number(line.vatRate) === 0 && !line.vatBasis?.trim() && fallback
+        ? { ...line, vatBasis: fallback }
+        : line,
+    );
+    if (out.some((l) => Number(l.vatRate) === 0 && !l.vatBasis?.trim())) {
+      throw new AppException(
+        ErrorCode.VAT_BASIS_REQUIRED,
+        "VAT basis is required for 0% VAT lines",
+      );
+    }
+    return out;
+  }
+
+  private isSqlState(error: unknown, code: string): boolean {
+    const walk = (value: unknown, depth = 0): boolean => {
+      if (depth > 6 || value == null || typeof value !== "object") return false;
+      const obj = value as Record<string, unknown>;
+      if (obj.code === code) return true;
+      if (typeof obj.message === "string" && obj.message.includes(code)) return true;
+      for (const key of ["cause", "meta", "original", "driverAdapterError", "error"]) {
+        if (key in obj && walk(obj[key], depth + 1)) return true;
+      }
+      return false;
+    };
+    return walk(error);
   }
 
   private moneyFromLines(lines: InvoiceLineInput[]) {
@@ -156,25 +209,13 @@ export class InvoicesDocumentsService {
       );
     }
 
+    assertValidVatRates(body.lines);
+
     const original = await this.loadIssuedOriginal(invoiceId);
     if (original.documentType !== DocumentType.INVOICE) {
       throw new AppException(
         ErrorCode.CREDIT_NOTE_FOR_NON_ISSUED,
         "Credit note requires an issued invoice",
-      );
-    }
-
-    const existing = await this.prisma.invoice.findFirst({
-      where: {
-        referencesInvoiceId: invoiceId,
-        documentType: DocumentType.CREDIT_NOTE,
-      },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new AppException(
-        ErrorCode.CREDIT_NOTE_ALREADY_EXISTS,
-        "Credit note already exists for this invoice",
       );
     }
 
@@ -185,9 +226,42 @@ export class InvoicesDocumentsService {
       );
     }
 
+    // NOTE: body.isFullCancellation is a UI-only confirmation flag and is
+    // ignored here. Whether the original becomes CANCELLED_BY_CREDIT_NOTE is
+    // decided by the AFTER INSERT trigger: only when the credit's gross equals
+    // the original's gross. Partial credits leave the original ISSUED.
+    const creditLines = this.withInheritedVatBasis(body.lines, original.lines);
+    const totals = this.moneyFromLines(creditLines);
+
+    // Cap: Σ payments + Σ credits ≤ original gross (409 CREDIT_NOTE_EXCEEDS_ORIGINAL).
+    // Reported before the per-line validation failure. Locked re-check runs below.
+    const [priorCredits, priorPayments] = await Promise.all([
+      this.prisma.invoice.aggregate({
+        where: { referencesInvoiceId: invoiceId, documentType: DocumentType.CREDIT_NOTE },
+        _sum: { grossAmount: true },
+      }),
+      this.prisma.payment.aggregate({
+        where: { invoiceId },
+        _sum: { amount: true },
+      }),
+    ]);
+    if (
+      creditNoteWouldExceed({
+        originalGross: Number(original.grossAmount).toFixed(2),
+        existingCreditNotes: Number(priorCredits._sum.grossAmount ?? 0).toFixed(2),
+        newCreditGross: totals.gross,
+        paymentsTotal: Number(priorPayments._sum.amount ?? 0).toFixed(2),
+      })
+    ) {
+      throw new AppException(
+        ErrorCode.CREDIT_NOTE_EXCEEDS_ORIGINAL,
+        "Credit notes plus payments would exceed the original invoice",
+      );
+    }
+
     try {
       assertCreditNoteLinesWithinOriginal(
-        body.lines,
+        creditLines,
         original.lines.map((l) => ({
           lineTotal: Number(l.lineTotal).toFixed(2),
           vatRate: Number(l.vatRate).toFixed(2),
@@ -200,7 +274,6 @@ export class InvoicesDocumentsService {
       );
     }
 
-    const totals = this.moneyFromLines(body.lines);
     const noteId = createId();
 
     try {
@@ -210,6 +283,32 @@ export class InvoicesDocumentsService {
           throw new AppException(
             ErrorCode.CREDIT_NOTE_FOR_NON_ISSUED,
             "Credit note requires an issued invoice",
+          );
+        }
+        const [existingCredits, existingPayments] = await Promise.all([
+          tx.invoice.aggregate({
+            where: {
+              referencesInvoiceId: invoiceId,
+              documentType: DocumentType.CREDIT_NOTE,
+            },
+            _sum: { grossAmount: true },
+          }),
+          tx.payment.aggregate({
+            where: { invoiceId },
+            _sum: { amount: true },
+          }),
+        ]);
+        if (
+          creditNoteWouldExceed({
+            originalGross: Number(original.grossAmount).toFixed(2),
+            existingCreditNotes: Number(existingCredits._sum.grossAmount ?? 0).toFixed(2),
+            newCreditGross: totals.gross,
+            paymentsTotal: Number(existingPayments._sum.amount ?? 0).toFixed(2),
+          })
+        ) {
+          throw new AppException(
+            ErrorCode.CREDIT_NOTE_EXCEEDS_ORIGINAL,
+            "Credit notes plus payments would exceed the original invoice",
           );
         }
         const number = await this.nextNumber(tx);
@@ -240,17 +339,17 @@ export class InvoicesDocumentsService {
           },
         });
         await tx.invoiceLine.createMany({
-          data: this.lineCreateData(noteId, body.lines),
+          data: this.lineCreateData(noteId, creditLines),
         });
-        // AFTER INSERT trigger sets original → CANCELLED_BY_CREDIT_NOTE
+        // AFTER INSERT trigger cancels the original ONLY on a full-amount credit.
       });
     } catch (error) {
       if (error instanceof AppException) throw error;
-      const msg = error instanceof Error ? error.message : String(error);
-      if (/invoices_one_credit_note|unique/i.test(msg)) {
+      // Concurrent / trigger guard: payments + credits exceed original gross.
+      if (this.isSqlState(error, "23P07")) {
         throw new AppException(
-          ErrorCode.CREDIT_NOTE_ALREADY_EXISTS,
-          "Credit note already exists for this invoice",
+          ErrorCode.CREDIT_NOTE_EXCEEDS_ORIGINAL,
+          "Credit notes plus payments would exceed the original invoice",
         );
       }
       throw error;
@@ -272,6 +371,8 @@ export class InvoicesDocumentsService {
       );
     }
 
+    assertValidVatRates(body.lines);
+
     const original = await this.loadIssuedOriginal(invoiceId);
     if (original.status !== InvoiceStatus.ISSUED || original.documentType !== DocumentType.INVOICE) {
       throw new AppException(
@@ -280,7 +381,8 @@ export class InvoicesDocumentsService {
       );
     }
 
-    const totals = this.moneyFromLines(body.lines);
+    const debitLines = this.withInheritedVatBasis(body.lines, original.lines);
+    const totals = this.moneyFromLines(debitLines);
     const noteId = createId();
 
     await this.prisma.transaction(async (tx) => {
@@ -320,7 +422,7 @@ export class InvoicesDocumentsService {
         },
       });
       await tx.invoiceLine.createMany({
-        data: this.lineCreateData(noteId, body.lines),
+        data: this.lineCreateData(noteId, debitLines),
       });
     });
 
@@ -419,6 +521,7 @@ export class InvoicesDocumentsService {
         id: row.id,
         invoiceId: row.invoiceId,
         notificationId: row.notificationId,
+        visitId: row.visitId ?? null,
         kind: row.kind,
         toAddress: row.toAddress,
         sentAt: row.sentAt?.toISOString() ?? null,
@@ -438,17 +541,15 @@ export class InvoicesDocumentsService {
     }
 
     const billingMonth = isoDateToDate(`${body.month}-01`);
+    const monthStart = firstDayOfMonth(body.month);
+    const monthEnd = lastDayOfMonth(body.month);
 
+    // Active sites in scope (optional area). Subscriptions covering the month
+    // are loaded; D3 due-month filtering happens in-app via isDueMonth.
     const sites = await this.prisma.site.findMany({
       where: {
         status: SiteStatus.ACTIVE,
         ...(body.areaId ? { areaId: body.areaId } : {}),
-        subscriptions: {
-          some: {
-            startDate: { lte: billingMonth },
-            OR: [{ endDate: null }, { endDate: { gte: billingMonth } }],
-          },
-        },
       },
       include: {
         subscriptions: {
@@ -464,42 +565,89 @@ export class InvoicesDocumentsService {
       orderBy: { name: "asc" },
     });
 
-    const eligible = sites.filter((s) => s.subscriptions.length > 0);
+    const dueSkipped: BatchDueSkippedItem[] = [];
+    const dueSites: typeof sites = [];
+
+    for (const site of sites) {
+      const sub = site.subscriptions[0];
+      if (!sub) {
+        // Sites without an active subscription covering this month are not
+        // reported in dueSkipped unless they were in an earlier eligibility
+        // set; batch only considers sites that would have been billed.
+        continue;
+      }
+      const due = isDueMonth({
+        startDate: dateToIsoDate(sub.startDate),
+        frequency: sub.frequency as SubscriptionFrequencyType,
+        asOfMonth: body.month,
+        endDate: sub.endDate ? dateToIsoDate(sub.endDate) : null,
+      });
+      if (!due) {
+        dueSkipped.push({
+          siteId: site.id,
+          reason: BatchDueSkipReason.NOT_DUE,
+          siteName: site.name,
+          clientName: site.client.name,
+          clientId: site.clientId,
+        });
+        continue;
+      }
+      dueSites.push(site);
+    }
+
     const existing = await this.prisma.invoice.findMany({
       where: {
         documentType: DocumentType.INVOICE,
         billingMonth,
-        siteId: { in: eligible.map((s) => s.id) },
+        siteId: { in: dueSites.map((s) => s.id) },
       },
       select: { siteId: true },
     });
     const already = new Set(existing.map((e) => e.siteId).filter(Boolean));
 
-    const toCreate = eligible.filter((s) => !already.has(s.id));
-    const skipped = eligible.length - toCreate.length;
+    const toCreate = dueSites.filter((s) => !already.has(s.id));
+    const alreadySkipped = dueSites.length - toCreate.length;
+    const skipped = dueSkipped.length + alreadySkipped;
 
     if (body.dryRun) {
       return {
         created: toCreate.length,
         skipped,
+        dueSkipped,
         siteIds: toCreate.map((s) => s.id),
+        createdItems: toCreate.map((site) => ({
+          siteId: site.id,
+          siteName: site.name,
+          clientId: site.clientId,
+          clientName: site.client.name,
+        })),
       };
     }
 
     const createdIds: string[] = [];
+    const createdItems: BatchCreatedItem[] = [];
+    const failedItems: BatchFailedItem[] = [];
+
     for (const site of toCreate) {
       const sub = site.subscriptions[0]!;
       const services = (sub.services as ServiceType[])
         .map((s) => TREATMENT_LABELS[s as PrismaServiceType] ?? s)
         .join(", ");
+      const amounts = batchLineFromSubscription({
+        rate: Number(sub.rate).toFixed(2),
+        rateIncludesVat: sub.rateIncludesVat,
+        vatRate: DEFAULT_VAT_RATE,
+      });
       const line: InvoiceLineInput = {
         description: `Абонамент ${body.month} — ${site.name}${services ? ` (${services})` : ""}`,
         quantity: "1.000",
-        unitPrice: Number(sub.rate).toFixed(2),
-        vatRate: DEFAULT_VAT_RATE,
+        unitPrice: amounts.unitPrice,
+        vatRate: amounts.vatRate,
+        vatBasis: null,
       };
-      const amounts = buildLineAmounts(line);
-      const gross = (Number(amounts.lineTotal) + Number(amounts.vatAmount)).toFixed(2);
+      const gross = sub.rateIncludesVat
+        ? Number(sub.rate).toFixed(2)
+        : addMoney(amounts.lineTotal, amounts.vatAmount);
       const invoiceId = createId();
 
       try {
@@ -516,6 +664,7 @@ export class InvoicesDocumentsService {
               grossAmount: gross,
               billingMonth,
               siteId: site.id,
+              areaId: site.areaId,
               createdById: user.id,
               notes: `Пакетно фактуриране ${body.month}`,
             },
@@ -531,34 +680,66 @@ export class InvoicesDocumentsService {
               vatRate: line.vatRate,
               lineTotal: amounts.lineTotal,
               vatAmount: amounts.vatAmount,
+              vatBasis: null,
             },
           });
+
+          // D4: link the month's visits for this site (not billable lines).
+          // Skip visits already linked to any invoice (unique on visit_id),
+          // especially those on an ISSUED invoice.
+          const monthVisits = await tx.visit.findMany({
+            where: {
+              siteId: site.id,
+              status: VisitStatus.ACTIVE,
+              visitDate: {
+                gte: isoDateToDate(monthStart),
+                lte: isoDateToDate(monthEnd),
+              },
+              invoiceLinks: { none: {} },
+            },
+            select: { id: true },
+          });
+          if (monthVisits.length > 0) {
+            await tx.invoiceVisit.createMany({
+              data: monthVisits.map((v: { id: string }) => ({
+                id: createId(),
+                invoiceId,
+                visitId: v.id,
+              })),
+              skipDuplicates: true,
+            });
+          }
         });
         createdIds.push(invoiceId);
+        createdItems.push({
+          invoiceId,
+          siteId: site.id,
+          siteName: site.name,
+          clientId: site.clientId,
+          clientName: site.client.name,
+        });
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
         if (/invoices_site_billing_month|unique|P2002/i.test(msg)) {
-          // Concurrent create — count as skipped
           continue;
         }
-        throw error;
+        failedItems.push({
+          siteId: site.id,
+          reason: msg,
+          siteName: site.name,
+          clientName: site.client.name,
+        });
       }
     }
 
-    const createdSiteIds = (
-      await this.prisma.invoice.findMany({
-        where: { id: { in: createdIds } },
-        select: { siteId: true },
-      })
-    )
-      .map((r) => r.siteId)
-      .filter((id): id is string => !!id);
-
     return {
       created: createdIds.length,
-      skipped: eligible.length - createdIds.length,
-      siteIds: createdSiteIds,
+      skipped: dueSkipped.length + (dueSites.length - createdIds.length),
+      dueSkipped,
+      siteIds: createdItems.map((c) => c.siteId),
       createdIds,
+      createdItems,
+      failedItems: failedItems.length > 0 ? failedItems : undefined,
     };
   }
 

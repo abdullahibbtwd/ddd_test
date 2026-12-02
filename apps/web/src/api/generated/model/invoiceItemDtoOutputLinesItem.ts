@@ -20,4 +20,6 @@ export type InvoiceItemDtoOutputLinesItem = {
   vatRate: string;
   lineTotal: string;
   vatAmount: string;
+  /** @nullable */
+  vatBasis?: string | null;
 };

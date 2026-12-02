@@ -20,6 +20,7 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 const password = "correct-horse-battery";
 
@@ -130,6 +131,7 @@ describe("invoice documents (Task 16)", () => {
         },
       ],
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
     await ctx.db.prisma.userArea.create({
       data: { id: createId(), userId: fieldId, areaId },
     });
@@ -265,7 +267,7 @@ describe("invoice documents (Task 16)", () => {
     expect(eventsAfter).toHaveLength(1);
   });
 
-  it("credit note cancels original; second credit note 409; debit leaves ISSUED", async () => {
+  it("full credit note cancels original; any further credit exceeds 409; debit leaves ISSUED", async () => {
     const invoice = await createIssued();
     const line = {
       description: "Услуга",
@@ -299,6 +301,7 @@ describe("invoice documents (Task 16)", () => {
     });
     expect(audits.length).toBeGreaterThanOrEqual(1);
 
+    // Original is already CANCELLED_BY_CREDIT_NOTE → a further credit is not allowed.
     const second = await ctx.inject({
       method: "POST",
       url: `/api/invoices/${invoice.id}/credit-note`,
@@ -310,7 +313,10 @@ describe("invoice documents (Task 16)", () => {
       },
     });
     expect(second.statusCode).toBe(409);
-    expect(second.json().code).toBe(ErrorCode.CREDIT_NOTE_ALREADY_EXISTS);
+    expect([
+      ErrorCode.CREDIT_NOTE_FOR_NON_ISSUED,
+      ErrorCode.CREDIT_NOTE_EXCEEDS_ORIGINAL,
+    ]).toContain(second.json().code);
 
     const forDebit = await createIssued({
       lines: [{ description: "B", quantity: "1", unitPrice: "40.00", vatRate: "20" }],

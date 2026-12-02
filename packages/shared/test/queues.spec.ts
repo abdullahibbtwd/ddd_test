@@ -10,6 +10,7 @@ describe("queues", () => {
       NOTIFICATIONS: "notifications",
       INVOICE_EMAIL: "invoice-email",
       PAYMENT_REMINDER: "payment-reminder",
+      SERVICE_REPORT_EMAIL: "service-report-email",
     });
   });
 

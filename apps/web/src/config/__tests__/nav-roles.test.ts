@@ -27,9 +27,9 @@ describe("nav filtering by role", () => {
     expect(canAccessPath(Role.OFFICE, "/products")).toBe(true);
   });
 
-  it("FIELD sees dashboard, sites, month, cash; no invoices/payments/products; home is /", () => {
+  it("FIELD sees dashboard, sites, month, visits, cash; no invoices/payments/products; home is /", () => {
     const keys = navItemsForRole(Role.FIELD).map((i) => i.key);
-    expect(keys.sort()).toEqual(["cash", "dashboard", "month", "sites"]);
+    expect(keys.sort()).toEqual(["cash", "dashboard", "month", "sites", "visits"]);
     expect(homePathForRole(Role.FIELD)).toBe("/");
     expect(canAccessPath(Role.FIELD, "/settings")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/")).toBe(true);
@@ -37,6 +37,7 @@ describe("nav filtering by role", () => {
     expect(canAccessPath(Role.FIELD, "/sites")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/month")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/cash")).toBe(true);
+    expect(canAccessPath(Role.FIELD, "/visits")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/products")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/certificates")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/agreements")).toBe(false);

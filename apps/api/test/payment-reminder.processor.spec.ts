@@ -27,6 +27,7 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 const password = "correct-horse-battery";
 
@@ -132,6 +133,7 @@ describe("payment-reminder processor", () => {
         passwordChangedAt: new Date(),
       },
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
 
     const login = await ctx.inject({
       method: "POST",

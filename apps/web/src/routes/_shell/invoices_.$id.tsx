@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { translateApiError } from "@/lib/error-message";
+import { cn } from "@/lib/utils";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { InvoiceForm, type InvoiceFormValues } from "./-invoice-form";
 import { InvoicePaymentDrawer } from "./-invoice-payment-drawer";
@@ -53,8 +54,11 @@ function InvoiceDetailPage() {
   const [issueOpen, setIssueOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailTo, setEmailTo] = useState("");
+  // D20: below 1000px only description + amount are shown; this reveals qty / unit / VAT.
+  const [showLineDetails, setShowLineDetails] = useState(false);
   const [emailQueuedJob, setEmailQueuedJob] = useState<string | null>(null);
   const [issuedBanner, setIssuedBanner] = useState<string | null>(null);
+  const [issueError, setIssueError] = useState<string | null>(null);
   const [emailSending, setEmailSending] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -112,6 +116,7 @@ function InvoiceDetailPage() {
               quantity: line.quantity,
               unitPrice: line.unitPrice,
               vatRate: line.vatRate,
+              vatBasis: Number(line.vatRate) === 0 && line.vatBasis ? line.vatBasis : null,
             })),
           notes: values.notes.trim() ? values.notes.trim() : null,
         },
@@ -128,6 +133,7 @@ function InvoiceDetailPage() {
   }
 
   async function handleIssue() {
+    setIssueError(null);
     try {
       const res = await issueMutation.mutateAsync({ id });
       setIssueOpen(false);
@@ -137,6 +143,12 @@ function InvoiceDetailPage() {
       toast.success(t("issuedSuccess", { number: display }));
     } catch (err) {
       if (isApiRequestError(err)) {
+        if (err.code === "VAT_BASIS_REQUIRED" || err.code === "COMPANY_PROFILE_NOT_SET") {
+          // Actionable validation errors: show inline next to the Issue button.
+          setIssueOpen(false);
+          setIssueError(translateApiError(te, err.code));
+          return;
+        }
         toast.error(translateApiError(te, err.code));
       } else {
         toast.error(te("unknown"));
@@ -188,10 +200,12 @@ function InvoiceDetailPage() {
     const issuedDate = invoice.issuedAt ? formatIsoDate(invoice.issuedAt.slice(0, 10)) : t("emDash");
     const statusVariant =
       invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE ? "warn" : "ok";
+    const detailCell = showLineDetails ? "" : "max-[999px]:hidden";
 
     return (
       <div data-testid="invoice-issued">
         <PageHeader
+          className="max-[999px]:flex-col max-[999px]:items-stretch [&>div:last-child]:max-[999px]:w-full"
           title={
             <span className="font-mono text-3xl tracking-tight">
               {invoice.number ?? t("emDash")}
@@ -329,28 +343,52 @@ function InvoiceDetailPage() {
           ) : null}
         </dl>
 
-        <h2 className="mb-2 type-section">{t("issued.lines")}</h2>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="type-section">{t("issued.lines")}</h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-[1000px]:hidden"
+            aria-expanded={showLineDetails}
+            data-testid="invoice-lines-details-toggle"
+            onClick={() => setShowLineDetails((v) => !v)}
+          >
+            {showLineDetails ? t("issued.hideDetails") : t("issued.showDetails")}
+          </Button>
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t("fields.description")}</TableHead>
-              <TableHead numeric>{t("fields.quantity")}</TableHead>
-              <TableHead numeric>{t("fields.unitPrice")}</TableHead>
-              <TableHead numeric>{t("fields.vatRate")}</TableHead>
+              <TableHead numeric className={detailCell}>
+                {t("fields.quantity")}
+              </TableHead>
+              <TableHead numeric className={detailCell}>
+                {t("fields.unitPrice")}
+              </TableHead>
+              <TableHead numeric className={detailCell}>
+                {t("fields.vatRate")}
+              </TableHead>
               <TableHead numeric>{t("fields.lineTotal")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {invoice.lines.map((line) => (
               <TableRow key={line.id}>
-                <TableCell>{line.description}</TableCell>
-                <TableCell numeric className="num">
+                <TableCell className="whitespace-normal">
+                  {line.description}
+                  {Number(line.vatRate) === 0 && line.vatBasis ? (
+                    <div className="mt-0.5 text-xs text-ink-muted">{line.vatBasis}</div>
+                  ) : null}
+                </TableCell>
+                <TableCell numeric className={cn("num", detailCell)}>
                   {line.quantity}
                 </TableCell>
-                <TableCell numeric className="num">
+                <TableCell numeric className={cn("num", detailCell)}>
                   {formatMoney(Number(line.unitPrice))}
                 </TableCell>
-                <TableCell numeric className="num">
+                <TableCell numeric className={cn("num", detailCell)}>
                   {line.vatRate}
                   {t("percentSuffix")}
                 </TableCell>
@@ -384,14 +422,38 @@ function InvoiceDetailPage() {
           <div className="mt-8" data-testid="invoice-payments-section">
             <h2 className="mb-2 type-section">{tp("sectionTitle")}</h2>
             <p className="mb-3 text-sm text-ink-muted" data-testid="invoice-outstanding-line">
-              {paymentsQuery.data?.data.outstanding === "0.00"
+              {(invoice.outstanding ?? paymentsQuery.data?.data.outstanding) === "0.00"
                 ? tp("paidLabel")
-                : tp("outstandingLine", {
+                : t("outstandingRemaining", {
                     amount: formatMoney(
-                      Number(paymentsQuery.data?.data.outstanding ?? invoice.grossAmount),
+                      Number(
+                        invoice.outstanding ??
+                          paymentsQuery.data?.data.outstanding ??
+                          invoice.grossAmount,
+                      ),
                     ),
                   })}
             </p>
+            {(invoice.creditNotes?.length ?? 0) > 0 ? (
+              <div className="mb-3" data-testid="invoice-credit-notes">
+                <h3 className="mb-1 text-sm font-medium text-ink-muted">
+                  {t("creditNotesList")}
+                </h3>
+                <ul className="space-y-1 text-sm text-ink-muted">
+                  {invoice.creditNotes?.map((cn) => (
+                    <li key={cn.id} data-testid={`invoice-credit-note-${cn.id}`}>
+                      <Link to="/invoices/$id" params={{ id: cn.id }} className="hover:underline">
+                        {t("creditNoteListItem", {
+                          number: cn.number ?? t("emDash"),
+                          date: formatIsoDate(cn.createdAt.slice(0, 10)),
+                          amount: formatMoney(Number(cn.grossAmount)),
+                        })}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {(paymentsQuery.data?.data.items.length ?? 0) === 0 ? (
               <p className="text-sm text-ink-muted">{tp("listEmpty")}</p>
             ) : (
@@ -552,6 +614,16 @@ function InvoiceDetailPage() {
       {issuedBanner ? (
         <p className="mb-4 text-sm text-ink-muted" data-testid="invoice-issued-banner">
           {t("issuedSuccess", { number: issuedBanner })}
+        </p>
+      ) : null}
+
+      {issueError ? (
+        <p
+          role="alert"
+          className="mb-4 text-sm text-bad-ink"
+          data-testid="invoice-issue-error"
+        >
+          {issueError}
         </p>
       ) : null}
 

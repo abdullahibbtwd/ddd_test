@@ -15,7 +15,8 @@
     "amount": "Amount",
     "handedOverAt": "Date",
     "receivedBy": "Received by",
-    "notes": "Notes"
+    "notes": "Notes",
+    "reason": "Reason"
   },
   "columns": {
     "date": "Date",
@@ -24,5 +25,14 @@
   },
   "handoverSuccess": "Handover recorded.",
   "emDash": "—",
-  "dayDetailSep": " — "
+  "dayDetailSep": " — ",
+  "reverse": "Reverse",
+  "reversalLabel": "Reversal",
+  "handoverEntry": "Handover",
+  "reverseTitle": "Reverse handover",
+  "reverseDescription": "A negative entry will be added to the ledger. The handover is {{amount}}; you may reverse part of it. Only one reversal per handover is allowed.",
+  "reverseConfirm": "Reverse",
+  "reverseAmountInvalid": "Enter an amount above 0 and up to {{max}}.",
+  "reverseReasonRequired": "Enter a reason (at least 3 characters).",
+  "reverseSuccess": "Reversal recorded."
 }

@@ -13,4 +13,5 @@ export const ReminderEventListDtoOutputItemsItemKind = {
   INVOICE: "INVOICE",
   REMINDER: "REMINDER",
   NOTIFICATION: "NOTIFICATION",
+  SERVICE_REPORT: "SERVICE_REPORT",
 } as const;

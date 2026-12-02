@@ -7,6 +7,7 @@ import { AreasModule } from "./areas/areas.module";
 import { AuditModule } from "./audit/audit.module";
 import { AuthModule } from "./auth/auth.module";
 import { ClientsModule } from "./clients/clients.module";
+import { CompanyProfileModule } from "./company-profile/company-profile.module";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { OriginGuard } from "./auth/guards/origin.guard";
 import { PoliciesGuard } from "./auth/guards/policies.guard";
@@ -97,6 +98,7 @@ export const LOGGER_REDACT_PATHS = [
     AuthModule,
     AreasModule,
     ClientsModule,
+    CompanyProfileModule,
     SiteTypesModule,
     ProductsModule,
     ComplianceModule,

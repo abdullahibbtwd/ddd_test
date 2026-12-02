@@ -13,6 +13,28 @@ const MONEY_SCALE = 2;
 const QUANTITY_SCALE = 3;
 const RATE_SCALE = 2;
 
+/** Allowed line VAT rates in percent (Bulgaria: 0 / 9 / 20). */
+export const ALLOWED_VAT_RATES = [0, 9, 20] as const;
+
+export type AllowedVatRate = (typeof ALLOWED_VAT_RATES)[number];
+
+/**
+ * True when `rate` is exactly 0, 9 or 20 percent. Accepts numbers and decimal
+ * strings ("20", "20.00", "9.0", "0.00"); rejects anything else.
+ */
+export function isValidVatRate(rate: string | number): boolean {
+  let value: number;
+  if (typeof rate === "number") {
+    value = rate;
+  } else {
+    const trimmed = rate.trim();
+    if (!/^\d+(\.\d+)?$/.test(trimmed)) return false;
+    value = Number(trimmed);
+  }
+  if (!Number.isFinite(value)) return false;
+  return (ALLOWED_VAT_RATES as readonly number[]).includes(value);
+}
+
 export class EmptyInvoiceError extends Error {
   readonly code = "EMPTY_INVOICE" as const;
 

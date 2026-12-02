@@ -1,4 +1,4 @@
-import { ClipboardList, MapPinned, Tags, Users } from "lucide-react";
+import { Bell, Building2, ClipboardList, MapPinned, Tags, Users } from "lucide-react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -6,6 +6,8 @@ export const SETTINGS_TAB_ICONS = {
   users: Users,
   areas: MapPinned,
   "site-types": Tags,
+  company: Building2,
+  notifications: Bell,
   audit: ClipboardList,
 } as const;
 

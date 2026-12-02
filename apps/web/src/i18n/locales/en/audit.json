@@ -78,7 +78,8 @@
     "food_sampling_schedules": "Food sampling schedule",
     "food_sample_records": "Food sample",
     "stored_files": "File",
-    "notifications": "Notification"
+    "notifications": "Notification",
+    "company_profile": "Company profile"
   },
   "enums": {
     "PaymentMethod": {
@@ -294,6 +295,13 @@
     "body_params": "Parameters",
     "read_at": "Read at",
     "dismissed_at": "Dismissed at",
-    "notification_id": "Notification"
+    "notification_id": "Notification",
+    "legal_name": "Company legal name",
+    "mol": "Representative (MOL)",
+    "iban": "IBAN",
+    "bank_name": "Bank",
+    "logo_file_id": "Logo",
+    "updated_by": "Updated by",
+    "vat_basis": "0% VAT basis"
   }
 }

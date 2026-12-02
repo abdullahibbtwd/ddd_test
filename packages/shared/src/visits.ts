@@ -35,9 +35,22 @@ export type VisitEmployee = z.infer<typeof VisitEmployeeSchema>;
 export const VisitSiteSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** List enrichment (D23) — optional, present on API responses. */
+  clientId: z.uuid().optional(),
+  clientName: z.string().optional(),
+  areaId: z.uuid().optional(),
+  areaName: z.string().optional(),
 });
 
 export type VisitSiteSummary = z.infer<typeof VisitSiteSummarySchema>;
+
+export const VisitInvoiceSummarySchema = z.object({
+  id: z.uuid(),
+  number: z.string().nullable(),
+  issuedAt: z.string().datetime().nullable(),
+});
+
+export type VisitInvoiceSummary = z.infer<typeof VisitInvoiceSummarySchema>;
 
 export const VisitItemSchema = z.object({
   id: z.uuid(),
@@ -60,12 +73,62 @@ export const VisitItemSchema = z.object({
   employees: z.array(VisitEmployeeSchema).min(1),
   /** Linked invoice id when the visit is on an issued/draft invoice; null otherwise. */
   invoiceId: z.uuid().nullable().optional(),
+  /**
+   * Linked invoice summary (GET /visits/:id). Null when no invoice_visit row.
+   * List responses may omit this; prefer `invoiceId` there.
+   */
+  invoice: VisitInvoiceSummarySchema.nullable().optional(),
+  /**
+   * Server-computed: actor may issue an invoice for this visit.
+   * UI must not derive this client-side.
+   */
+  canIssueInvoice: z.boolean().optional(),
+  /**
+   * Server-computed: actor may email the service report for this visit.
+   */
+  canEmailServiceReport: z.boolean().optional(),
+  /** Client billing email — used to prefill service-report email (GET only). */
+  clientEmail: z.string().nullable().optional(),
 });
 
 export type VisitItem = z.infer<typeof VisitItemSchema>;
 
+/** FIELD/office visit-derived invoice issuance — empty body; server derives all fields. */
+export const IssueVisitInvoiceBodySchema = z.object({}).strict();
+
+export type IssueVisitInvoiceBody = z.infer<typeof IssueVisitInvoiceBodySchema>;
+
+export const IssueVisitInvoiceResultSchema = z.object({
+  invoiceId: z.uuid(),
+  number: z.string(),
+  pdfUrl: z.string(),
+});
+
+export type IssueVisitInvoiceResult = z.infer<typeof IssueVisitInvoiceResultSchema>;
+
+const emailString = z.string().trim().email().max(320);
+
+/** Optional recipient override for service-report email. */
+export const ServiceReportEmailBodySchema = z
+  .object({
+    to: emailString.optional(),
+  })
+  .strict();
+
+export type ServiceReportEmailBody = z.infer<typeof ServiceReportEmailBodySchema>;
+
+export const ServiceReportEmailResultSchema = z.object({
+  jobId: z.string().min(1),
+  /** Present when body.to was used instead of the client billing email. */
+  overrideUsed: z.boolean().optional(),
+});
+
+export type ServiceReportEmailResult = z.infer<typeof ServiceReportEmailResultSchema>;
+
 export const VisitListQuerySchema = PageQuerySchema.extend({
   siteId: z.uuid().optional(),
+  areaId: z.uuid().optional(),
+  employeeId: z.uuid().optional(),
   from: dateString.optional(),
   to: dateString.optional(),
   treatmentType: ServiceTypeSchema.optional(),

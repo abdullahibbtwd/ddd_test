@@ -6,7 +6,7 @@ const FIELD = { email: "field@e2e.local", password: "E2eFieldPass1!" };
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -38,10 +38,10 @@ test.describe("invoices", () => {
       await page.getByRole("link", { name: "Нова фактура" }).click();
       await expect(page.getByTestId("invoice-form")).toBeVisible({ timeout: 10_000 });
 
-      // Pick first available client from search.
-      const clientInput = page.getByRole("combobox");
+      // Prefer a client with complete issue data (D9). Avoid «Непълен» / notify stubs.
+      const clientInput = page.getByRole("combobox", { name: /Търсене на клиент/ });
       await clientInput.click();
-      await clientInput.fill("E2E");
+      await clientInput.fill("E2E T23 Клиент");
       const firstOption = page.locator('[role="option"] button').first();
       await expect(firstOption).toBeVisible({ timeout: 10_000 });
       const clientName = ((await firstOption.textContent()) ?? "").trim();
@@ -136,7 +136,7 @@ test.describe("invoices", () => {
       await page.goto("/invoices/new");
       await expect(page.getByTestId("invoice-form")).toBeVisible({ timeout: 10_000 });
 
-      const clientInput = page.getByRole("combobox");
+      const clientInput = page.getByRole("combobox", { name: /Търсене на клиент/ });
       await clientInput.click();
       await clientInput.fill("a");
       const firstOption = page.locator('[role="option"] button').first();
@@ -188,7 +188,7 @@ test.describe("invoices", () => {
 
       await page.goto("/invoices");
       await expect(page).not.toHaveURL(/\/invoices/);
-      await expect(page).toHaveURL(/\/sites/);
+      await expect(page).toHaveURL(/\/$/);
     });
   });
 });

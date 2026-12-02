@@ -19,6 +19,7 @@ Production runs two containers from the same image:
 | `notifications` | `QUEUE_NAMES.NOTIFICATIONS` | Daily notification sweep and the emails for those rows. Not push. |
 | `invoice-email` | `QUEUE_NAMES.INVOICE_EMAIL` | Invoice PDF email: render from snapshot, attach, SMTP send. |
 | `payment-reminder` | `QUEUE_NAMES.PAYMENT_REMINDER` | Payment reminder email (outstanding + due date from snapshot). |
+| `service-report-email` | `QUEUE_NAMES.SERVICE_REPORT_EMAIL` | Service-report PDF email: render from visit on the fly, attach, SMTP. |
 
 Queue name constants live in `@ddcrm/shared` (`QUEUE_NAMES`).
 
@@ -36,6 +37,14 @@ Queue name constants live in `@ddcrm/shared` (`QUEUE_NAMES`).
 - **Job id:** `jobId('invoice_reminder', invoiceId, attempt)`
 - **Permanent fail (UnrecoverableError):** invoice not ISSUED, or outstanding became 0 between enqueue and send (no SMTP send).
 - **Retryable:** SMTP / mailer failures; `email_events.failed_at` updated; does not touch invoice columns.
+
+### `service-report-email` job (Task 25)
+
+- **Name:** `send-service-report-email`
+- **Payload:** `{ visitId, emailEventId, to, attempt }`
+- **Job id:** `jobId('service_report_email', visitId, attempt)` → `service_report_email_<visitId>_1`
+- **Idempotency:** unique `email_events.job_id`; `kind = SERVICE_REPORT`, `visit_id` set (not `invoice_id`)
+- **Retry:** default policy (5 attempts, exponential 5s); failures set `email_events.failed_at`
 
 
 ## Retry policy

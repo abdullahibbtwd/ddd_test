@@ -28,6 +28,8 @@ function NewInvoicePage() {
       const res = await createMutation.mutateAsync({
         data: {
           clientId: values.clientId,
+          // Optional site (D29): only sent when picked; API snapshots site_id + area_id.
+          ...(values.siteId ? { siteId: values.siteId } : {}),
           visitIds: values.visitIds,
           lines: values.lines
             .filter((line) => line.description.trim().length > 0)
@@ -36,6 +38,7 @@ function NewInvoicePage() {
               quantity: line.quantity,
               unitPrice: line.unitPrice,
               vatRate: line.vatRate,
+              vatBasis: Number(line.vatRate) === 0 && line.vatBasis ? line.vatBasis : null,
             })),
           notes: values.notes.trim() ? values.notes.trim() : null,
         },

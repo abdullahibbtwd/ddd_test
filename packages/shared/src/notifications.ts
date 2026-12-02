@@ -264,3 +264,15 @@ export function notificationTargetPath(input: {
 export function expiryTargetDate(asOf: string, thresholdDays: number): string {
   return addCalendarDays(asOf, thresholdDays);
 }
+
+/** Result of POST /api/notifications/sweep (ADMIN). */
+export const NotificationSweepResultSchema = z.object({
+  created: z.number().int().nonnegative(),
+  byKind: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  emails: z.number().int().nonnegative(),
+});
+
+export type NotificationSweepResult = z.infer<
+  typeof NotificationSweepResultSchema
+>;
+

@@ -3,6 +3,7 @@ import { InvoicesModule } from "../invoices/invoices.module";
 import { MailModule } from "../mail/mail.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { PaymentsModule } from "../payments/payments.module";
+import { ProductsModule } from "../products/products.module";
 import { QueueModule } from "../queue/queue.module";
 import { StorageModule } from "../storage/storage.module";
 import { DefaultProcessor } from "./default.processor";
@@ -11,6 +12,7 @@ import { InvoiceEmailProcessor } from "./invoice-email.processor";
 import { NotificationProcessor } from "./notification.processor";
 import { PaymentReminderProcessor } from "./payment-reminder.processor";
 import { RegisterRepeatableJobs } from "./register-repeatable-jobs";
+import { ServiceReportEmailProcessor } from "./service-report-email.processor";
 
 @Module({
   imports: [
@@ -20,6 +22,7 @@ import { RegisterRepeatableJobs } from "./register-repeatable-jobs";
     InvoicesModule,
     PaymentsModule,
     NotificationsModule,
+    ProductsModule,
   ],
   providers: [
     DefaultProcessor,
@@ -27,6 +30,7 @@ import { RegisterRepeatableJobs } from "./register-repeatable-jobs";
     InvoiceEmailProcessor,
     PaymentReminderProcessor,
     NotificationProcessor,
+    ServiceReportEmailProcessor,
     RegisterRepeatableJobs,
   ],
 })

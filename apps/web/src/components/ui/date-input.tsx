@@ -39,7 +39,7 @@ export function DateInput({
   onFocus,
   ...props
 }: DateInputProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const autoId = useId();
   const textId = id ?? autoId;
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -161,6 +161,7 @@ export function DateInput({
       <input
         ref={pickerRef}
         type="date"
+        lang={i18n.language}
         tabIndex={-1}
         disabled={disabled}
         min={min}

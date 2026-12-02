@@ -4,6 +4,7 @@ import {
   type CreateAbility,
   type MongoAbility,
 } from "@casl/ability";
+import { EmployeeRoleOnVisit } from "./employee-role-on-visit";
 import { Role } from "./role";
 
 /** Actions available to abilities. */
@@ -21,7 +22,33 @@ export type AppAction =
   | "batchCreate"
   | "erase"
   | "export"
-  | "renew";
+  | "renew"
+  /** ADMIN-only: trigger notification sweep on demand (D26). */
+  | "sweep"
+  /**
+   * FIELD-only narrow invoice path: issue an invoice for a visit the actor
+   * recorded **or** leads (`visit.created_by = actor` OR LEAD on
+   * `visit_employees`; area scoped in the API). Does not imply `issue`.
+   */
+  | "issueForOwnVisit"
+  /** Email a service-report PDF (ownership scoped for FIELD in the API). */
+  | "email";
+
+/**
+ * FIELD eligibility for `issueForOwnVisit` (area check is separate in the API).
+ * True when the actor recorded the visit or is its LEAD employee.
+ */
+export function fieldMayIssueVisitInvoice(input: {
+  actorId: string;
+  createdById: string;
+  employees: Array<{ userId: string; roleOnVisit: string }>;
+}): boolean {
+  if (input.createdById === input.actorId) return true;
+  return input.employees.some(
+    (e) =>
+      e.userId === input.actorId && e.roleOnVisit === EmployeeRoleOnVisit.LEAD,
+  );
+}
 
 /**
  * Subjects used by the real product. `all` is CASL's wildcard for `manage`.
@@ -51,8 +78,10 @@ export type AppSubject =
   | "Notification"
   | "Scheduling"
   | "Report"
+  | "ServiceReport"
   | "AuditLog"
   | "Setting"
+  | "CompanyProfile"
   | "all";
 
 export type AppAbility = MongoAbility<[AppAction, AppSubject]>;
@@ -90,10 +119,17 @@ export type AbilityUser = {
  *   read MonitoringPoint; read Scheduling;
  *   read HealthCertificate (redacted certified-employees on assigned sites only;
  *   job title → '[скрито]'); no ClientEmployee manage/erase/export;
- *   no Invoice / Outstanding / CashHandover; no Product create/update/archive;
+ *   Invoice: no general create/issue/read; only `issueForOwnVisit` (API enforces
+ *   created_by OR LEAD on visit_employees + area). ServiceReport: `email` for
+ *   own visits only (API);
+ *   no Outstanding / CashHandover; no Product create/update/archive;
  *   no MonitoringPoint manage; no Agreement / FoodSchedule / FoodRecord;
  *   no Report; read + update Notification (own bell only — scoped in the API);
  *   no summary
+ *
+ * CompanyProfile (Task 22): ADMIN only (manage via `manage all`). OFFICE/FIELD
+ * do not read the settings screen — invoice/service-report PDFs load the
+ * profile server-side. See docs/PERMISSIONS.md.
  *
  * Invoice scope is role-only (all invoices visible to ADMIN/OFFICE).
  * No accessibleInvoiceWhere yet.
@@ -123,6 +159,7 @@ export function defineAbilityFor(user: AbilityUser): AppAbility {
     can("sendEmail", "Invoice");
     can("sendReminder", "Invoice");
     can("batchCreate", "Invoice");
+    can("issueForOwnVisit", "Invoice");
     can("manage", "Payment");
     can("manage", "CashHandover");
     can("read", "Outstanding");
@@ -145,6 +182,7 @@ export function defineAbilityFor(user: AbilityUser): AppAbility {
     can("read", "Scheduling");
     // Phase 12 reports — ADMIN/OFFICE only (FIELD excluded).
     can("read", "Report");
+    can("email", "ServiceReport");
     // Own bell: list + mark read / dismiss. Summary is ADMIN (`manage Notification`).
     can("read", "Notification");
     can("update", "Notification");
@@ -181,6 +219,12 @@ export function defineAbilityFor(user: AbilityUser): AppAbility {
     can("read", "Scheduling");
     // Redacted certificate view for sites in assigned areas (API enforces).
     can("read", "HealthCertificate", { siteAreaId: { $in: areaIds } });
+    // Narrow invoice path (API enforces eligibility + area):
+    // visit.created_by = actor OR actor is LEAD on visit_employees.
+    // Deliberately does NOT grant create/issue/read Invoice.
+    can("issueForOwnVisit", "Invoice");
+    // Service-report email: own visits only (API enforces).
+    can("email", "ServiceReport");
     can("read", "Notification");
     can("update", "Notification");
   }

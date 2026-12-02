@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { PdfModule } from "../pdf/pdf.module";
+import { QueueModule } from "../queue/queue.module";
 import { MonitoringController } from "./monitoring.controller";
 import { MonitoringService } from "./monitoring.service";
 import { ProductsController } from "./products.controller";
@@ -10,7 +11,7 @@ import { VisitProductsController } from "./visit-products.controller";
 import { VisitProductsService } from "./visit-products.service";
 
 @Module({
-  imports: [PdfModule],
+  imports: [PdfModule, QueueModule],
   controllers: [
     ProductsController,
     VisitProductsController,

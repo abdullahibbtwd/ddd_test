@@ -9,8 +9,9 @@ import {
   NotificationRecipientType,
   Role,
   VisitStatus,
+  addMoney,
   compareMoney,
-  computeOutstanding,
+  computeOutstandingV2,
   createId,
   expiryTargetDate,
   notificationI18nKeys,
@@ -21,6 +22,7 @@ import { runWithActorContextAsync } from "../audit/actor-context";
 import { AppException } from "../common/errors/app.exception";
 import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { insertNotificationIgnoreDuplicate } from "../prisma/insert-notification";
+import { noteTotalsByInvoice, ZERO_NOTE_TOTALS } from "../invoices/invoice-note-totals";
 import { PrismaService } from "../prisma/prisma.service";
 import { notificationSystemActor } from "./system-actor";
 import { RuleMisconfiguredError, assertRulesCoverKnownKinds, ruleFor } from "./rules";
@@ -39,10 +41,10 @@ type SweepTx = Parameters<Parameters<PrismaService["transaction"]>[0]>[0];
  * Dedup is INSERT … ON CONFLICT DO NOTHING on the partial unique indexes.
  * Emails are not sent here — the caller enqueues them after the transaction commits.
  *
- * Overdue invoices are notified once (threshold_day = 0). A later day does not
- * create another row. Food schedules due today also use threshold_day = 0, so
- * a schedule notifies once for its lifetime under the current unique key
- * (the next cadence is a separate product decision — see NOTIFICATIONS.md).
+ * Overdue invoices are notified once (threshold_day = 0, due_date NULL). A
+ * later day does not create another row. Food schedules use threshold_day = 0
+ * with due_date_of_this_notification = next_due_at, so each occurrence
+ * notifies once (NULLS NOT DISTINCT keeps non-food NULL due dates deduped).
  *
  * The HTTP /expiring endpoints are an inclusive window and use the live clock.
  * The sweep uses the same predicates (erased employees excluded, ACTIVE
@@ -58,7 +60,13 @@ export class NotificationSweepService {
   async run(
     asOf: string,
     enqueue: (emails: PendingNotificationEmail[]) => Promise<void>,
-  ): Promise<{ created: number }> {
+    options: { noEmail?: boolean } = {},
+  ): Promise<{
+    created: number;
+    emails: number;
+    byKind: Record<string, number>;
+  }> {
+    const noEmail = options.noEmail === true;
     try {
       assertRulesCoverKnownKinds();
     } catch (error) {
@@ -77,19 +85,124 @@ export class NotificationSweepService {
       select: { id: true, email: true, role: true },
     });
 
+    const byKind: Record<string, number> = {
+      [NotificationKind.CERTIFICATE_EXPIRING]: 0,
+      [NotificationKind.AGREEMENT_EXPIRING]: 0,
+      [NotificationKind.FOOD_SCHEDULE_DUE]: 0,
+      [NotificationKind.INVOICE_OVERDUE]: 0,
+    };
     let created = 0;
-    const steps: Array<(s: StaffUser[]) => Promise<PendingNotificationEmail[]>> = [
-      (s) => this.sweepCertificates(asOf, s),
-      (s) => this.sweepAgreements(asOf, s),
-      (s) => this.sweepFood(asOf, s),
-      (s) => this.sweepInvoices(asOf, s),
+    let emailCount = 0;
+
+    const steps: Array<{
+      kind: string;
+      run: (s: StaffUser[]) => Promise<PendingNotificationEmail[]>;
+    }> = [
+      {
+        kind: NotificationKind.CERTIFICATE_EXPIRING,
+        run: (s) => this.sweepCertificates(asOf, s),
+      },
+      {
+        kind: NotificationKind.AGREEMENT_EXPIRING,
+        run: (s) => this.sweepAgreements(asOf, s),
+      },
+      {
+        kind: NotificationKind.FOOD_SCHEDULE_DUE,
+        run: (s) => this.sweepFood(asOf, s),
+      },
+      {
+        kind: NotificationKind.INVOICE_OVERDUE,
+        run: (s) => this.sweepInvoices(asOf, s),
+      },
     ];
+
     for (const step of steps) {
-      const emails = await step(staff);
+      const emails = await step.run(staff);
+      byKind[step.kind] = (byKind[step.kind] ?? 0) + emails.length;
       created += emails.length;
-      await enqueue(emails);
+      // Parking lot 2: noEmail keeps the in-app notifications but never writes
+      // email_events / enqueues delivery jobs.
+      if (!noEmail) {
+        emailCount += emails.length;
+        await enqueue(emails);
+      }
     }
-    return { created };
+    return { created, emails: emailCount, byKind };
+  }
+
+  /**
+   * Dry-run preview: counts candidate entities that would produce notifications
+   * at the given asOf, without inserting rows or enqueueing email.
+   */
+  async preview(asOf: string): Promise<{
+    asOf: string;
+    dryRun: true;
+    candidates: Record<string, number>;
+  }> {
+    const candidates: Record<string, number> = {
+      [NotificationKind.CERTIFICATE_EXPIRING]: 0,
+      [NotificationKind.AGREEMENT_EXPIRING]: 0,
+      [NotificationKind.FOOD_SCHEDULE_DUE]: 0,
+      [NotificationKind.INVOICE_OVERDUE]: 0,
+    };
+
+    for (const threshold of EXPIRY_THRESHOLD_DAYS) {
+      const target = expiryTargetDate(asOf, threshold);
+      candidates[NotificationKind.CERTIFICATE_EXPIRING]! +=
+        await this.prisma.healthCertificate.count({
+          where: {
+            nextRenewalAt: isoDateToDate(target),
+            clientEmployee: { erasedAt: null },
+          },
+        });
+      candidates[NotificationKind.AGREEMENT_EXPIRING]! +=
+        await this.prisma.agreement.count({
+          where: {
+            status: AgreementStatus.ACTIVE,
+            expiresAt: isoDateToDate(target),
+          },
+        });
+    }
+
+    candidates[NotificationKind.FOOD_SCHEDULE_DUE] =
+      await this.prisma.foodSamplingSchedule.count({
+        where: { active: true, nextDueAt: isoDateToDate(asOf) },
+      });
+
+    const invoices = await this.prisma.invoice.findMany({
+      where: {
+        status: InvoiceStatus.ISSUED,
+        documentType: "INVOICE",
+        dueDate: { lt: isoDateToDate(asOf) },
+      },
+      select: {
+        id: true,
+        dueDate: true,
+        grossAmount: true,
+        payments: { select: { amount: true } },
+      },
+    });
+    const noteTotals = await noteTotalsByInvoice(
+      this.prisma,
+      invoices.map((invoice) => invoice.id),
+    );
+    candidates[NotificationKind.INVOICE_OVERDUE] = invoices.filter((invoice) => {
+      if (!invoice.dueDate) return false;
+      const paid = invoice.payments.reduce(
+        (acc, p) => addMoney(acc, Number(p.amount).toFixed(2)),
+        "0.00",
+      );
+      const notes = noteTotals.get(invoice.id) ?? ZERO_NOTE_TOTALS;
+      const outstanding = computeOutstandingV2({
+        gross: Number(invoice.grossAmount).toFixed(2),
+        paymentsTotal: paid,
+        creditNotesTotal: notes.credit,
+        debitNotesTotal: notes.debit,
+      });
+      return compareMoney(outstanding, "0.00") > 0;
+    }).length;
+
+    return { asOf, dryRun: true, candidates };
   }
 
   private async sweepCertificates(
@@ -99,6 +212,7 @@ export class NotificationSweepService {
     const rule = ruleFor(NotificationKind.CERTIFICATE_EXPIRING);
     const emails: PendingNotificationEmail[] = [];
     await runWithActorContextAsync(notificationSystemActor(), () =>
+      // Sweep can touch many rows after a full e2e seed; default 5s tx is too tight.
       this.prisma.transaction(async (tx) => {
         for (const threshold of EXPIRY_THRESHOLD_DAYS) {
           const target = expiryTargetDate(asOf, threshold);
@@ -134,13 +248,14 @@ export class NotificationSweepService {
               entityType: "health_certificates",
               entityId: cert.id,
               thresholdDay: threshold,
+              dueDateOfThisNotification: null,
               params,
               users: this.systemRecipients(rule, staff, []),
             });
             emails.push(...added);
           }
         }
-      }),
+      }, { timeout: 60_000 }),
     );
     return emails;
   }
@@ -180,6 +295,7 @@ export class NotificationSweepService {
               entityType: "agreements",
               entityId: row.id,
               thresholdDay: threshold,
+              dueDateOfThisNotification: null,
               params,
               users: this.systemRecipients(rule, staff, []),
             });
@@ -190,6 +306,7 @@ export class NotificationSweepService {
                 entityType: "agreements",
                 entityId: row.id,
                 thresholdDay: threshold,
+                dueDateOfThisNotification: null,
                 params,
                 recipientType: NotificationRecipientType.CLIENT_CONTACT,
                 recipientUserId: null,
@@ -202,7 +319,7 @@ export class NotificationSweepService {
             }
           }
         }
-      }),
+      }, { timeout: 60_000 }),
     );
     return emails;
   }
@@ -232,10 +349,11 @@ export class NotificationSweepService {
     await runWithActorContextAsync(notificationSystemActor(), () =>
       this.prisma.transaction(async (tx) => {
         for (const schedule of schedules) {
+          const dueDate = dateToIsoDate(schedule.nextDueAt);
           const params: NotificationBodyParams = {
             siteName: schedule.site.name,
             siteId: schedule.site.id,
-            dueDate: dateToIsoDate(schedule.nextDueAt),
+            dueDate,
             serviceType: schedule.serviceType,
             entityId: schedule.id,
             thresholdDay: 0,
@@ -245,12 +363,13 @@ export class NotificationSweepService {
             entityType: "food_sampling_schedules",
             entityId: schedule.id,
             thresholdDay: 0,
+            dueDateOfThisNotification: dueDate,
             params,
             users: this.systemRecipients(rule, staff, leads.get(schedule.siteId) ?? []),
           });
           emails.push(...added);
         }
-      }),
+      }, { timeout: 60_000 }),
     );
     return emails;
   }
@@ -275,10 +394,23 @@ export class NotificationSweepService {
         payments: { select: { amount: true } },
       },
     });
+    const noteTotals = await noteTotalsByInvoice(
+      this.prisma,
+      invoices.map((invoice) => invoice.id),
+    );
     const overdue = invoices.filter((invoice) => {
       if (!invoice.dueDate) return false;
-      const paid = invoice.payments.map((p) => Number(p.amount).toFixed(2));
-      const outstanding = computeOutstanding(Number(invoice.grossAmount).toFixed(2), paid);
+      const paid = invoice.payments.reduce(
+        (acc, p) => addMoney(acc, Number(p.amount).toFixed(2)),
+        "0.00",
+      );
+      const notes = noteTotals.get(invoice.id) ?? ZERO_NOTE_TOTALS;
+      const outstanding = computeOutstandingV2({
+        gross: Number(invoice.grossAmount).toFixed(2),
+        paymentsTotal: paid,
+        creditNotesTotal: notes.credit,
+        debitNotesTotal: notes.debit,
+      });
       return compareMoney(outstanding, "0.00") > 0;
     });
     await runWithActorContextAsync(notificationSystemActor(), () =>
@@ -295,12 +427,13 @@ export class NotificationSweepService {
             entityType: "invoices",
             entityId: invoice.id,
             thresholdDay: 0,
+            dueDateOfThisNotification: null,
             params,
             users: this.systemRecipients(rule, staff, []),
           });
           emails.push(...added);
         }
-      }),
+      }, { timeout: 60_000 }),
     );
     return emails;
   }
@@ -346,6 +479,7 @@ export class NotificationSweepService {
       entityType: string;
       entityId: string;
       thresholdDay: number;
+      dueDateOfThisNotification: string | null;
       params: NotificationBodyParams;
       users: StaffUser[];
     },
@@ -372,6 +506,7 @@ export class NotificationSweepService {
       entityType: string;
       entityId: string;
       thresholdDay: number;
+      dueDateOfThisNotification: string | null;
       params: NotificationBodyParams;
       recipientType: (typeof NotificationRecipientType)[keyof typeof NotificationRecipientType];
       recipientUserId: string | null;
@@ -390,6 +525,7 @@ export class NotificationSweepService {
         entityType: input.entityType,
         entityId: input.entityId,
         thresholdDay: input.thresholdDay,
+        dueDateOfThisNotification: input.dueDateOfThisNotification,
         priority: notificationPriority(input.kind, input.thresholdDay),
         titleI18nKey: keys.titleI18nKey,
         bodyI18nKey: keys.bodyI18nKey,

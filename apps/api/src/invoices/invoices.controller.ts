@@ -50,6 +50,7 @@ export class InvoicesController {
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "status", required: false, type: String })
+  @ApiQuery({ name: "type", required: false, type: String })
   @ApiQuery({ name: "clientId", required: false, type: String })
   @ApiQuery({ name: "from", required: false, type: String })
   @ApiQuery({ name: "to", required: false, type: String })

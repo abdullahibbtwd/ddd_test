@@ -32,7 +32,11 @@
   "team": {
     "searchPlaceholder": "Search employees…",
     "empty": "No matching employees.",
-    "selectedCount": "{{count}} selected"
+    "selectedCount": "{{count}} selected",
+    "lead": "Lead (field employee)",
+    "leadPlaceholder": "Select the lead",
+    "additional": "Additional employees",
+    "additionalHint": "Field and office staff."
   },
   "sitePicker": {
     "placeholder": "Search site…",
@@ -60,5 +64,33 @@
   "loading": "…",
   "notFound": "The visit was not found.",
   "siteNotFound": "The site was not found.",
-  "back": "Back"
+  "back": "Back",
+  "status": {
+    "ACTIVE": "Active",
+    "CANCELLED": "Cancelled"
+  },
+  "list": {
+    "description": "All visits with filters for period, area, employee, treatment type and status.",
+    "filters": {
+      "from": "From date",
+      "to": "To date",
+      "area": "Area",
+      "areaAll": "All areas",
+      "employee": "Employee",
+      "employeeAll": "All employees",
+      "treatmentType": "Treatment type",
+      "treatmentAll": "All types",
+      "status": "Status",
+      "statusAll": "All statuses"
+    },
+    "columns": {
+      "site": "Site",
+      "client": "Client",
+      "area": "Area",
+      "date": "Date",
+      "treatment": "Treatment type",
+      "employees": "Employees",
+      "status": "Status"
+    }
+  }
 }

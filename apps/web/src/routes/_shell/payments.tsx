@@ -32,16 +32,24 @@ import {
 import { cn } from "@/lib/utils";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 
-export const Route = createFileRoute("/_shell/payments")({
-  component: PaymentsOutstandingPage,
-});
-
 type ClassFilter =
   | ""
   | "UNPAID_CURRENT"
   | "OVERDUE"
   | "PAID"
   | "CANCELLED";
+
+const CLASS_FILTERS = ["UNPAID_CURRENT", "OVERDUE", "PAID", "CANCELLED"] as const;
+
+/** D25: the dashboard «Просрочени фактури» tile links here with `?status=OVERDUE`. */
+export const Route = createFileRoute("/_shell/payments")({
+  validateSearch: (search: Record<string, unknown>): { status?: ClassFilter } => ({
+    status: CLASS_FILTERS.includes(search.status as (typeof CLASS_FILTERS)[number])
+      ? (search.status as ClassFilter)
+      : undefined,
+  }),
+  component: PaymentsOutstandingPage,
+});
 
 function classificationVariant(
   c: string,
@@ -62,7 +70,8 @@ function PaymentsOutstandingPage() {
   const { t } = useTranslation("payments");
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<ClassFilter>("");
+  const search = Route.useSearch();
+  const [status, setStatus] = useState<ClassFilter>(search.status ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 

@@ -98,7 +98,7 @@ export function parseInputDate(text: string): string | null {
     return trimmed;
   }
 
-  const parts = trimmed.split(/[/.\-]/).map((p) => p.trim());
+  const parts = trimmed.split(/[/.-]/).map((p) => p.trim());
   if (parts.length !== 3) return null;
   const [dRaw, mRaw, yRaw] = parts;
   if (!dRaw || !mRaw || !yRaw) return null;

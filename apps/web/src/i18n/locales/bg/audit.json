@@ -70,7 +70,7 @@
     "cash_handovers": "Предаване на каса",
     "products": "Препарат",
     "visit_products": "Препарат на посещение",
-    "monitoring_points": "Точка NEOT/POT",
+    "monitoring_points": "Точка НЕОТ/ПОТ",
     "monitoring_point_checks": "Проверка на точка",
     "client_employees": "Служител на клиент",
     "health_certificates": "Здравен сертификат",
@@ -78,7 +78,8 @@
     "food_sampling_schedules": "График ХВП",
     "food_sample_records": "Проба ХВП",
     "stored_files": "Файл",
-    "notifications": "Известие"
+    "notifications": "Известие",
+    "company_profile": "Фирмени данни"
   },
   "enums": {
     "PaymentMethod": {
@@ -157,8 +158,8 @@
       "PIECE": "бр."
     },
     "MonitoringPointType": {
-      "NEOT": "NEOT",
-      "POT": "POT"
+      "NEOT": "НЕОТ",
+      "POT": "ПОТ"
     },
     "MonitoringPointStatus": {
       "OK": "ОК",
@@ -294,6 +295,13 @@
     "body_params": "Параметри",
     "read_at": "Прочетено на",
     "dismissed_at": "Скрито на",
-    "notification_id": "Известие"
+    "notification_id": "Известие",
+    "legal_name": "Фирма (правно име)",
+    "mol": "МОЛ",
+    "iban": "IBAN",
+    "bank_name": "Банка",
+    "logo_file_id": "Лого",
+    "updated_by": "Обновено от",
+    "vat_basis": "Основание за 0% ДДС"
   }
 }

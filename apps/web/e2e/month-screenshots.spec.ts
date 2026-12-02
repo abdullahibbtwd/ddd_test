@@ -13,7 +13,7 @@ const OUT = resolve(
 async function login(page: Page, creds: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(creds.email);
-  await page.getByLabel("Парола").fill(creds.password);
+  await page.getByLabel("Парола", { exact: true }).fill(creds.password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }

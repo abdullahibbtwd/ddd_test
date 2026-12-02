@@ -346,7 +346,13 @@ function ReportKindPage() {
         </div>
       ) : (
         <>
-          <ReportTable kind={kind} items={data.items} totals={data.totals} t={t} />
+          <ReportTable
+            kind={kind}
+            items={data.items}
+            totals={data.totals}
+            groupBy={groupBy}
+            t={t}
+          />
           <Pagination
             page={data.page}
             pageSize={data.pageSize}
@@ -359,19 +365,38 @@ function ReportKindPage() {
   );
 }
 
+function isEmptyLabel(value: unknown): boolean {
+  return value == null || value === "" || value === "—";
+}
+
+/** Null / empty labels (e.g. invoice without a site) render as an em dash. */
+function displayLabel(value: unknown): string {
+  return isEmptyLabel(value) ? "—" : String(value);
+}
+
 function ReportTable({
   kind,
   items,
   totals,
+  groupBy,
   t,
 }: {
   kind: ReportKindT;
   items: Array<Record<string, unknown>>;
   totals: Record<string, unknown>;
+  groupBy?: string;
   t: TFunction<"reports">;
 }) {
   if (kind === ReportKind.REVENUE) {
+    const grouped = Boolean(groupBy);
+    const groupedBySiteOrArea =
+      groupBy === RevenueGrouping.SITE || groupBy === RevenueGrouping.AREA;
+    // Invoices without a site (D29) fall into the "—" group; explain it once under the table.
+    const hasNoSiteRows = groupedBySiteOrArea
+      ? items.some((row) => isEmptyLabel(row.groupLabel))
+      : items.some((row) => row.siteName == null);
     return (
+      <>
       <Table data-testid="report-table">
         <TableHeader>
           <TableRow>
@@ -386,9 +411,17 @@ function ReportTable({
         <TableBody>
           {items.map((row, i) => (
             <TableRow key={String(row.documentId ?? row.groupKey ?? i)}>
-              <TableCell>{String(row.number ?? row.groupLabel ?? "—")}</TableCell>
-              <TableCell>{String(row.clientName ?? "—")}</TableCell>
-              <TableCell>{String(row.siteName ?? "—")}</TableCell>
+              <TableCell>
+                {grouped
+                  ? displayLabel(row.groupLabel)
+                  : displayLabel(row.number)}
+              </TableCell>
+              <TableCell>
+                {grouped && groupBy !== RevenueGrouping.CLIENT ? "—" : displayLabel(row.clientName)}
+              </TableCell>
+              <TableCell data-testid="report-site-cell">
+                {grouped && groupBy !== RevenueGrouping.SITE ? "—" : displayLabel(row.siteName)}
+              </TableCell>
               <TableCell className="num text-right">
                 {formatMoney(Number(row.netAmount))}
               </TableCell>
@@ -414,6 +447,12 @@ function ReportTable({
           </TableRow>
         </TableBody>
       </Table>
+      {hasNoSiteRows ? (
+        <p className="mt-2 text-sm text-ink-muted" data-testid="report-no-site-note">
+          {t("noSiteNote")}
+        </p>
+      ) : null}
+      </>
     );
   }
 
@@ -482,7 +521,13 @@ function ReportTable({
               <TableCell className="num text-right">
                 {formatMoney(Number(row.outstanding))}
               </TableCell>
-              <TableCell>{String(row.agingBucket ?? "—")}</TableCell>
+              <TableCell data-testid="report-aging-bucket">
+                {row.agingBucket
+                  ? t(`agingBuckets.${String(row.agingBucket)}` as "agingBuckets.0_30", {
+                      defaultValue: String(row.agingBucket),
+                    })
+                  : "—"}
+              </TableCell>
             </TableRow>
           ))}
           <TableRow data-testid="report-totals" className="sticky bottom-0 bg-[#F8FAFC] font-semibold">

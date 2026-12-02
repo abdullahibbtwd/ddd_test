@@ -1,15 +1,18 @@
 import {
   buildLineAmounts,
+  addMoney,
   createId,
   CURRENCY,
   defineAbilityFor,
   defaultDueDateFromIssued,
   DocumentType,
+  computeOutstandingV2,
   ErrorCode,
   formatInvoiceNumber,
   InvoiceStatus,
   VisitStatus,
   firstDayOfMonth,
+  issueDataComplete,
   monthOf,
   todayInSofia,
   type CreateInvoiceBody,
@@ -36,6 +39,9 @@ import {
   readInvoiceCounterValue,
 } from "../prisma/lock-invoice";
 import { PrismaService } from "../prisma/prisma.service";
+import { assertCompanyProfileReady } from "../company-profile/company-profile.service";
+import { normalizeVatBasis } from "./invoice-line-vat-basis";
+import { assertValidVatRates } from "./invoice-vat-rate";
 
 const DEFAULT_VAT_RATE = "20.00";
 
@@ -55,6 +61,7 @@ type InvoiceLineRow = {
   vatRate: Decimal;
   lineTotal: Decimal;
   vatAmount: Decimal;
+  vatBasis: string | null;
 };
 
 type InvoiceVisitRow = {
@@ -91,6 +98,7 @@ type InvoiceRow = {
   creditNoteReason: string | null;
   billingMonth: Date | null;
   siteId: string | null;
+  areaId: string | null;
   emailSentAt: Date | null;
   emailLastError: string | null;
   dueDate: Date | null;
@@ -115,6 +123,8 @@ type InvoiceRow = {
     number: string | null;
     issuedAt: Date | null;
     documentType: PrismaDocumentType;
+    grossAmount: Decimal;
+    createdAt: Date;
   }>;
 };
 
@@ -182,24 +192,65 @@ export class InvoicesService {
       },
     },
     referencedBy: {
-      where: { documentType: DocumentType.CREDIT_NOTE },
+      where: {
+        documentType: { in: [DocumentType.CREDIT_NOTE, DocumentType.DEBIT_NOTE] },
+      },
       select: {
         id: true,
         number: true,
         issuedAt: true,
         documentType: true,
+        grossAmount: true,
+        createdAt: true,
       },
-      take: 1,
+      orderBy: { createdAt: "asc" },
     },
   };
 
-  private toItem(row: InvoiceRow): InvoiceItem {
+  /**
+   * Maps a loaded invoice row. `paymentsTotal` is the Σ payments for the row
+   * (only used for INVOICE documents that have been issued).
+   */
+  private toItem(row: InvoiceRow, paymentsTotal = "0.00"): InvoiceItem {
     const hasSnapshot =
       row.status === InvoiceStatus.ISSUED ||
       row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE;
-    const creditNote = row.referencedBy?.find(
+    const credits = (row.referencedBy ?? []).filter(
       (r) => r.documentType === DocumentType.CREDIT_NOTE,
     );
+    const debits = (row.referencedBy ?? []).filter(
+      (r) => r.documentType === DocumentType.DEBIT_NOTE,
+    );
+    const noteView = (r: (typeof credits)[number]) => ({
+      id: r.id,
+      number: r.number,
+      grossAmount: moneyString(r.grossAmount),
+      createdAt: r.createdAt.toISOString(),
+    });
+    // Full-cancellation note: the credit whose gross equals the invoice gross.
+    const creditNote =
+      row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+        ? (credits.find(
+            (r) => moneyString(r.grossAmount) === moneyString(row.grossAmount),
+          ) ?? credits[0])
+        : undefined;
+    let outstanding: string | undefined;
+    if (hasSnapshot && row.documentType === DocumentType.INVOICE) {
+      const creditsTotal = credits.reduce(
+        (acc, r) => addMoney(acc, moneyString(r.grossAmount)),
+        "0.00",
+      );
+      const debitsTotal = debits.reduce(
+        (acc, r) => addMoney(acc, moneyString(r.grossAmount)),
+        "0.00",
+      );
+      outstanding = computeOutstandingV2({
+        gross: moneyString(row.grossAmount),
+        paymentsTotal,
+        creditNotesTotal: creditsTotal,
+        debitNotesTotal: debitsTotal,
+      });
+    }
     return {
       id: row.id,
       number: row.number,
@@ -249,6 +300,7 @@ export class InvoicesService {
         vatRate: moneyString(line.vatRate),
         lineTotal: moneyString(line.lineTotal),
         vatAmount: moneyString(line.vatAmount),
+        vatBasis: line.vatBasis ?? null,
       })),
       visits: row.visits.map((link) => ({
         id: link.visit.id,
@@ -261,6 +313,7 @@ export class InvoicesService {
       creditNoteReason: row.creditNoteReason,
       billingMonth: row.billingMonth ? dateToIsoDate(row.billingMonth) : null,
       siteId: row.siteId,
+      areaId: row.areaId,
       emailSentAt: row.emailSentAt?.toISOString() ?? null,
       emailLastError: row.emailLastError,
       dueDate: row.dueDate ? dateToIsoDate(row.dueDate) : null,
@@ -272,7 +325,29 @@ export class InvoicesService {
               issuedAt: creditNote.issuedAt.toISOString(),
             }
           : null,
+      outstanding,
+      creditNotes: hasSnapshot ? credits.map(noteView) : undefined,
+      debitNotes: hasSnapshot ? debits.map(noteView) : undefined,
     };
+  }
+
+  /** Σ payments for one invoice (0.00 when none). */
+  private async paymentsTotal(invoiceId: string): Promise<string> {
+    const agg = await this.prisma.payment.aggregate({
+      where: { invoiceId },
+      _sum: { amount: true },
+    });
+    return moneyString(agg._sum.amount ?? 0);
+  }
+
+  /** toItem + payments aggregate (outstanding computed from the loaded notes). */
+  private async toItemWithOutstanding(row: InvoiceRow): Promise<InvoiceItem> {
+    const needsPayments =
+      row.documentType === DocumentType.INVOICE &&
+      (row.status === InvoiceStatus.ISSUED ||
+        row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE);
+    const paid = needsPayments ? await this.paymentsTotal(row.id) : "0.00";
+    return this.toItem(row, paid);
   }
 
   private isSqlState(error: unknown, code: string): boolean {
@@ -327,11 +402,41 @@ export class InvoicesService {
     );
   }
 
+  private isSiteBillingMonthViolation(error: unknown): boolean {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (/invoices_site_billing_month/i.test(msg)) return true;
+    return this.isSqlState(error, "23505") && !this.isUniqueVisitViolation(error);
+  }
+
+  private throwSiteAlreadyInvoiced(
+    siteId: string,
+    billingMonth: Date,
+    conflictingInvoiceId: string | null,
+  ): never {
+    throw new AppException(
+      ErrorCode.SITE_ALREADY_INVOICED_FOR_MONTH,
+      "An invoice already exists for this site and billing month",
+      {
+        siteId,
+        billingMonth: dateToIsoDate(billingMonth),
+        conflictingInvoiceId,
+      },
+    );
+  }
+
   private mapWriteError(error: unknown): never {
     if (this.isSqlState(error, "23P02")) {
       throw new AppException(ErrorCode.INVOICE_IMMUTABLE, "Issued invoice is immutable");
     }
     if (error instanceof AppException) throw error;
+    // Non-zero rate with a vat_basis set, or a too-short basis string.
+    const msg = error instanceof Error ? error.message : String(error);
+    if (/invoice_lines_vat_basis_chk/i.test(msg)) {
+      throw new AppException(
+        ErrorCode.VAT_BASIS_REQUIRED,
+        "Invalid VAT basis for line",
+      );
+    }
     throw error;
   }
 
@@ -348,6 +453,7 @@ export class InvoicesService {
     return lines.map((line, index) => {
       const amounts = buildLineAmounts(line);
       return {
+        vatBasis: normalizeVatBasis(line),
         id: createId(),
         invoiceId,
         lineNo: index + 1,
@@ -445,6 +551,7 @@ export class InvoicesService {
 
     const where: Prisma.InvoiceWhereInput = {
       ...(query.status ? { status: query.status } : {}),
+      ...(query.type ? { documentType: query.type } : {}),
       ...(query.clientId ? { clientId: query.clientId } : {}),
       ...(dateFilter
         ? {
@@ -472,6 +579,35 @@ export class InvoicesService {
       }),
     ]);
 
+    const parentIds = rows
+      .filter((row) => row.documentType === DocumentType.INVOICE)
+      .map((row) => row.id);
+    const noteRows =
+      parentIds.length > 0
+        ? await this.prisma.invoice.findMany({
+            where: {
+              referencesInvoiceId: { in: parentIds },
+              documentType: { in: [DocumentType.CREDIT_NOTE, DocumentType.DEBIT_NOTE] },
+            },
+            select: {
+              id: true,
+              number: true,
+              documentType: true,
+              grossAmount: true,
+              createdAt: true,
+              referencesInvoiceId: true,
+            },
+            orderBy: { createdAt: "asc" },
+          })
+        : [];
+    const notesByParent = new Map<string, typeof noteRows>();
+    for (const note of noteRows) {
+      const key = note.referencesInvoiceId!;
+      const list = notesByParent.get(key) ?? [];
+      list.push(note);
+      notesByParent.set(key, list);
+    }
+
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -488,6 +624,16 @@ export class InvoicesService {
         grossAmount: moneyString(row.grossAmount),
         issuedAt: row.issuedAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
+        relatedNotes:
+          row.documentType === DocumentType.INVOICE
+            ? (notesByParent.get(row.id) ?? []).map((note) => ({
+                id: note.id,
+                number: note.number,
+                documentType: note.documentType,
+                grossAmount: moneyString(note.grossAmount),
+                createdAt: note.createdAt.toISOString(),
+              }))
+            : undefined,
       })),
       total,
       page,
@@ -504,7 +650,7 @@ export class InvoicesService {
     if (!row) {
       throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
     }
-    return this.toItem(row as unknown as InvoiceRow);
+    return this.toItemWithOutstanding(row as unknown as InvoiceRow);
   }
 
   async create(user: AuthRequestUser, body: CreateInvoiceBody): Promise<InvoiceItem> {
@@ -515,14 +661,57 @@ export class InvoicesService {
       throw new AppException(ErrorCode.NOT_FOUND, "Client not found");
     }
 
+    let siteId: string | null = null;
+    let areaId: string | null = null;
+    if (body.siteId) {
+      const site = await this.prisma.site.findUnique({
+        where: { id: body.siteId },
+        select: { id: true, clientId: true, areaId: true },
+      });
+      if (!site || site.clientId !== body.clientId) {
+        throw new AppException(ErrorCode.NOT_FOUND, "Site not found for client");
+      }
+      siteId = site.id;
+      areaId = site.areaId;
+    } else if (body.visitIds && body.visitIds.length > 0) {
+      // Derive site/area from the first visit when no explicit siteId.
+      const firstVisit = await this.prisma.visit.findUnique({
+        where: { id: body.visitIds[0] },
+        select: { siteId: true, site: { select: { areaId: true } } },
+      });
+      if (firstVisit) {
+        siteId = firstVisit.siteId;
+        areaId = firstVisit.site.areaId;
+      }
+    }
+
+    assertValidVatRates(body.lines);
+
     const visitIds = body.visitIds ?? [];
     const visits = await this.loadInvoiceableVisits(body.clientId, visitIds);
     const lines = this.resolveLines(body.lines, visits);
 
     const invoiceId = createId();
+    // INVOICE rows require billing_month (invoices_billing_month_chk). The
+    // unique index invoices_site_billing_month_uidx allows one INVOICE per
+    // (site_id, billing_month); a second one is rejected with 409
+    // SITE_ALREADY_INVOICED_FOR_MONTH (no silent site_id = NULL fallback).
     const billingMonth = isoDateToDate(
       firstDayOfMonth(monthOf(todayInSofia(new Date()))),
     );
+
+    if (siteId) {
+      const existing = await this.prisma.invoice.findFirst({
+        where: {
+          siteId,
+          billingMonth,
+          documentType: DocumentType.INVOICE,
+        },
+        select: { id: true, number: true, status: true },
+      });
+      if (existing) this.throwSiteAlreadyInvoiced(siteId, billingMonth, existing.id);
+    }
+
     try {
       const row = await this.prisma.transaction(async (tx) => {
         await tx.invoice.create({
@@ -537,6 +726,8 @@ export class InvoicesService {
             grossAmount: "0.00",
             notes: body.notes ?? null,
             billingMonth,
+            siteId,
+            areaId,
             createdById: user.id,
           },
         });
@@ -562,11 +753,19 @@ export class InvoicesService {
           include: this.include,
         });
       });
-      return this.toItem(row as unknown as InvoiceRow);
+      return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
       if (this.isUniqueVisitViolation(error)) {
         const first = visitIds[0];
         if (first) await this.throwVisitAlreadyInvoiced(first);
+      }
+      // Race: another invoice took (site_id, billing_month) between check and insert.
+      if (siteId && this.isSiteBillingMonthViolation(error)) {
+        const winner = await this.prisma.invoice.findFirst({
+          where: { siteId, billingMonth, documentType: DocumentType.INVOICE },
+          select: { id: true },
+        });
+        this.throwSiteAlreadyInvoiced(siteId, billingMonth, winner?.id ?? null);
       }
       this.mapWriteError(error);
     }
@@ -589,6 +788,8 @@ export class InvoicesService {
     if (existing.status !== InvoiceStatus.DRAFT) {
       throw new AppException(ErrorCode.INVOICE_ALREADY_ISSUED, "Invoice is already issued");
     }
+
+    assertValidVatRates(body.lines);
 
     const clientId = body.clientId ?? existing.clientId;
     if (body.clientId) {
@@ -670,7 +871,7 @@ export class InvoicesService {
           include: this.include,
         });
       });
-      return this.toItem(row as unknown as InvoiceRow);
+      return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
       if (this.isUniqueVisitViolation(error)) {
         const first = (body.visitIds ?? [])[0];
@@ -701,9 +902,28 @@ export class InvoicesService {
             );
           }
 
-          const lineCount = await tx.invoiceLine.count({ where: { invoiceId: id } });
-          if (lineCount === 0) {
+          const issueLines: Array<{
+            lineNo: number;
+            vatRate: Decimal;
+            vatBasis: string | null;
+          }> = await tx.invoiceLine.findMany({
+            where: { invoiceId: id },
+            select: { lineNo: true, vatRate: true, vatBasis: true },
+            orderBy: { lineNo: "asc" },
+          });
+          if (issueLines.length === 0) {
             throw new AppException(ErrorCode.EMPTY_INVOICE, "Invoice has no lines");
+          }
+          await assertCompanyProfileReady(tx);
+          const missingBasis = issueLines.filter(
+            (line) => Number(line.vatRate) === 0 && !line.vatBasis?.trim(),
+          );
+          if (missingBasis.length > 0) {
+            throw new AppException(
+              ErrorCode.VAT_BASIS_REQUIRED,
+              "VAT basis is required for 0% VAT lines",
+              { lineNos: missingBasis.map((line) => line.lineNo) },
+            );
           }
 
           const counter = await lockInvoiceCounterForUpdate(tx);
@@ -741,10 +961,35 @@ export class InvoicesService {
           });
 
           const client = invoice.client;
+          const completeness = issueDataComplete({
+            legalName: client.name,
+            eik: client.eik,
+            registeredAddress: client.registeredAddress,
+            legalRepresentative: client.legalRepresentative,
+          });
+          if (!completeness.complete) {
+            throw new AppException(
+              ErrorCode.CLIENT_ISSUE_DATA_INCOMPLETE,
+              "Client issue data incomplete",
+              { missing: completeness.missing },
+            );
+          }
+
           const issuedAt = new Date();
           const dueDate = isoDateToDate(
             defaultDueDateFromIssued(todayInSofia(issuedAt)),
           );
+
+          // Snapshot area_id from site if site is set and area still null (D29).
+          let areaId = invoice.areaId;
+          if (invoice.siteId && !areaId) {
+            const site = await tx.site.findUnique({
+              where: { id: invoice.siteId },
+              select: { areaId: true },
+            });
+            areaId = site?.areaId ?? null;
+          }
+
           await tx.invoice.update({
             where: { id },
             data: {
@@ -753,6 +998,7 @@ export class InvoicesService {
               issuedAt,
               issuedById: user.id,
               dueDate,
+              areaId,
               clientLegalName: client.name,
               clientEik: client.eik ?? "",
               clientVatNumber: client.vatNumber ?? "",
@@ -772,7 +1018,7 @@ export class InvoicesService {
         // so pool acquisition does not time out while earlier txs hold the lock.
         { timeout: 120_000, maxWait: 120_000 },
       );
-      return this.toItem(row as unknown as InvoiceRow);
+      return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
       this.mapWriteError(error);
     }

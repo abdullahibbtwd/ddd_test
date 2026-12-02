@@ -32,10 +32,19 @@ When the visit’s linked invoice is **issued**, product fields are copied into 
 
 There is **no** never-to-be-invoiced confirm path in this model — snapshots only on invoice issue.
 
+## Email (Task 25)
+
+- `POST /api/visits/:id/service-report/email` — ADMIN/OFFICE any visit; FIELD own visits only.
+- Body `{ to? }`: defaults to client billing email; override must be a valid email (`overrideUsed: true` in the 202 response).
+- No client email and no override → 422 `NO_RECIPIENT_EMAIL`.
+- Missing minimum data → 422 `SERVICE_REPORT_NOT_READY`.
+- Enqueues on the **`service-report-email`** queue (new; not invoice-email). Job id: `service_report_email_<visitId>_<attempt>`.
+- Worker renders the same PDF template as the download route (not stored), attaches it, writes `email_events` with `kind = SERVICE_REPORT` and `visit_id`.
+- Default BullMQ retry (5 attempts, exponential 5s).
+
 ## What P9 does not do
 
 - No separate report numbering series
-- No email of reports
 - No photos on the report (or in point checks UI)
 - No “report generated” flag / history / versioning table — generating multiple times yields the same PDF for the same frozen data
 - PDFs are generated on demand (no disk storage), same rule as Task 16 invoices

@@ -8,7 +8,7 @@ const FIELD = { email: "field@e2e.local", password: "E2eFieldPass1!" };
 async function login(page: Page, creds: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(creds.email);
-  await page.getByLabel("Парола").fill(creds.password);
+  await page.getByLabel("Парола", { exact: true }).fill(creds.password);
   await page.getByRole("button", { name: "Вход" }).click();
 }
 
@@ -38,6 +38,7 @@ async function openSettingsUsers(page: Page, isPhone: boolean) {
 }
 
 test("logs in as admin, shows nav, logs out", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   const isPhone = testInfo.project.name === "phone-390";
   await login(page, ADMIN);
 
@@ -45,9 +46,12 @@ test("logs in as admin, shows nav, logs out", async ({ page }, testInfo) => {
   const nav = await visibleNav(page, isPhone);
   await expect(nav.getByRole("link", { name: "Клиенти" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Настройки" })).toBeVisible();
+  // Phone visibleNav opens the drawer — close it before the account menu.
+  if (isPhone) await page.keyboard.press("Escape");
 
-  // Account menu lives in the top navbar (desktop + phone).
-  await page.getByRole("button", { name: "E2E Admin" }).click();
+  // Account menu lives in the top navbar (desktop + phone). On phone the
+  // visible label is initials-only; aria-label / haspopup still expose it.
+  await page.locator('header button[aria-haspopup="menu"]').click();
   await page.getByRole("menuitem", { name: "Изход" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
@@ -86,13 +90,13 @@ test("FIELD user does not see Настройки and is redirected away from /se
   const isPhone = testInfo.project.name === "phone-390";
   await login(page, FIELD);
 
-  await expect(page).toHaveURL(/\/sites/);
+  await expect(page).toHaveURL(/\/$/);
   const nav = await visibleNav(page, isPhone);
   await expect(nav.getByRole("link", { name: "Този месец" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Настройки" })).toHaveCount(0);
 
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\/sites/);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("OFFICE cannot reach /settings", async ({ page }, testInfo) => {
@@ -111,9 +115,9 @@ test("OFFICE cannot reach /settings", async ({ page }, testInfo) => {
 
 test("FIELD cannot reach /settings/audit", async ({ page }) => {
   await login(page, FIELD);
-  await expect(page).toHaveURL(/\/sites/);
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/settings/audit");
-  await expect(page).toHaveURL(/\/sites/);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("admin opens Настройки > Потребители (default tab)", async ({ page }, testInfo) => {
@@ -215,7 +219,7 @@ async function loginFreshUser(
   const userPage = await context.newPage();
   await userPage.goto("/login");
   await userPage.getByLabel("Имейл").fill(email);
-  await userPage.getByLabel("Парола").fill(password);
+  await userPage.getByLabel("Парола", { exact: true }).fill(password);
   await userPage.getByRole("button", { name: "Вход" }).click();
   return userPage;
 }
@@ -239,7 +243,7 @@ test.describe("Task 9: users and areas", () => {
     await fieldPage.locator('input[name="newPassword"]').fill(newPassword);
     await fieldPage.locator('input[name="repeatPassword"]').fill(newPassword);
     await fieldPage.getByRole("button", { name: "Запази паролата" }).click();
-    await expect(fieldPage).toHaveURL(/\/sites/);
+    await expect(fieldPage).toHaveURL(/\/$/);
 
     const fieldNav = await visibleNav(fieldPage, isPhone);
     await expect(fieldNav.getByRole("link", { name: "Обекти" })).toBeVisible();
@@ -249,8 +253,11 @@ test.describe("Task 9: users and areas", () => {
     // Admin deactivates the user — find via search filter, never by list position.
     await page.goto("/settings/users");
     await page.getByPlaceholder("Име или имейл").fill(email);
-    await expect(page.locator("table tbody").getByText(email)).toBeVisible({ timeout: 15_000 });
-    await page.locator("table tbody").getByText(email).click();
+    const userRow = isPhone
+      ? page.getByRole("button", { name: new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) })
+      : page.locator("table tbody").getByText(email);
+    await expect(userRow).toBeVisible({ timeout: 15_000 });
+    await userRow.click();
     const editDrawer = page.getByRole("dialog", { name: "Редакция на потребител" });
     await editDrawer.getByRole("button", { name: "Деактивиране" }).click();
     await page
@@ -283,9 +290,11 @@ test.describe("Task 9: users and areas", () => {
     await expect(createDrawer).toHaveCount(0);
 
     await page.getByLabel("Търсене").fill(areaName);
-    const areaCell = page.getByRole("cell", { name: areaName, exact: true });
-    await expect(areaCell).toBeVisible({ timeout: 15_000 });
-    await areaCell.click();
+    const areaItem = isPhone
+      ? page.getByRole("button", { name: new RegExp(`^${areaName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })
+      : page.getByRole("cell", { name: areaName, exact: true });
+    await expect(areaItem).toBeVisible({ timeout: 15_000 });
+    await areaItem.click();
 
     const editDrawer = page.getByRole("dialog", { name: "Редакция на район" });
     await editDrawer.getByRole("checkbox", { name: "Активен" }).uncheck();
@@ -293,9 +302,11 @@ test.describe("Task 9: users and areas", () => {
     await expect(editDrawer).toHaveCount(0);
 
     await page.getByLabel("Търсене").fill(areaName);
-    const areaCellAfter = page.getByRole("cell", { name: areaName, exact: true });
-    await expect(areaCellAfter).toBeVisible({ timeout: 15_000 });
-    await areaCellAfter.click();
+    const areaItemAfter = isPhone
+      ? page.getByRole("button", { name: new RegExp(`^${areaName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })
+      : page.getByRole("cell", { name: areaName, exact: true });
+    await expect(areaItemAfter).toBeVisible({ timeout: 15_000 });
+    await areaItemAfter.click();
     await expect(
       page.getByRole("dialog", { name: "Редакция на район" }).getByRole("checkbox", { name: "Активен" }),
     ).not.toBeChecked();

@@ -10,8 +10,7 @@ export type AgreementPageDtoOutputItemsItemServiceType =
   (typeof AgreementPageDtoOutputItemsItemServiceType)[keyof typeof AgreementPageDtoOutputItemsItemServiceType];
 
 export const AgreementPageDtoOutputItemsItemServiceType = {
-  INSECT_CONTROL: "INSECT_CONTROL",
-  RODENT_CONTROL: "RODENT_CONTROL",
-  DISINFECTION: "DISINFECTION",
+  SMS: "SMS",
+  FOOD_SAMPLING: "FOOD_SAMPLING",
   OTHER: "OTHER",
 } as const;

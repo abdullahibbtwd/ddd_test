@@ -18,6 +18,7 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 const password = "correct-horse-battery";
 
@@ -131,6 +132,7 @@ describe("payments (Task 17)", () => {
         },
       ],
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
     await ctx.db.prisma.userArea.createMany({
       data: [
         { id: createId(), userId: fieldId, areaId },
@@ -145,6 +147,19 @@ describe("payments (Task 17)", () => {
   async function createFieldVisit(createdBy: string): Promise<string> {
     const visitId = createId();
     const today = todayInSofia(new Date());
+    // Task 24: one INVOICE per (site, billing month) → every visit gets its own site.
+    const visitSiteId = createId();
+    await ctx.db.prisma.site.create({
+      data: {
+        id: visitSiteId,
+        clientId,
+        areaId,
+        siteTypeId,
+        name: `Обект П ${visitSiteId.slice(0, 8)}`,
+        address: "ул. П 1",
+        status: SiteStatus.ACTIVE,
+      },
+    });
     // eslint-disable-next-line no-restricted-syntax -- fixture
     await ctx.db.prisma.$transaction(async (tx) => {
       // eslint-disable-next-line no-restricted-syntax -- fixture
@@ -153,7 +168,7 @@ describe("payments (Task 17)", () => {
           id, site_id, visit_date, treatment_type, charged_amount, rate_includes_vat,
           status, created_by, created_at, updated_at, client_mutation_id
         ) VALUES (
-          '${visitId}'::uuid, '${siteId}'::uuid, '${today}'::date, 'INSECT_CONTROL',
+          '${visitId}'::uuid, '${visitSiteId}'::uuid, '${today}'::date, 'INSECT_CONTROL',
           100.00, false, 'ACTIVE', '${createdBy}'::uuid, NOW(), NOW(), '${createId()}'::uuid
         )
       `);

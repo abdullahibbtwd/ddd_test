@@ -1,4 +1,7 @@
 import { z } from "zod";
+import {
+  AgreementServiceTypeSchema,
+} from "./agreement-service-type";
 import { AgreementStatus, AgreementStatusSchema } from "./agreement-status";
 import { CertificateStatus, CertificateStatusSchema } from "./certificate-status";
 import { addCalendarMonths } from "./dates";
@@ -134,6 +137,56 @@ export function agreementStatus(input: {
     return AgreementStatus.ACTIVE;
   }
   return AgreementStatus.ACTIVE;
+}
+
+/**
+ * Agreement display status (D30) — adds EXPIRING (≤ 30 calendar days to expiry)
+ * on top of the stored statuses.
+ */
+export const AgreementDisplayStatus = {
+  ACTIVE: "ACTIVE",
+  EXPIRING: "EXPIRING",
+  EXPIRED: "EXPIRED",
+  TERMINATED: "TERMINATED",
+  RENEWED: "RENEWED",
+} as const;
+
+export const AgreementDisplayStatusSchema = z.enum([
+  AgreementDisplayStatus.ACTIVE,
+  AgreementDisplayStatus.EXPIRING,
+  AgreementDisplayStatus.EXPIRED,
+  AgreementDisplayStatus.TERMINATED,
+  AgreementDisplayStatus.RENEWED,
+]);
+
+export type AgreementDisplayStatus = z.infer<typeof AgreementDisplayStatusSchema>;
+
+/**
+ * Computed display status (D30). Stored TERMINATED / RENEWED win;
+ * expiresAt < asOf → EXPIRED; expiresAt − asOf ≤ 30 days → EXPIRING; else ACTIVE.
+ */
+export function agreementDisplayStatus(input: {
+  expiresAt: string;
+  storedStatus: AgreementStatus;
+  asOf: string;
+}): AgreementDisplayStatus {
+  assertDate(input.expiresAt);
+  assertDate(input.asOf);
+  AgreementStatusSchema.parse(input.storedStatus);
+
+  if (input.storedStatus === AgreementStatus.TERMINATED) {
+    return AgreementDisplayStatus.TERMINATED;
+  }
+  if (input.storedStatus === AgreementStatus.RENEWED) {
+    return AgreementDisplayStatus.RENEWED;
+  }
+  if (input.expiresAt < input.asOf) {
+    return AgreementDisplayStatus.EXPIRED;
+  }
+  if (calendarDaysBetween(input.asOf, input.expiresAt) <= 30) {
+    return AgreementDisplayStatus.EXPIRING;
+  }
+  return AgreementDisplayStatus.ACTIVE;
 }
 
 export type FoodScheduleDueResult = {
@@ -301,7 +354,7 @@ export const AgreementCreateBodySchema = z
   .object({
     clientId: z.uuid(),
     siteId: z.uuid(),
-    serviceType: ServiceTypeSchema,
+    serviceType: AgreementServiceTypeSchema,
     signedAt: dateString,
     expiresAt: dateString,
     contractValue: moneyNonNegative,
@@ -361,6 +414,7 @@ export const AgreementListQuerySchema = PageQuerySchema.extend({
   clientId: z.uuid().optional(),
   siteId: z.uuid().optional(),
   status: AgreementStatusSchema.optional(),
+  serviceType: AgreementServiceTypeSchema.optional(),
   expiringWithin: z.coerce.number().int().min(0).max(365).optional(),
 });
 
@@ -561,11 +615,13 @@ export const AgreementItemSchema = z.object({
   clientName: z.string().optional(),
   siteId: z.uuid(),
   siteName: z.string().optional(),
-  serviceType: ServiceTypeSchema,
+  serviceType: AgreementServiceTypeSchema,
   signedAt: dateString,
   expiresAt: dateString,
   contractValue: z.string(),
   status: AgreementStatusSchema,
+  /** Server-computed display status incl. EXPIRING (D30). */
+  displayStatus: AgreementDisplayStatusSchema.optional(),
   storedStatus: AgreementStatusSchema,
   previousAgreementId: z.uuid().nullable(),
   notes: z.string().nullable(),

@@ -13,7 +13,7 @@ const E2E_FROZEN_NOTES = "__e2e_products_v1___frozen";
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -64,7 +64,11 @@ test.describe("products OFFICE 1440", () => {
 
   test("create product, visit products/checks, report PDF, frozen disabled", async ({
     page,
-  }) => {
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name === "phone-390",
+      "intentional: full OFFICE 1440 product flow; phone covered by OFFICE 390",
+    );
     test.setTimeout(60_000);
     await login(page, OFFICE.email, OFFICE.password);
     await expect(page.getByRole("heading", { level: 1, name: "Табло" })).toBeVisible({
@@ -77,12 +81,25 @@ test.describe("products OFFICE 1440", () => {
 
     const unique = `E2E-P18-${Date.now()}`;
     await page.getByTestId("products-new").click();
+    await expect(page.getByTestId("product-drawer")).toBeVisible();
     await page.getByTestId("product-name").fill(unique);
     await page.getByTestId("product-substances").fill("тест-вещество");
+    const created = page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/products") &&
+        r.request().method() === "POST" &&
+        r.status() >= 200 &&
+        r.status() < 300,
+    );
     await page.getByTestId("product-save").click();
+    await created;
+    await expect(page.getByTestId("product-drawer")).toHaveCount(0, { timeout: 10_000 });
     // List is paginated — search so the new row is on the first page.
     await page.getByTestId("products-search").fill(unique);
-    await expect(page.getByText(unique)).toBeVisible({ timeout: 10_000 });
+    // ResponsiveList keeps table + cards mounted; take the first match.
+    await expect(page.getByText(unique, { exact: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
 
     const openVisitId = await findVisitIdByNotes(page, E2E_OPEN_NOTES);
     await page.goto(`/visits/${openVisitId}/edit`);
@@ -142,7 +159,8 @@ test.describe("products FIELD 390", () => {
   test("own visit product/checks/report; frozen disabled", async ({ page }) => {
     test.setTimeout(60_000);
     await login(page, FIELD.email, FIELD.password);
-    await expect(page.getByRole("heading", { level: 1, name: "Обекти" })).toBeVisible({
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Днес/, {
       timeout: 15_000,
     });
 

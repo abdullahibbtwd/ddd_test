@@ -1,0 +1,21 @@
+{
+  "tab": "Company",
+  "description": "Supplier details for invoices and service reports.",
+  "note": "These details are shown on invoices and service reports.",
+  "placeholderBanner": "Fill in the company details before the first invoice.",
+  "logoNote": "Logo: will be added in a later release",
+  "saved": "Company details saved.",
+  "loadError": "Could not load company details.",
+  "fields": {
+    "legalName": "Company (legal name)",
+    "eik": "Company ID (EIK)",
+    "vatNumber": "VAT number",
+    "registeredAddress": "Registered address",
+    "mol": "Representative (MOL)",
+    "iban": "IBAN",
+    "bankName": "Bank"
+  },
+  "errors": {
+    "required": "Required field."
+  }
+}

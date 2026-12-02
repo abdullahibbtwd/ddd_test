@@ -97,6 +97,69 @@ export async function startTestDb(): Promise<TestDb> {
         ON CONFLICT (id) DO UPDATE SET next_value = 1
       `);
     }
+    // company_profile + bootstrap actor (migration seed); restore after TRUNCATE.
+    if (
+      (
+        await prisma.$queryRaw<{ exists: boolean }[]>`
+          SELECT to_regclass('public.company_profile') IS NOT NULL AS exists
+        `
+      )[0]?.exists
+    ) {
+      // eslint-disable-next-line no-restricted-syntax -- test DB reset re-seeds company_profile
+      await prisma.$executeRawUnsafe(`
+        INSERT INTO users (
+          id, email, name, role, password_hash, is_active, must_change_password,
+          failed_login_count, password_changed_at, created_at, updated_at
+        ) VALUES (
+          '00000000-0000-7000-8000-0000000000c1',
+          'system-company-profile@local',
+          'System (company profile seed)',
+          'ADMIN',
+          '!',
+          false,
+          true,
+          0,
+          CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP,
+          CURRENT_TIMESTAMP
+        ) ON CONFLICT (id) DO NOTHING;
+
+        INSERT INTO company_profile (
+          id, legal_name, eik, vat_number, registered_address, mol, iban, bank_name,
+          logo_file_id, updated_at, updated_by
+        ) VALUES (
+          'default',
+          'Настройте фирмените данни',
+          '000000000',
+          NULL,
+          'Настройте адреса в Настройки → Фирма',
+          'Настройте представителя',
+          'Настройте IBAN',
+          'Настройте банката',
+          NULL,
+          CURRENT_TIMESTAMP,
+          '00000000-0000-7000-8000-0000000000c1'
+        ) ON CONFLICT (id) DO UPDATE SET
+          legal_name = EXCLUDED.legal_name,
+          eik = EXCLUDED.eik,
+          vat_number = EXCLUDED.vat_number,
+          registered_address = EXCLUDED.registered_address,
+          mol = EXCLUDED.mol,
+          iban = EXCLUDED.iban,
+          bank_name = EXCLUDED.bank_name,
+          logo_file_id = EXCLUDED.logo_file_id,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = CURRENT_TIMESTAMP;
+      `);
+      // The re-seed above fired audit triggers; tests expect an empty audit_log
+      // after resetDb(), so drop those rows (audit_log blocks DELETE via triggers).
+      // eslint-disable-next-line no-restricted-syntax -- test DB reset clears audit rows from the re-seed
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE audit_log DISABLE TRIGGER USER;
+        DELETE FROM audit_log;
+        ALTER TABLE audit_log ENABLE TRIGGER USER;
+      `);
+    }
   }
 
   async function stop(): Promise<void> {

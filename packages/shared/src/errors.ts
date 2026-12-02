@@ -27,8 +27,11 @@ export const ErrorCode = {
   INVOICE_NUMBER_COUNTER_CORRUPTED: "INVOICE_NUMBER_COUNTER_CORRUPTED",
   CREDIT_NOTE_ALREADY_EXISTS: "CREDIT_NOTE_ALREADY_EXISTS",
   CREDIT_NOTE_FOR_NON_ISSUED: "CREDIT_NOTE_FOR_NON_ISSUED",
+  CREDIT_NOTE_EXCEEDS_ORIGINAL: "CREDIT_NOTE_EXCEEDS_ORIGINAL",
   DEBIT_NOTE_FOR_NON_ISSUED: "DEBIT_NOTE_FOR_NON_ISSUED",
   BATCH_MONTH_INVALID: "BATCH_MONTH_INVALID",
+  COMPANY_PROFILE_NOT_SET: "COMPANY_PROFILE_NOT_SET",
+  VAT_BASIS_REQUIRED: "VAT_BASIS_REQUIRED",
   PDF_RENDER_FAILED: "PDF_RENDER_FAILED",
   EMAIL_ENQUEUE_FAILED: "EMAIL_ENQUEUE_FAILED",
   CLIENT_EMAIL_MISSING: "CLIENT_EMAIL_MISSING",
@@ -37,6 +40,12 @@ export const ErrorCode = {
   PAYMENT_IMMUTABLE: "PAYMENT_IMMUTABLE",
   INVOICE_NOT_ISSUED: "INVOICE_NOT_ISSUED",
   HANDOVER_IMMUTABLE: "HANDOVER_IMMUTABLE",
+  /** 409 — handover already fully reversed (D27 second reversal). */
+  HANDOVER_ALREADY_REVERSED: "HANDOVER_ALREADY_REVERSED",
+  /** 422 — line VAT rate is not one of 0 / 9 / 20. */
+  INVALID_VAT_RATE: "INVALID_VAT_RATE",
+  /** 409 — site already has a non-cancelled invoice for the billing month. */
+  SITE_ALREADY_INVOICED_FOR_MONTH: "SITE_ALREADY_INVOICED_FOR_MONTH",
   REMINDER_INVOICE_NOT_OVERDUE: "REMINDER_INVOICE_NOT_OVERDUE",
   REMINDER_NO_EMAIL: "REMINDER_NO_EMAIL",
   VISIT_NOT_INVOICED: "VISIT_NOT_INVOICED",
@@ -64,6 +73,37 @@ export const ErrorCode = {
   NOTIFICATION_ALREADY_READ: "NOTIFICATION_ALREADY_READ",
   NOTIFICATION_ALREADY_DISMISSED: "NOTIFICATION_ALREADY_DISMISSED",
   RULE_MISCONFIGURED: "RULE_MISCONFIGURED",
+  /** 422 — client snapshot missing required issue fields (D9). */
+  CLIENT_ISSUE_DATA_INCOMPLETE: "CLIENT_ISSUE_DATA_INCOMPLETE",
+  /**
+   * Informational — batch site skipped because the billing month is not a
+   * due month for the subscription frequency (D3). Not thrown as an error;
+   * reported per-site in the batch response.
+   */
+  NOT_A_DUE_MONTH: "NOT_A_DUE_MONTH",
+  /** 403 — non-ADMIN tried to trigger the notification sweep (D26). */
+  SWEEP_TRIGGER_FORBIDDEN: "SWEEP_TRIGGER_FORBIDDEN",
+  /**
+   * 403 — FIELD hit a general invoice route (create/issue/edit/credit/debit).
+   * Distinct from the DB immutability trigger (23P02) on issued invoices.
+   */
+  FIELD_INVOICE_FORBIDDEN: "FIELD_INVOICE_FORBIDDEN",
+  /**
+   * 403 — FIELD tried to issue an invoice for a visit they neither recorded
+   * nor lead (`created_by ≠ actor` and not LEAD on visit_employees).
+   * Out-of-area visits stay 404 NOT_FOUND.
+   */
+  VISIT_NOT_OWNED: "VISIT_NOT_OWNED",
+  /**
+   * 422 — service-report email has no client billing email and no body.to override.
+   */
+  NO_RECIPIENT_EMAIL: "NO_RECIPIENT_EMAIL",
+  /**
+   * 422 — visit lacks minimum data for a service report
+   * (site, date, employee, treatment type). Same readiness bar as Task 18's
+   * REPORT_INSUFFICIENT_DATA; dedicated code for the email enqueue path.
+   */
+  SERVICE_REPORT_NOT_READY: "SERVICE_REPORT_NOT_READY",
   TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
   ACCOUNT_LOCKED: "ACCOUNT_LOCKED",
   PASSWORD_CHANGE_REQUIRED: "PASSWORD_CHANGE_REQUIRED",
@@ -99,8 +139,11 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.INVOICE_NUMBER_COUNTER_CORRUPTED,
   ErrorCode.CREDIT_NOTE_ALREADY_EXISTS,
   ErrorCode.CREDIT_NOTE_FOR_NON_ISSUED,
+  ErrorCode.CREDIT_NOTE_EXCEEDS_ORIGINAL,
   ErrorCode.DEBIT_NOTE_FOR_NON_ISSUED,
   ErrorCode.BATCH_MONTH_INVALID,
+  ErrorCode.COMPANY_PROFILE_NOT_SET,
+  ErrorCode.VAT_BASIS_REQUIRED,
   ErrorCode.PDF_RENDER_FAILED,
   ErrorCode.EMAIL_ENQUEUE_FAILED,
   ErrorCode.CLIENT_EMAIL_MISSING,
@@ -109,6 +152,9 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.PAYMENT_IMMUTABLE,
   ErrorCode.INVOICE_NOT_ISSUED,
   ErrorCode.HANDOVER_IMMUTABLE,
+  ErrorCode.HANDOVER_ALREADY_REVERSED,
+  ErrorCode.INVALID_VAT_RATE,
+  ErrorCode.SITE_ALREADY_INVOICED_FOR_MONTH,
   ErrorCode.REMINDER_INVOICE_NOT_OVERDUE,
   ErrorCode.REMINDER_NO_EMAIL,
   ErrorCode.VISIT_NOT_INVOICED,
@@ -136,6 +182,13 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.NOTIFICATION_ALREADY_READ,
   ErrorCode.NOTIFICATION_ALREADY_DISMISSED,
   ErrorCode.RULE_MISCONFIGURED,
+  ErrorCode.CLIENT_ISSUE_DATA_INCOMPLETE,
+  ErrorCode.NOT_A_DUE_MONTH,
+  ErrorCode.SWEEP_TRIGGER_FORBIDDEN,
+  ErrorCode.FIELD_INVOICE_FORBIDDEN,
+  ErrorCode.VISIT_NOT_OWNED,
+  ErrorCode.NO_RECIPIENT_EMAIL,
+  ErrorCode.SERVICE_REPORT_NOT_READY,
   ErrorCode.TOO_MANY_REQUESTS,
   ErrorCode.ACCOUNT_LOCKED,
   ErrorCode.PASSWORD_CHANGE_REQUIRED,

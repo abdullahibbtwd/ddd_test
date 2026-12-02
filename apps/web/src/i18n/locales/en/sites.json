@@ -66,7 +66,7 @@
     "floorArea": "Floor area (m²)",
     "points": "Point count (NEOT/POT)",
     "pointsSection": "NEOT/POT points — {{count}}",
-    "pointsHint": "Changing the count creates or deactivates points (PATCH /api/sites/:id → reconcile).",
+    "pointsHint": "Changing the count adds or deactivates monitoring points.",
     "certificatesSection": "Certificates",
     "certificatesCounts": "Current {{current}} · Expiring {{expiring}} · Expired {{expired}}",
     "certificatesLink": "Go to certificates",

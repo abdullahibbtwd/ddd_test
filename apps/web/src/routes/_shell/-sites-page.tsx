@@ -79,6 +79,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { buildDuplicateUiState } from "./-clients-duplicates";
 import { SitesSubscriptionPanel } from "./-sites-subscription-panel";
 import { SitesVisitsPanel } from "./-sites-visits-panel";
+import { normalizePointsInput, parsePointsInput } from "@/lib/points-input";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -395,7 +396,7 @@ export function SitesPage() {
     if (clientTab === "new" && clientDupUi.saveBlocked) return;
 
     const floor = floorArea.trim() === "" ? null : Number(floorArea.replace(",", "."));
-    const pointsN = Number.parseInt(points, 10);
+    const pointsN = parsePointsInput(points);
     const base = {
       areaId: formAreaId,
       siteTypeId: formTypeId,
@@ -406,7 +407,8 @@ export function SitesPage() {
       contactPerson: contactPerson.trim() || null,
       contactPhone: contactPhone.trim() || null,
       floorAreaM2: floor != null && Number.isFinite(floor) ? floor : null,
-      monitoringPointsCount: Number.isFinite(pointsN) ? pointsN : 0,
+      // D15: empty → null → field omitted (create defaults to 0, edit keeps the count).
+      ...(pointsN === null ? {} : { monitoringPointsCount: pointsN }),
       notes: notes.trim() || null,
     };
 
@@ -1038,7 +1040,10 @@ export function SitesPage() {
                 <FormField label={t("drawer.points")}>
                   <Input
                     value={points}
-                    onChange={(e) => setPoints(e.target.value)}
+                    onChange={(e) => setPoints(normalizePointsInput(e.target.value))}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    autoComplete="off"
                     className="num"
                     disabled={readOnly}
                     data-testid="site-monitoring-count"

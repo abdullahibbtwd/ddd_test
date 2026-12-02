@@ -52,5 +52,8 @@
     "scheduleCreated": "Schedule created.",
     "recordCreated": "Sample recorded.",
     "updated": "Record saved."
-  }
+  },
+  "overdue": "Overdue",
+  "dueOnly": "Only schedules that are due.",
+  "showAll": "Show all"
 }

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const BUCKETS = [
+  { key: "not_due", color: "#94A3B8", labelKey: "aging.bucketNotDue" as const },
   { key: "0_30", color: "#1F6F54", labelKey: "aging.bucket0_30" as const },
   { key: "31_60", color: "#6BBF8A", labelKey: "aging.bucket31_60" as const },
   { key: "61_90", color: "#C89B3C", labelKey: "aging.bucket61_90" as const },
@@ -17,6 +18,8 @@ export function AgingBar({
 }: {
   totals: {
     outstanding: number;
+    /** D31: invoices whose due date is still ahead — part of the total, not of any overdue bucket. */
+    not_due?: number;
     "0_30": number;
     "31_60": number;
     "61_90": number;
@@ -26,7 +29,11 @@ export function AgingBar({
 }) {
   const { t } = useTranslation("dashboard");
   const sum =
-    totals["0_30"] + totals["31_60"] + totals["61_90"] + totals["90_plus"] || 1;
+    (totals.not_due ?? 0) +
+      totals["0_30"] +
+      totals["31_60"] +
+      totals["61_90"] +
+      totals["90_plus"] || 1;
 
   return (
     <Card>
@@ -41,7 +48,7 @@ export function AgingBar({
       <CardContent>
         <div className="flex h-6 overflow-hidden rounded-lg bg-surface-subtle">
           {BUCKETS.map((bucket) => {
-            const value = totals[bucket.key];
+            const value = totals[bucket.key] ?? 0;
             if (value <= 0) return null;
             const pct = (value / sum) * 100;
             return (
@@ -63,7 +70,7 @@ export function AgingBar({
 
         <ul className="mt-4 divide-y divide-border/70">
           {BUCKETS.map((bucket) => {
-            const value = totals[bucket.key];
+            const value = totals[bucket.key] ?? 0;
             const count = counts?.[bucket.key];
             return (
               <li key={bucket.key}>

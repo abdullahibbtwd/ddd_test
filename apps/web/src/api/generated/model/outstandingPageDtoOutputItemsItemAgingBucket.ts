@@ -14,6 +14,7 @@ export type OutstandingPageDtoOutputItemsItemAgingBucket =
   | null;
 
 export const OutstandingPageDtoOutputItemsItemAgingBucket = {
+  not_due: "not_due",
   "0_30": "0_30",
   "31_60": "31_60",
   "61_90": "61_90",

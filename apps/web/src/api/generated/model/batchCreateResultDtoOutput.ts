@@ -5,6 +5,9 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
+import type { BatchCreateResultDtoOutputCreatedItemsItem } from "./batchCreateResultDtoOutputCreatedItemsItem";
+import type { BatchCreateResultDtoOutputDueSkippedItem } from "./batchCreateResultDtoOutputDueSkippedItem";
+import type { BatchCreateResultDtoOutputFailedItemsItem } from "./batchCreateResultDtoOutputFailedItemsItem";
 
 export interface BatchCreateResultDtoOutput {
   /**
@@ -17,8 +20,11 @@ export interface BatchCreateResultDtoOutput {
    * @maximum 9007199254740991
    */
   skipped: number;
+  dueSkipped?: BatchCreateResultDtoOutputDueSkippedItem[];
   /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   siteIds: string[];
   /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   createdIds?: string[];
+  createdItems?: BatchCreateResultDtoOutputCreatedItemsItem[];
+  failedItems?: BatchCreateResultDtoOutputFailedItemsItem[];
 }

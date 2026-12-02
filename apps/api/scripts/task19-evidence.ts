@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  AgreementServiceType,
   AgreementStatus,
   createId,
   FoodResultStatus,
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
         id: prevId,
         clientId: client.id,
         siteId: site.id,
-        serviceType: ServiceType.INSECT_CONTROL,
+        serviceType: AgreementServiceType.SMS,
         signedAt: new Date("2024-01-01T00:00:00.000Z"),
         expiresAt: new Date("2025-01-01T00:00:00.000Z"),
         contractValue: "1000.00",
@@ -145,7 +146,7 @@ async function main(): Promise<void> {
         id: nextId,
         clientId: client.id,
         siteId: site.id,
-        serviceType: ServiceType.INSECT_CONTROL,
+        serviceType: AgreementServiceType.SMS,
         signedAt: new Date("2025-01-01T00:00:00.000Z"),
         expiresAt: new Date("2026-01-01T00:00:00.000Z"),
         contractValue: "1000.00",
@@ -161,7 +162,7 @@ async function main(): Promise<void> {
           id: createId(),
           clientId: client.id,
           siteId: site.id,
-          serviceType: ServiceType.INSECT_CONTROL,
+          serviceType: AgreementServiceType.SMS,
           signedAt: new Date("2026-01-01T00:00:00.000Z"),
           expiresAt: new Date("2027-01-01T00:00:00.000Z"),
           contractValue: "1000.00",

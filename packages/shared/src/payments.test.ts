@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { InvoiceStatus } from "./invoice-status";
 import { todayInSofia } from "./dates";
 import {
+  agingBucketFor,
   agingBuckets,
   AgingBucket,
+  HandoverReverseBodySchema,
   classifyInvoice,
   computeEmployeeCash,
   computeOutstanding,
@@ -125,6 +127,56 @@ describe("agingBuckets", () => {
 
   it("91 days → 90_plus", () => {
     expect(agingBuckets("2026-08-25", "2026-11-24")).toBe(AgingBucket["90_plus"]);
+  });
+
+  it("future due date → not_due", () => {
+    expect(agingBuckets("2026-11-25", "2026-11-24")).toBe(AgingBucket.not_due);
+    expect(agingBuckets("2027-06-01", "2026-11-24")).toBe(AgingBucket.not_due);
+  });
+});
+
+describe("agingBucketFor", () => {
+  const asOf = "2026-11-24";
+  const cases: Array<[string, string, AgingBucket]> = [
+    ["future (+1 day)", "2026-11-25", AgingBucket.not_due],
+    ["far future", "2027-11-24", AgingBucket.not_due],
+    ["0 days (due today)", "2026-11-24", AgingBucket["0_30"]],
+    ["30 days", "2026-10-25", AgingBucket["0_30"]],
+    ["31 days", "2026-10-24", AgingBucket["31_60"]],
+    ["60 days", "2026-09-25", AgingBucket["31_60"]],
+    ["61 days", "2026-09-24", AgingBucket["61_90"]],
+    ["90 days", "2026-08-26", AgingBucket["61_90"]],
+    ["91 days", "2026-08-25", AgingBucket["90_plus"]],
+    ["very old", "2025-01-01", AgingBucket["90_plus"]],
+  ];
+  for (const [label, due, expected] of cases) {
+    it(`${label} → ${expected}`, () => {
+      expect(agingBucketFor(due, asOf)).toBe(expected);
+    });
+  }
+
+  it("agingBuckets is a wrapper over agingBucketFor", () => {
+    for (const [, due] of cases) {
+      expect(agingBuckets(due, asOf)).toBe(agingBucketFor(due, asOf));
+    }
+  });
+});
+
+describe("HandoverReverseBodySchema", () => {
+  it("accepts positive amount and reason ≥ 3 chars", () => {
+    const r = HandoverReverseBodySchema.parse({
+      amount: "10.50",
+      reason: "  Wrong amount ",
+    });
+    expect(r).toEqual({ amount: "10.50", reason: "Wrong amount" });
+  });
+
+  it("rejects zero amount, short reason, missing fields", () => {
+    expect(HandoverReverseBodySchema.safeParse({ amount: "0", reason: "abc" }).success).toBe(false);
+    expect(HandoverReverseBodySchema.safeParse({ amount: "5.00", reason: "ab" }).success).toBe(false);
+    expect(HandoverReverseBodySchema.safeParse({ amount: "5.00", reason: "  a " }).success).toBe(false);
+    expect(HandoverReverseBodySchema.safeParse({ amount: "5.00" }).success).toBe(false);
+    expect(HandoverReverseBodySchema.safeParse({ reason: "abc" }).success).toBe(false);
   });
 });
 

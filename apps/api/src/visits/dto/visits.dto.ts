@@ -1,6 +1,8 @@
 import {
   CancelVisitBodySchema,
   CreateVisitBodySchema,
+  IssueVisitInvoiceBodySchema,
+  IssueVisitInvoiceResultSchema,
   UpdateVisitBodySchema,
   VisitItemSchema,
   VisitListQuerySchema,
@@ -14,3 +16,7 @@ export class VisitPageDto extends createZodDto(VisitPageSchema) {}
 export class CreateVisitBodyDto extends createZodDto(CreateVisitBodySchema) {}
 export class UpdateVisitBodyDto extends createZodDto(UpdateVisitBodySchema) {}
 export class CancelVisitBodyDto extends createZodDto(CancelVisitBodySchema) {}
+export class IssueVisitInvoiceBodyDto extends createZodDto(IssueVisitInvoiceBodySchema) {}
+export class IssueVisitInvoiceResultDto extends createZodDto(
+  IssueVisitInvoiceResultSchema,
+) {}

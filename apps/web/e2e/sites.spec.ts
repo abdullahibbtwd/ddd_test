@@ -26,7 +26,7 @@ function uniqueEik(n: number): string {
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -75,6 +75,8 @@ test.describe("sites", () => {
           // Archive while active sites remain → CLIENT_HAS_ACTIVE_SITES
           { status: 409, url: /\/api\/clients\// },
         ],
+        // Leaflet can throw on unmount after map view toggles.
+        allowConsole: [/_leaflet_pos/],
       },
     });
 
@@ -164,8 +166,8 @@ test.describe("sites", () => {
     await expect(editDrawer).toHaveCount(0, { timeout: 15_000 });
 
     // Find under Прекратени
-    const statusFilter = page.locator("div.space-y-1\\.5").filter({ hasText: /^Статус/ });
-    await statusFilter.getByRole("combobox").click();
+    const statusFilter = page.getByRole("combobox", { name: "Статус" });
+    await statusFilter.click();
     await page.getByRole("option", { name: "Прекратени" }).click();
     await page.getByLabel("Търсене").fill(siteA);
     await expect(page.getByRole("cell", { name: siteA })).toBeVisible({ timeout: 15_000 });
@@ -175,7 +177,7 @@ test.describe("sites", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Потвърди" }).click();
     await expect(termDrawer).toHaveCount(0, { timeout: 15_000 });
 
-    await statusFilter.getByRole("combobox").click();
+    await statusFilter.click();
     await page.getByRole("option", { name: "Активни" }).click();
     await page.getByLabel("Търсене").fill(siteA);
     await expect(page.getByRole("cell", { name: siteA })).toBeVisible({ timeout: 15_000 });
@@ -209,11 +211,12 @@ test.describe("sites", () => {
   });
   });
 
-  test("FIELD: home is /sites; no clients or settings in nav", async ({ page }, testInfo) => {
+  test("FIELD: home is /; no clients or settings in nav", async ({ page }, testInfo) => {
     const isPhone = testInfo.project.name === "phone-390";
     await login(page, FIELD.email, FIELD.password);
-    await expect(page).toHaveURL(/\/sites/);
-    await expect(page.getByRole("heading", { name: "Обекти" })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    // FIELD home is the field-today dashboard (greeting), not the OFFICE "Табло" title.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Днес/);
 
     const nav = await visibleNav(page, isPhone);
     await expect(nav.getByRole("link", { name: "Обекти" })).toBeVisible();
@@ -221,7 +224,8 @@ test.describe("sites", () => {
     await expect(nav.getByRole("link", { name: "Настройки" })).toHaveCount(0);
   });
 
-  test("ADMIN: manages site types", async ({ page }) => {
+  test("ADMIN: manages site types", async ({ page }, testInfo) => {
+    const isPhone = testInfo.project.name === "phone-390";
     const typeName = `E2E вид ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     await login(page, ADMIN.email, ADMIN.password);
     await page.goto("/settings/site-types");
@@ -232,7 +236,12 @@ test.describe("sites", () => {
     await drawer.getByRole("button", { name: "Запази" }).click();
     await expect(drawer).toHaveCount(0, { timeout: 15_000 });
     // Site types have no search filter; find by unique name (not list position).
-    await expect(page.getByRole("cell", { name: typeName, exact: true })).toBeVisible({
+    const typeItem = isPhone
+      ? page.getByRole("button", {
+          name: new RegExp(`^${typeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+        })
+      : page.getByRole("cell", { name: typeName, exact: true });
+    await expect(typeItem).toBeVisible({
       timeout: 15_000,
     });
   });

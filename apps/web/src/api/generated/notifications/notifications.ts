@@ -27,8 +27,10 @@ import type {
   NotificationPageDtoOutput,
   NotificationReadAllResultDtoOutput,
   NotificationSummaryDtoOutput,
+  NotificationSweepResultDtoOutput,
   NotificationsControllerMeParams,
   NotificationsControllerSummaryParams,
+  NotificationsControllerSweepParams,
 } from "../model";
 
 import { apiFetch } from "../../mutator";
@@ -414,6 +416,126 @@ export function useNotificationsControllerSummary<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export type notificationsControllerSweepResponseDefault = {
+  data: NotificationSweepResultDtoOutput;
+  status: number;
+};
+
+export type notificationsControllerSweepResponseError =
+  notificationsControllerSweepResponseDefault & {
+    headers: Headers;
+  };
+
+export type notificationsControllerSweepResponse =
+  notificationsControllerSweepResponseError;
+
+export const getNotificationsControllerSweepUrl = (
+  params?: NotificationsControllerSweepParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/notifications/sweep?${stringifiedParams}`
+    : `/api/notifications/sweep`;
+};
+
+export const notificationsControllerSweep = async (
+  params?: NotificationsControllerSweepParams,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<notificationsControllerSweepResponse> => {
+  return apiFetch<notificationsControllerSweepResponse>(
+    getNotificationsControllerSweepUrl(params),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getNotificationsControllerSweepMutationKey = () =>
+  ["notificationsControllerSweep"] as const;
+
+export const getNotificationsControllerSweepMutationOptions = <
+  TError = ErrorType<NotificationSweepResultDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof notificationsControllerSweep>>,
+    TError,
+    NotificationsControllerSweepMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof notificationsControllerSweep>>,
+  TError,
+  NotificationsControllerSweepMutationVariables,
+  TContext
+> => {
+  const mutationKey = getNotificationsControllerSweepMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof notificationsControllerSweep>>,
+    NotificationsControllerSweepMutationVariables
+  > = (props) => {
+    const { params } = props ?? {};
+
+    return notificationsControllerSweep(params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type NotificationsControllerSweepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof notificationsControllerSweep>>
+>;
+
+export type NotificationsControllerSweepMutationError =
+  ErrorType<NotificationSweepResultDtoOutput>;
+export type NotificationsControllerSweepMutationVariables = {
+  params?: NotificationsControllerSweepParams;
+};
+
+export const useNotificationsControllerSweep = <
+  TError = ErrorType<NotificationSweepResultDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof notificationsControllerSweep>>,
+      TError,
+      NotificationsControllerSweepMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof notificationsControllerSweep>>,
+  TError,
+  NotificationsControllerSweepMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getNotificationsControllerSweepMutationOptions(options),
+    queryClient,
+  );
+};
 export type notificationsControllerReadAllResponseDefault = {
   data: NotificationReadAllResultDtoOutput;
   status: number;

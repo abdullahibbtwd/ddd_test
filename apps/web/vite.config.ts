@@ -70,7 +70,7 @@ export default defineConfig({
     proxy: {
       // Covers API + Bull Board (/api/admin/queues)
       "/api": {
-        target: "http://localhost:3000",
+        target: process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:3000",
         changeOrigin: true,
       },
     },
@@ -79,7 +79,7 @@ export default defineConfig({
     port: 4173,
     proxy: {
       "/api": {
-        target: "http://localhost:3000",
+        target: process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:3000",
         changeOrigin: true,
       },
     },

@@ -45,3 +45,15 @@ Business model for office readers. Technical details: [DATABASE.md](./DATABASE.m
 | Fiscal receipts / device | Out of scope until client confirms |
 | НАП / e-invoicing / accounting sync | Later phases |
 | In-app notification bell | Phase 11 |
+
+## Pay before invoice (D10 / Q27) — status: open, not implemented
+
+QA asked that a payment may be recorded **before** the invoice exists (prepayment / advance). **Q27 is open**: the client has not confirmed it, and Task 23 deliberately makes **no code change**.
+
+- Today every payment is against an `ISSUED` invoice (`POST /api/invoices/:id/payments`; drafts → 409). `computeOutstandingV2` and the outstanding rows are untouched.
+- Workaround for the office: create and issue the invoice first, then record the payment. A FIELD cash payment needs a visit that already has an invoice.
+- If confirmed, the design would be a separate **advance/prepayment** record (client-level, unallocated) that is applied to an invoice at issue time — not a nullable `invoice_id` on `payments`, which would break the per-invoice outstanding and the DB guards. Same open item as tracker **Q20** above.
+
+## Cash handover reversal (Task 24, D27 / Q30)
+
+`cash_handover_reversals` holds at most one row per handover (unique `handover_id`). Amount > 0 and ≤ the original handover, reason ≥ 3 chars. `POST /api/cash-handovers/:id/reverse` (OFFICE/ADMIN). The cash ledger returns `days[].entries[]` with `kind` `HANDOVER|REVERSAL`; the reversal amount is negative and carries `relatedHandoverId` and `reason`. Net handed over = arithmetic sum. **Q30 open:** confirm with the client that “at most one reversal per handover, amount may be less than original” is the right model; if they want multiple partial reversals instead, reopen.

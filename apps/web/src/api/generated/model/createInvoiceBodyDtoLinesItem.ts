@@ -18,4 +18,10 @@ export type CreateInvoiceBodyDtoLinesItem = {
   unitPrice: string;
   /** @pattern ^\d+(\.\d{1,2})?$ */
   vatRate: string;
+  /**
+   * @minLength 3
+   * @maxLength 500
+   * @nullable
+   */
+  vatBasis?: string | null;
 };

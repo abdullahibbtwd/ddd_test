@@ -7,6 +7,7 @@ import {
   NotificationReadAllResultSchema,
   NotificationSummaryQuerySchema,
   NotificationSummarySchema,
+  NotificationSweepResultSchema,
 } from "@ddcrm/shared";
 import { createZodDto } from "nestjs-zod";
 
@@ -18,3 +19,4 @@ export class NotificationDismissResultDto extends createZodDto(NotificationDismi
 export class NotificationReadAllResultDto extends createZodDto(NotificationReadAllResultSchema) {}
 export class NotificationSummaryQueryDto extends createZodDto(NotificationSummaryQuerySchema) {}
 export class NotificationSummaryDto extends createZodDto(NotificationSummarySchema) {}
+export class NotificationSweepResultDto extends createZodDto(NotificationSweepResultSchema) {}

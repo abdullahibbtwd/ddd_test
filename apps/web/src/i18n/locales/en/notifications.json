@@ -49,5 +49,19 @@
   },
   "clientBody": {
     "AGREEMENT_EXPIRING": "Your agreement for {{siteName}} expires on {{expiresAt}}."
+  },
+  "settings": {
+    "tab": "Notifications",
+    "description": "Automatic check and manual trigger for notifications.",
+    "scheduleTitle": "Check schedule",
+    "schedule": "Automatically every day at 07:00 Sofia time",
+    "hint": "The check creates notifications for expiring certificates, agreements, food schedules and overdue invoices.",
+    "runNow": "Run now",
+    "running": "Running…",
+    "resultTitle": "Check result",
+    "created": "Notifications created: {{count}}",
+    "emails": "E-mails sent: {{count}}",
+    "kindSep": ": ",
+    "noEmail": "No e-mails"
   }
 }

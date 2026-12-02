@@ -1,4 +1,4 @@
-import { defineAbilityFor, ErrorCode } from "@ddcrm/shared";
+import { defineAbilityFor, ErrorCode, Role } from "@ddcrm/shared";
 import {
   CanActivate,
   ExecutionContext,
@@ -72,6 +72,17 @@ export class PoliciesGuard implements CanActivate {
       areaIds: user.areaIds,
     });
     if (!ability.can(required.action, required.subject)) {
+      // FIELD fast-fail on general invoice routes (distinct from DB 23P02).
+      if (
+        user.role === Role.FIELD &&
+        required.subject === "Invoice" &&
+        required.action !== "issueForOwnVisit"
+      ) {
+        throw new AppException(
+          ErrorCode.FIELD_INVOICE_FORBIDDEN,
+          "Полевите потребители нямат достъп до общи фактурни операции",
+        );
+      }
       throw new AppException(ErrorCode.FORBIDDEN, "Insufficient permissions");
     }
 

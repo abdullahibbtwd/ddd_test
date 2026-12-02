@@ -15,8 +15,10 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 const password = "correct-horse-battery";
+const ZERO_VAT_BASIS = "чл. 113, ал. 9 ЗДДС";
 
 function getSetCookie(res: { headers: Record<string, unknown> }): string[] {
   const raw = res.headers["set-cookie"];
@@ -132,6 +134,7 @@ describe("invoices", () => {
         },
       ],
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: adminId });
     await ctx.db.prisma.userArea.create({
       data: { id: createId(), userId: fieldId, areaId },
     });
@@ -174,6 +177,7 @@ describe("invoices", () => {
       quantity: string;
       unitPrice: string;
       vatRate: string;
+      vatBasis?: string | null;
     }>;
   }) {
     const res = await ctx.inject({
@@ -380,7 +384,7 @@ describe("invoices", () => {
   it("PATCH issued draft returns 409 INVOICE_ALREADY_ISSUED", async () => {
     const draft = await createDraft({
       lines: [
-        { description: "X", quantity: "1", unitPrice: "1.00", vatRate: "0" },
+        { description: "X", quantity: "1", unitPrice: "1.00", vatRate: "0", vatBasis: ZERO_VAT_BASIS },
       ],
     });
     const issued = await ctx.inject({
@@ -412,6 +416,7 @@ describe("invoices", () => {
               quantity: "1",
               unitPrice: "1.00",
               vatRate: "0",
+              vatBasis: ZERO_VAT_BASIS,
             },
           ],
         }),
@@ -490,10 +495,10 @@ describe("invoices", () => {
 
   it("lists drafts before issued", async () => {
     const draft = await createDraft({
-      lines: [{ description: "D", quantity: "1", unitPrice: "1.00", vatRate: "0" }],
+      lines: [{ description: "D", quantity: "1", unitPrice: "1.00", vatRate: "0", vatBasis: ZERO_VAT_BASIS }],
     });
     const toIssue = await createDraft({
-      lines: [{ description: "I", quantity: "1", unitPrice: "1.00", vatRate: "0" }],
+      lines: [{ description: "I", quantity: "1", unitPrice: "1.00", vatRate: "0", vatBasis: ZERO_VAT_BASIS }],
     });
     await ctx.inject({
       method: "POST",

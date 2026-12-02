@@ -13,8 +13,9 @@
   - PDF: Gotenberg HTML→PDF, `application/pdf`, същият pattern с `.pdf`.
   - Невалиден format → `INVALID_EXPORT_FORMAT` (400).
 - Празен резултат: JSON с празен `items` и нулеви/празни totals; Excel с хедъри без редове данни; PDF с една страница «Няма данни за избрания период».
-- Над **200 000** реда: `REPORT_EXPORT_TOO_LARGE` (413) преди начало на потока (`REPORT_EXPORT_ROW_CAP`).
-- Курсор: експортът чете страници по **500** реда (page cursor по стабилна подредба). Пикова DB памет ≈ O(batch); Excel `writeBuffer` държи листа за отговора под капа от 200k (не pipe stream към клиента в тази версия — заявено за преглед).
+- Над **50 000** реда: `REPORT_EXPORT_TOO_LARGE` (413) преди начало на изграждането (`REPORT_EXPORT_ROW_CAP`). Капата ще се вдигне, когато истинският streaming експорт кацне (сега Excel е `writeBuffer` в памет).
+- Курсор: експортът чете страници по **500** реда (page cursor по стабилна подредба). Пикова DB памет ≈ O(batch); Excel `writeBuffer` държи листа за отговора под капа от 50k (не pipe stream към клиента в тази версия).
+- **Service coverage:** периодът `from`/`to` е максимум **12** включителни месеца на филтърния слой (`REPORT_FILTER_INVALID` 422).
 - Excel: замразен хедър, ширини ~18, totals ред при числови агрегати. PDF: блок доставчик (invoice supplier config), резюме на филтрите, таблица, totals.
 
 ## PII

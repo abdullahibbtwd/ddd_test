@@ -1,8 +1,10 @@
 import {
+  AgreementServiceType,
   AgreementStatus,
   ClientKind,
   createId,
   EmployeeRoleOnVisit,
+  FoodResultStatus,
   InvoiceStatus,
   NotificationKind,
   Role,
@@ -15,7 +17,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password";
-import { isoDateToDate } from "../src/common/date-string";
+import { dateToIsoDate, isoDateToDate } from "../src/common/date-string";
 import { deliverNotificationEmail } from "../src/notifications/deliver-notification-email";
 import { NotificationSweepService } from "../src/notifications/notification-sweep.service";
 import { NOTIFICATION_SYSTEM_LABEL } from "../src/notifications/system-actor";
@@ -25,7 +27,7 @@ const AS_OF = "2026-06-15";
 const NEXT_DAY = "2026-06-16";
 const evidenceDir = resolve(process.cwd(), "../../docs/evidence/task-20");
 
-describe("notification sweep (Task 20)", () => {
+describe("notification sweep (Task 20 / 20b)", () => {
   let ctx: AuthTestContext;
   let adminId: string;
   let officeId: string;
@@ -145,7 +147,7 @@ describe("notification sweep (Task 20)", () => {
           id: createId(),
           clientId: client.id,
           siteId: client.site,
-          serviceType: ServiceType.DISINFECTION,
+          serviceType: AgreementServiceType.SMS,
           signedAt: isoDateToDate("2026-01-01"),
           expiresAt: isoDateToDate("2026-07-15"),
           contractValue: "100.00",
@@ -293,6 +295,113 @@ describe("notification sweep (Task 20)", () => {
         2,
       ),
     );
+  });
+
+  it("dryRun preview (CLI `pnpm notifications:sweep --dryRun`) counts exact-threshold candidates and writes nothing", async () => {
+    const preview = await sweep().preview(AS_OF);
+    expect(preview).toEqual({
+      asOf: AS_OF,
+      dryRun: true,
+      candidates: {
+        // certs at +30/+14/+7 match; +29/+15/+8 do not
+        [NotificationKind.CERTIFICATE_EXPIRING]: 3,
+        // both agreements expire at +30 (2026-07-15)
+        [NotificationKind.AGREEMENT_EXPIRING]: 2,
+        [NotificationKind.FOOD_SCHEDULE_DUE]: 1,
+        [NotificationKind.INVOICE_OVERDUE]: 1,
+      },
+    });
+    expect(await ctx.db.prisma.notification.count()).toBe(0);
+    expect(await ctx.db.prisma.emailEvent.count()).toBe(0);
+
+    // A live run afterwards creates rows for exactly those candidates.
+    const live = await sweep().run(AS_OF, async () => undefined);
+    expect(live.byKind[NotificationKind.CERTIFICATE_EXPIRING]).toBe(6);
+    // 2 agreements × (admin + office) + 1 CLIENT_CONTACT row (notify_by_email client only)
+    expect(live.byKind[NotificationKind.AGREEMENT_EXPIRING]).toBe(5);
+    expect(live.created).toBeGreaterThan(0);
+  });
+
+  it("non-food dedup still works across two same-day sweeps (NULLS NOT DISTINCT)", async () => {
+    await sweep().run(AS_OF, async () => undefined);
+    const first = await ctx.db.prisma.notification.findMany({
+      where: {
+        kind: {
+          in: [
+            NotificationKind.CERTIFICATE_EXPIRING,
+            NotificationKind.AGREEMENT_EXPIRING,
+            NotificationKind.INVOICE_OVERDUE,
+          ],
+        },
+      },
+    });
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.every((r) => r.dueDateOfThisNotification === null)).toBe(true);
+
+    await sweep().run(AS_OF, async () => undefined);
+    const second = await ctx.db.prisma.notification.findMany({
+      where: {
+        kind: {
+          in: [
+            NotificationKind.CERTIFICATE_EXPIRING,
+            NotificationKind.AGREEMENT_EXPIRING,
+            NotificationKind.INVOICE_OVERDUE,
+          ],
+        },
+      },
+    });
+    expect(second).toHaveLength(first.length);
+  });
+
+  it("food schedule notifies again after next_due_at advances to the next occurrence", async () => {
+    const schedule = await ctx.db.prisma.foodSamplingSchedule.findFirstOrThrow();
+    expect(dateToIsoDate(schedule.nextDueAt)).toBe(AS_OF);
+
+    await sweep().run(AS_OF, async () => undefined);
+    const firstFood = await ctx.db.prisma.notification.findMany({
+      where: { kind: NotificationKind.FOOD_SCHEDULE_DUE },
+    });
+    expect(firstFood).toHaveLength(2);
+    expect(
+      firstFood.every(
+        (r) => r.dueDateOfThisNotification !== null && dateToIsoDate(r.dueDateOfThisNotification) === AS_OF,
+      ),
+    ).toBe(true);
+
+    await ctx.db.prisma.foodSampleRecord.create({
+      data: {
+        id: createId(),
+        scheduleId: schedule.id,
+        siteId: schedule.siteId,
+        collectedAt: isoDateToDate(AS_OF),
+        sampleDescription: "Проба за следващ падеж",
+        resultStatus: FoodResultStatus.PENDING,
+        createdById: officeId,
+      },
+    });
+    const advanced = await ctx.db.prisma.foodSamplingSchedule.findUniqueOrThrow({
+      where: { id: schedule.id },
+    });
+    expect(dateToIsoDate(advanced.nextDueAt)).toBe("2026-09-15");
+
+    await sweep().run("2026-09-15", async () => undefined);
+    const afterNextDue = await ctx.db.prisma.notification.findMany({
+      where: { kind: NotificationKind.FOOD_SCHEDULE_DUE },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(afterNextDue).toHaveLength(4);
+    const secondOccurrence = afterNextDue.filter(
+      (r) =>
+        r.dueDateOfThisNotification !== null &&
+        dateToIsoDate(r.dueDateOfThisNotification) === "2026-09-15",
+    );
+    expect(secondOccurrence).toHaveLength(2);
+
+    await sweep().run("2026-09-15", async () => undefined);
+    const afterSameDay = await ctx.db.prisma.notification.count({
+      where: { kind: NotificationKind.FOOD_SCHEDULE_DUE },
+    });
+    expect(afterSameDay).toBe(4);
   });
 
   it("SMTP failure leaves the notification and records the email failure, then a retry sends", async () => {

@@ -12,7 +12,9 @@
   "filters": {
     "status": "Status",
     "allStatuses": "All",
-    "expiringWithin": "Expiring within days"
+    "expiringWithin": "Expiring within days",
+    "serviceType": "Service type",
+    "allServices": "All services"
   },
   "columns": {
     "client": "Client",
@@ -30,16 +32,24 @@
     "signedAt": "Signing date",
     "expiresAt": "Valid until",
     "contractValue": "Value",
-    "notes": "Notes"
+    "notes": "Notes",
+    "clientPlaceholder": "Search for a client…",
+    "clientEmpty": "No clients found."
   },
   "status": {
     "ACTIVE": "Active",
     "EXPIRED": "Expired",
     "TERMINATED": "Terminated",
-    "RENEWED": "Renewed"
+    "RENEWED": "Renewed",
+    "EXPIRING": "Expiring"
   },
   "toast": {
     "created": "Agreement created.",
     "renewed": "Agreement renewed."
+  },
+  "serviceType": {
+    "SMS": "SMS (pest control)",
+    "FOOD_SAMPLING": "Food sampling",
+    "OTHER": "Other"
   }
 }

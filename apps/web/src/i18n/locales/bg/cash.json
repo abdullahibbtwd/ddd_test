@@ -15,7 +15,8 @@
     "amount": "Сума",
     "handedOverAt": "Дата",
     "receivedBy": "Получено от",
-    "notes": "Бележки"
+    "notes": "Бележки",
+    "reason": "Причина"
   },
   "columns": {
     "date": "Дата",
@@ -24,5 +25,14 @@
   },
   "handoverSuccess": "Предаването е записано.",
   "emDash": "—",
-  "dayDetailSep": " — "
+  "dayDetailSep": " — ",
+  "reverse": "Реверсирай",
+  "reversalLabel": "Реверсия",
+  "handoverEntry": "Предаване",
+  "reverseTitle": "Реверсия на предаване",
+  "reverseDescription": "Ще бъде добавен отрицателен запис в каса. Предаването е {{amount}}; може да реверсирате и част от сумата. Възможна е само една реверсия на предаване.",
+  "reverseConfirm": "Реверсирай",
+  "reverseAmountInvalid": "Въведете сума над 0 и до {{max}}.",
+  "reverseReasonRequired": "Въведете причина (поне 3 символа).",
+  "reverseSuccess": "Реверсията е записана."
 }

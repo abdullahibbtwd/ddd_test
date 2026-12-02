@@ -13,7 +13,7 @@ const OUT = resolve(
 async function login(page: Page, creds: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(creds.email);
-  await page.getByLabel("Парола").fill(creds.password);
+  await page.getByLabel("Парола", { exact: true }).fill(creds.password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -78,6 +78,9 @@ test("capture visits screenshots at 1440 and 390", async ({ page }, testInfo) =>
   await shot("visit-create-390.png", 390, 844);
 
   await page.getByTestId("visit-notes").fill(notes);
+  // D18: lead = FIELD employee, chosen explicitly.
+  await page.getByTestId("visit-lead").click();
+  await page.getByRole("option", { name: "E2E Field", exact: true }).click();
   const createRes = page.waitForResponse(
     (r) =>
       r.url().includes("/api/visits") &&

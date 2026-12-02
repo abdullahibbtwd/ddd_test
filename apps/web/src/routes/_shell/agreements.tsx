@@ -1,7 +1,7 @@
 import {
   addCalendarMonths,
+  AgreementServiceType,
   AgreementStatus,
-  ServiceType,
   todayInSofia,
   type AgreementItem,
 } from "@ddcrm/shared";
@@ -16,7 +16,10 @@ import {
   useAgreementsControllerList,
   useAgreementsControllerRenew,
 } from "@/api/generated/agreements/agreements";
-import { useClientsControllerList } from "@/api/generated/clients/clients";
+import type {
+  AgreementCreateBodyDto,
+  AgreementsControllerListParams,
+} from "@/api/generated/model";
 import { useSitesControllerList } from "@/api/generated/sites/sites";
 import { isApiRequestError } from "@/api/mutator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -54,16 +57,31 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
+import { ClientSearchFilter } from "./-client-search-filter";
 
 export const Route = createFileRoute("/_shell/agreements")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    agreementId: typeof search.agreementId === "string" ? search.agreementId : undefined,
-  }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { agreementId?: string; expiringWithin?: number } => {
+    const raw = search.expiringWithin;
+    const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
+    return {
+      agreementId: typeof search.agreementId === "string" ? search.agreementId : undefined,
+      // D25: dashboard «Договори, изтичащи ≤7 дни» → `?expiringWithin=7` (same name the API reads).
+      expiringWithin: Number.isFinite(n) && n >= 0 ? n : undefined,
+    };
+  },
   component: AgreementsPage,
 });
 
 const PAGE_SIZE = 20;
-const SERVICES = Object.values(ServiceType);
+/** Select options for the agreement service type (СЖП / проби от храна / друго). */
+export const AGREEMENT_SERVICE_TYPES = Object.values(AgreementServiceType);
+
+/** D30: prefer the server-computed display status (adds «Изтича»); fall back to the stored one. */
+function displayStatusOf(item: AgreementItem): string {
+  return item.displayStatus ?? item.status;
+}
 
 function statusVariant(status: string) {
   if (status === AgreementStatus.ACTIVE) return "ok" as const;
@@ -80,21 +98,29 @@ function AgreementsPage() {
 
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [expiringWithin, setExpiringWithin] = useState("");
+  const [serviceFilter, setServiceFilter] = useState("all");
+  const [listClientId, setListClientId] = useState<string | null>(null);
+  const [listClientLabel, setListClientLabel] = useState("");
+  const [expiringWithin, setExpiringWithin] = useState(
+    search.expiringWithin != null ? String(search.expiringWithin) : "",
+  );
   const [createOpen, setCreateOpen] = useState(false);
   const [renewTarget, setRenewTarget] = useState<AgreementItem | null>(null);
 
   const [clientId, setClientId] = useState("");
+  const [clientLabel, setClientLabel] = useState("");
   const [siteId, setSiteId] = useState("");
-  const [serviceType, setServiceType] = useState<string>(ServiceType.INSECT_CONTROL);
+  const [serviceType, setServiceType] = useState<string>(AgreementServiceType.SMS);
   const [signedAt, setSignedAt] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [contractValue, setContractValue] = useState("");
 
   const listParams = useMemo(
-    () => ({
+    () =>
+      ({
       page,
       pageSize: PAGE_SIZE,
+      clientId: listClientId ?? undefined,
       status:
         statusFilter === "all"
           ? undefined
@@ -103,21 +129,24 @@ function AgreementsPage() {
               | "EXPIRED"
               | "TERMINATED"
               | "RENEWED"),
+      serviceType: serviceFilter === "all" ? undefined : serviceFilter,
       expiringWithin: expiringWithin ? Number(expiringWithin) : undefined,
-    }),
-    [page, statusFilter, expiringWithin],
+      }) as AgreementsControllerListParams,
+    [page, listClientId, statusFilter, serviceFilter, expiringWithin],
   );
 
   const listQuery = useAgreementsControllerList(listParams);
-  const clientsQuery = useClientsControllerList({ page: 1, pageSize: 100 });
-  const sitesQuery = useSitesControllerList({ page: 1, pageSize: 100 });
+  // D28: client first; sites are filtered server-side by the chosen client.
+  const sitesQuery = useSitesControllerList(
+    { page: 1, pageSize: 100, clientId: clientId || undefined },
+    { query: { enabled: Boolean(clientId) } },
+  );
   const createMutation = useAgreementsControllerCreate();
   const renewMutation = useAgreementsControllerRenew();
 
   const items = (listQuery.data?.data.items ?? []) as AgreementItem[];
   const total = listQuery.data?.data.total ?? 0;
-  const clients = clientsQuery.data?.data.items ?? [];
-  const sites = sitesQuery.data?.data.items ?? [];
+  const sites = clientId ? (sitesQuery.data?.data.items ?? []) : [];
 
   const renewSignedAt = todayInSofia(new Date());
   const renewExpiresAt = renewTarget
@@ -130,11 +159,11 @@ function AgreementsPage() {
         data: {
           clientId,
           siteId,
-          serviceType: serviceType as (typeof SERVICES)[number],
+          serviceType: serviceType as unknown as AgreementCreateBodyDto["serviceType"],
           signedAt,
           expiresAt,
           contractValue,
-        },
+        } satisfies AgreementCreateBodyDto,
       });
       toast.success(t("toast.created"));
       setCreateOpen(false);
@@ -147,7 +176,7 @@ function AgreementsPage() {
   }
 
   async function handleRenew() {
-    if (!renewTarget) return;
+    if (!renewTarget || renewMutation.isPending) return;
     try {
       await renewMutation.mutateAsync({
         id: renewTarget.id,
@@ -179,7 +208,26 @@ function AgreementsPage() {
       />
 
       <ListToolbar>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <ClientSearchFilter
+          data-testid="agreements-filter-client"
+          className={cn(listFilterControlClass, "w-full sm:w-64")}
+          value={listClientId}
+          label={listClientLabel}
+          placeholder={t("fields.clientPlaceholder")}
+          emptyMessage={t("fields.clientEmpty")}
+          onChange={(id, name) => {
+            setListClientId(id);
+            setListClientLabel(name);
+            setPage(1);
+          }}
+        />
+        <Select
+          value={statusFilter}
+          onValueChange={(value) => {
+            setStatusFilter(value);
+            setPage(1);
+          }}
+        >
           <SelectTrigger
             className={cn(listFilterControlClass, "w-full sm:w-44")}
             aria-label={t("filters.status")}
@@ -195,6 +243,29 @@ function AgreementsPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={serviceFilter}
+          onValueChange={(value) => {
+            setServiceFilter(value);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger
+            className={cn(listFilterControlClass, "w-full sm:w-56")}
+            aria-label={t("filters.serviceType")}
+            data-testid="agreements-filter-service"
+          >
+            <SelectValue placeholder={t("filters.serviceType")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("filters.allServices")}</SelectItem>
+            {AGREEMENT_SERVICE_TYPES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {t(`serviceType.${s}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Input
           className={cn(listFilterControlClass, "w-full sm:w-44")}
           placeholder={t("filters.expiringWithin")}
@@ -205,7 +276,7 @@ function AgreementsPage() {
       </ListToolbar>
 
       {listQuery.isLoading ? (
-        <TableSkeleton rows={5} cols={6} label={t("empty")} />
+        <TableSkeleton rows={5} cols={7} label={t("empty")} />
       ) : items.length === 0 ? (
         <EmptyState message={t("empty")} />
       ) : (
@@ -216,6 +287,7 @@ function AgreementsPage() {
             <TableRow>
               <TableHead>{t("columns.client")}</TableHead>
               <TableHead>{t("columns.site")}</TableHead>
+              <TableHead>{t("columns.service")}</TableHead>
               <TableHead>{t("columns.expiresAt")}</TableHead>
               <TableHead numeric>{t("columns.value")}</TableHead>
               <TableHead>{t("columns.status")}</TableHead>
@@ -231,11 +303,17 @@ function AgreementsPage() {
               >
                 <TableCell className="font-medium text-ink">{item.clientName ?? t("emDash")}</TableCell>
                 <TableCell>{item.siteName ?? t("emDash")}</TableCell>
+                <TableCell data-testid="agreement-service-type">
+                  {t(`serviceType.${item.serviceType}`, { defaultValue: item.serviceType })}
+                </TableCell>
                 <TableCell className="num text-ink-muted">{formatIsoDate(item.expiresAt)}</TableCell>
                 <TableCell numeric className="num font-medium text-ink">{formatMoney(Number(item.contractValue))}</TableCell>
                 <TableCell>
-                  <StatusBadge variant={statusVariant(item.status)}>
-                    {t(`status.${item.status}`)}
+                  <StatusBadge
+                    variant={statusVariant(displayStatusOf(item))}
+                    data-testid="agreement-status"
+                  >
+                    {t(`status.${displayStatusOf(item)}` as "status.ACTIVE")}
                   </StatusBadge>
                 </TableCell>
                 <TableCell className="text-right">
@@ -268,12 +346,18 @@ function AgreementsPage() {
                     <p className="min-w-0 truncate font-semibold text-[#0F172A]">
                       {item.clientName ?? t("emDash")}
                     </p>
-                    <StatusBadge variant={statusVariant(item.status)}>
-                      {t(`status.${item.status}`)}
+                    <StatusBadge
+                      variant={statusVariant(displayStatusOf(item))}
+                      data-testid="agreement-status"
+                    >
+                      {t(`status.${displayStatusOf(item)}` as "status.ACTIVE")}
                     </StatusBadge>
                   </div>
                   <p className="mt-1.5 truncate text-sm text-[#64748B]">
                     {item.siteName ?? t("emDash")}
+                  </p>
+                  <p className="mt-0.5 truncate text-sm text-[#64748B]">
+                    {t(`serviceType.${item.serviceType}`, { defaultValue: item.serviceType })}
                   </p>
                   <div className="mt-2.5 flex items-center justify-between gap-3">
                     <span className="text-xs tabular-nums text-[#64748B]">
@@ -307,22 +391,22 @@ function AgreementsPage() {
       <Drawer open={createOpen} onOpenChange={setCreateOpen} title={t("new")}>
         <div className="flex flex-col gap-3 p-4">
           <FormField label={t("fields.client")}>
-            <Select value={clientId} onValueChange={setClientId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ClientSearchFilter
+              data-testid="agreement-client"
+              value={clientId || null}
+              label={clientLabel}
+              placeholder={t("fields.clientPlaceholder")}
+              emptyMessage={t("fields.clientEmpty")}
+              onChange={(id, name) => {
+                setClientId(id ?? "");
+                setClientLabel(name);
+                setSiteId("");
+              }}
+            />
           </FormField>
           <FormField label={t("fields.site")}>
-            <Select value={siteId} onValueChange={setSiteId}>
-              <SelectTrigger>
+            <Select value={siteId} onValueChange={setSiteId} disabled={!clientId}>
+              <SelectTrigger data-testid="agreement-site">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -340,9 +424,9 @@ function AgreementsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SERVICES.map((s) => (
+                {AGREEMENT_SERVICE_TYPES.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}
+                    {t(`serviceType.${s}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -372,6 +456,7 @@ function AgreementsPage() {
         description={t("renewBody")}
         confirmLabel={t("renewConfirm")}
         cancelLabel={t("cancel")}
+        loading={renewMutation.isPending}
         onConfirm={() => void handleRenew()}
       >
         {renewTarget ? (

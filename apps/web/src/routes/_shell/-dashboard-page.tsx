@@ -36,20 +36,20 @@ import {
 } from "@/components/dashboard/cash-position";
 import {
   FieldBanner,
-  FieldNotifications,
   FieldSitesByArea,
 } from "@/components/dashboard/field-today";
 import { KpiGrid, KpiTile } from "@/components/dashboard/kpi-tile";
+import { DashboardNotificationsCard } from "@/components/dashboard/notifications-card";
 import { SchedulePulse } from "@/components/dashboard/schedule-pulse";
 import { SystemHealthPanel } from "@/components/dashboard/system-health";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { emptyMonthSummary } from "@ddcrm/shared";
-import { notificationCopy } from "@/lib/relative-time";
 
 type OutstandingReport = {
   totals: {
     outstanding: string;
+    not_due?: string;
     "0_30": string;
     "31_60": string;
     "61_90": string;
@@ -183,6 +183,7 @@ function useDashboardSharedQueries(opts?: {
     const totals = outstandingReport.data?.totals;
     return {
       outstanding: asNumber(totals?.outstanding),
+      not_due: asNumber(totals?.not_due),
       "0_30": asNumber(totals?.["0_30"]),
       "31_60": asNumber(totals?.["31_60"]),
       "61_90": asNumber(totals?.["61_90"]),
@@ -191,10 +192,18 @@ function useDashboardSharedQueries(opts?: {
   }, [outstandingReport.data]);
 
   const agingCounts = useMemo(() => {
-    const counts: Partial<Record<"0_30" | "31_60" | "61_90" | "90_plus", number>> = {};
+    const counts: Partial<
+      Record<"not_due" | "0_30" | "31_60" | "61_90" | "90_plus", number>
+    > = {};
     for (const item of outstandingReport.data?.items ?? []) {
       const key = item.agingBucket;
-      if (key === "0_30" || key === "31_60" || key === "61_90" || key === "90_plus") {
+      if (
+        key === "not_due" ||
+        key === "0_30" ||
+        key === "31_60" ||
+        key === "61_90" ||
+        key === "90_plus"
+      ) {
         counts[key] = (counts[key] ?? 0) + 1;
       }
     }
@@ -259,6 +268,7 @@ function TodayStrip({
       <KpiGrid>
         <KpiTile
           to="/payments"
+          search={{ status: "OVERDUE" }}
           label={t("kpi.overdueInvoices")}
           count={overdueCount}
           amount={overdueCount > 0 ? overdueAmount : undefined}
@@ -268,7 +278,7 @@ function TodayStrip({
         />
         <KpiTile
           to="/certificates"
-          search={{ expiringWithin: "7" }}
+          search={{ expiringWithin: 7 }}
           label={t("kpi.certsExpiring")}
           count={certsCount}
           icon={Award}
@@ -277,6 +287,7 @@ function TodayStrip({
         />
         <KpiTile
           to="/agreements"
+          search={{ expiringWithin: 7 }}
           label={t("kpi.agreementsExpiring")}
           count={agreementsCount}
           icon={FileSignature}
@@ -285,6 +296,7 @@ function TodayStrip({
         />
         <KpiTile
           to="/food"
+          search={{ due: true }}
           label={t("kpi.foodDue")}
           count={foodCount}
           icon={FlaskConical}
@@ -361,6 +373,7 @@ function AdminDashboard() {
         unreadCount={data.unreadCount}
         showUnread
       />
+      <DashboardNotificationsCard />
       <CashPositionStrip {...data.cashTotals} />
       <SchedulePulse
         counts={data.summary.counts as Record<ScheduleStatusT, number>}
@@ -390,6 +403,7 @@ function OfficeDashboard() {
         unreadCount={data.unreadCount}
         showUnread={false}
       />
+      <DashboardNotificationsCard />
       <CashPositionStrip {...data.cashTotals} />
       <SchedulePulse
         counts={data.summary.counts as Record<ScheduleStatusT, number>}
@@ -405,7 +419,6 @@ function OfficeDashboard() {
 
 function FieldDashboard() {
   const { t } = useTranslation("dashboard");
-  const { t: tn } = useTranslation("notifications");
   const { user } = useRouteContext({ from: "/_shell" });
   const data = useDashboardSharedQueries({ employeeId: user.id });
 
@@ -429,12 +442,6 @@ function FieldDashboard() {
 
   const myCash = data.cashEmployees.find((e) => e.employeeId === user.id);
 
-  const notificationItems = data.notifications.map((n) => ({
-    id: n.id,
-    title: notificationCopy(tn, n.titleI18nKey),
-    createdAt: n.createdAt,
-  }));
-
   return (
     <div className="mx-auto max-w-lg space-y-6" data-testid="dashboard-field">
       <FieldBanner
@@ -445,7 +452,7 @@ function FieldDashboard() {
         <h2 className="type-section">{t("sections.fieldSites")}</h2>
         <FieldSitesByArea sites={todaySites} />
       </section>
-      <FieldNotifications items={notificationItems} total={data.unreadCount} />
+      <DashboardNotificationsCard />
     </div>
   );
 }

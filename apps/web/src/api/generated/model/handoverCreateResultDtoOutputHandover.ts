@@ -5,6 +5,7 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
+import type { HandoverCreateResultDtoOutputHandoverKind } from "./handoverCreateResultDtoOutputHandoverKind";
 
 export type HandoverCreateResultDtoOutputHandover = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -24,4 +25,12 @@ export type HandoverCreateResultDtoOutputHandover = {
   createdAt: string;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   createdById: string;
+  kind?: HandoverCreateResultDtoOutputHandoverKind;
+  /**
+   * @nullable
+   * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+   */
+  relatedHandoverId?: string | null;
+  /** @nullable */
+  reason?: string | null;
 };

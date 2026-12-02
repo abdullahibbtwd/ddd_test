@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALLOWED_VAT_RATES,
   computeLineTotal,
   computeVatAmount,
   EmptyInvoiceError,
   formatInvoiceNumber,
+  isValidVatRate,
   roundHalfUp,
   sumLines,
   vatBreakdown,
@@ -96,5 +98,23 @@ describe("vatBreakdown", () => {
     expect(groups).toHaveLength(3);
     const totalVat = groups.reduce((s, g) => s + Number(g.vat), 0);
     expect(totalVat.toFixed(2)).toBe("24.50");
+  });
+});
+
+describe("isValidVatRate", () => {
+  it("exposes the allowed rates", () => {
+    expect([...ALLOWED_VAT_RATES]).toEqual([0, 9, 20]);
+  });
+
+  it("accepts 0 / 9 / 20 as numbers and decimal strings", () => {
+    for (const r of [0, 9, 20, "0", "9", "20", "0.00", "9.00", "20.00", "20.0", " 20.00 "]) {
+      expect(isValidVatRate(r)).toBe(true);
+    }
+  });
+
+  it("rejects other rates and malformed input", () => {
+    for (const r of [7, 10, 21, 19.99, 20.01, -9, "7", "10.00", "21", "20.5", "-0", "", "abc", "20%", NaN, Infinity]) {
+      expect(isValidVatRate(r)).toBe(false);
+    }
   });
 });

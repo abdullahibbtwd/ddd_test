@@ -1,12 +1,12 @@
-import { InvoiceStatus } from "@ddcrm/shared";
+import { DocumentType, InvoiceStatus } from "@ddcrm/shared";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInvoicesControllerList } from "@/api/generated/invoices/invoices";
 import { EmptyState } from "@/components/empty-state";
+import { FilterBar } from "@/components/filter-bar";
 import {
-  ListToolbar,
   MobileListCard,
   ResponsiveList,
   listFilterControlClass,
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateInput } from "@/components/ui/date-input";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -33,13 +34,42 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatIsoDate, formatMoney } from "@/lib/format";
+import { ClientSearchFilter } from "./-client-search-filter";
 import { InvoiceBatchDrawer } from "./-invoice-batch-drawer";
 
 const PAGE_SIZE = 20;
 
 type StatusFilter = "all" | "DRAFT" | "ISSUED" | "other";
+type TypeFilter = "all" | "INVOICE" | "CREDIT_NOTE" | "DEBIT_NOTE";
 
+type InvoicesSearch = {
+  clientId?: string;
+  status?: StatusFilter;
+  type?: TypeFilter;
+  from?: string;
+  to?: string;
+  page?: number;
+};
+
+const isoDay = (v: unknown) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+
+/** Task 24 (D19): client / status / type / period filters, all deep-linkable. */
 export const Route = createFileRoute("/_shell/invoices")({
+  validateSearch: (search: Record<string, unknown>): InvoicesSearch => ({
+    clientId: typeof search.clientId === "string" && search.clientId ? search.clientId : undefined,
+    status:
+      search.status === "DRAFT" || search.status === "ISSUED" || search.status === "other"
+        ? search.status
+        : undefined,
+    type:
+      search.type === "INVOICE" || search.type === "CREDIT_NOTE" || search.type === "DEBIT_NOTE"
+        ? search.type
+        : undefined,
+    from: isoDay(search.from),
+    to: isoDay(search.to),
+    page: typeof search.page === "number" && search.page > 1 ? search.page : undefined,
+  }),
   component: InvoicesPage,
 });
 
@@ -56,18 +86,29 @@ function statusQueryParam(filter: StatusFilter): string | undefined {
 
 function InvoicesPage() {
   const { t } = useTranslation("invoices");
-  const navigate = useNavigate();
-  const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const navigate = useNavigate({ from: "/invoices" });
+  const search = Route.useSearch();
+  const page = search.page ?? 1;
+  const statusFilter: StatusFilter = search.status ?? "all";
+  const typeFilter: TypeFilter = search.type ?? "all";
+  const [clientLabel, setClientLabel] = useState("");
   const [batchOpen, setBatchOpen] = useState(false);
+
+  function patch(next: Partial<InvoicesSearch>) {
+    void navigate({ search: (prev) => ({ ...prev, ...next, page: next.page }) });
+  }
 
   const listParams = useMemo(
     () => ({
       page,
       pageSize: PAGE_SIZE,
       status: statusQueryParam(statusFilter),
+      ...(typeFilter !== "all" ? { type: typeFilter } : {}),
+      ...(search.clientId ? { clientId: search.clientId } : {}),
+      ...(search.from ? { from: search.from } : {}),
+      ...(search.to ? { to: search.to } : {}),
     }),
-    [page, statusFilter],
+    [page, statusFilter, typeFilter, search.clientId, search.from, search.to],
   );
 
   const listQuery = useInvoicesControllerList(listParams);
@@ -75,6 +116,21 @@ function InvoicesPage() {
   const total = listQuery.data?.data.total ?? 0;
   const isLoading = listQuery.isLoading;
   const isError = listQuery.isError;
+
+  /** Muted «Кредитно»/«Дебитно» tag next to the number of credit/debit rows (D19). */
+  function docTag(documentType: string) {
+    if (documentType === DocumentType.CREDIT_NOTE || documentType === DocumentType.DEBIT_NOTE) {
+      return (
+        <span
+          className="ml-2 text-xs font-normal text-ink-muted"
+          data-testid="invoice-doc-tag"
+        >
+          {t(`docTag.${documentType}`)}
+        </span>
+      );
+    }
+    return null;
+  }
 
   return (
     <div>
@@ -97,13 +153,24 @@ function InvoicesPage() {
         }
       />
 
-      <ListToolbar>
+      <FilterBar className="flex-wrap" data-testid="invoices-filters">
+        <ClientSearchFilter
+          className="w-full sm:w-64"
+          data-testid="invoices-filter-client"
+          value={search.clientId ?? null}
+          label={clientLabel}
+          placeholder={t("filters.client")}
+          emptyMessage={t("filters.clientEmpty")}
+          onChange={(id, name) => {
+            setClientLabel(name);
+            patch({ clientId: id ?? undefined });
+          }}
+        />
         <Select
           value={statusFilter}
-          onValueChange={(value) => {
-            setStatusFilter(value as StatusFilter);
-            setPage(1);
-          }}
+          onValueChange={(value) =>
+            patch({ status: value === "all" ? undefined : (value as StatusFilter) })
+          }
         >
           <SelectTrigger
             className={cn(listFilterControlClass, "w-full sm:w-44")}
@@ -119,7 +186,41 @@ function InvoicesPage() {
             <SelectItem value="other">{t("filters.statusOther")}</SelectItem>
           </SelectContent>
         </Select>
-      </ListToolbar>
+        <Select
+          value={typeFilter}
+          onValueChange={(value) =>
+            patch({ type: value === "all" ? undefined : (value as TypeFilter) })
+          }
+        >
+          <SelectTrigger
+            className={cn(listFilterControlClass, "w-full sm:w-44")}
+            aria-label={t("filters.type")}
+            data-testid="invoices-filter-type"
+          >
+            <SelectValue placeholder={t("filters.type")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("filters.typeAll")}</SelectItem>
+            <SelectItem value="INVOICE">{t("filters.typeInvoice")}</SelectItem>
+            <SelectItem value="CREDIT_NOTE">{t("filters.typeCredit")}</SelectItem>
+            <SelectItem value="DEBIT_NOTE">{t("filters.typeDebit")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <DateInput
+          aria-label={t("filters.from")}
+          value={search.from ?? ""}
+          onChange={(v) => patch({ from: v || undefined })}
+          className="w-full sm:w-40"
+          data-testid="invoices-filter-from"
+        />
+        <DateInput
+          aria-label={t("filters.to")}
+          value={search.to ?? ""}
+          onChange={(v) => patch({ to: v || undefined })}
+          className="w-full sm:w-40"
+          data-testid="invoices-filter-to"
+        />
+      </FilterBar>
 
       {isLoading ? (
         <TableSkeleton rows={6} cols={6} label={t("empty")} />
@@ -154,13 +255,14 @@ function InvoicesPage() {
                       ? "warn"
                       : "neutral";
                 return (
+                  <Fragment key={row.id}>
                   <TableRow
-                    key={row.id}
                     interactive
                     onClick={() => void navigate({ to: "/invoices/$id", params: { id: row.id } })}
                   >
                     <TableCell className="font-mono text-sm font-medium text-ink">
                       {row.number ?? t("draftLabel")}
+                      {docTag(row.documentType)}
                     </TableCell>
                     <TableCell className="font-medium text-ink">{row.clientName}</TableCell>
                     <TableCell className="num text-ink-muted">
@@ -183,6 +285,33 @@ function InvoicesPage() {
                       </Button>
                     </TableCell>
                   </TableRow>
+                  {(row.relatedNotes ?? []).map((note) => (
+                    <TableRow
+                      key={note.id}
+                      interactive
+                      data-testid={`invoice-related-note-${note.id}`}
+                      onClick={() =>
+                        void navigate({ to: "/invoices/$id", params: { id: note.id } })
+                      }
+                    >
+                      <TableCell className="pl-8 font-mono text-xs text-ink-muted">
+                        {t("relatedNoteLabel", {
+                          type: t(`documentType.${note.documentType}`),
+                          number: note.number ?? t("emDash"),
+                        })}
+                      </TableCell>
+                      <TableCell className="text-xs text-ink-muted" />
+                      <TableCell className="num text-xs text-ink-muted">
+                        {formatIsoDate(isoDateFromTimestamp(note.createdAt))}
+                      </TableCell>
+                      <TableCell />
+                      <TableCell numeric className="num text-xs text-ink-muted">
+                        {formatMoney(Number(note.grossAmount))}
+                      </TableCell>
+                      <TableCell />
+                    </TableRow>
+                  ))}
+                  </Fragment>
                 );
               })}
             </TableBody>
@@ -212,6 +341,7 @@ function InvoicesPage() {
                         <div className="flex items-start justify-between gap-3">
                           <p className="min-w-0 truncate font-mono text-sm font-semibold text-[#0F172A]">
                             {row.number ?? t("draftLabel")}
+                            {docTag(row.documentType)}
                           </p>
                           <StatusBadge variant={statusVariant}>
                             {t(`status.${row.status}`)}
@@ -227,13 +357,36 @@ function InvoicesPage() {
                           </span>
                         </div>
                       </MobileListCard>
+                      {(row.relatedNotes ?? []).length > 0 ? (
+                        <ul className="mt-1 space-y-1 pl-5 text-xs text-[#64748B]">
+                          {(row.relatedNotes ?? []).map((note) => (
+                            <li key={note.id}>
+                              <Link to="/invoices/$id" params={{ id: note.id }}>
+                                {t("relatedNoteLabel", {
+                                  type: t(`documentType.${note.documentType}`),
+                                  number: note.number ?? t("emDash"),
+                                })}
+                                {t("metaSep")}
+                                <span className="tabular-nums">
+                                  {formatMoney(Number(note.grossAmount))}
+                                </span>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </li>
                   );
                 })}
               </ul>
             }
           />
-          <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={(p) => patch({ page: p })}
+           />
         </>
       )}
 

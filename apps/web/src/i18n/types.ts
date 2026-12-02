@@ -2,6 +2,7 @@ import type areas from "./locales/bg/areas.json";
 import type audit from "./locales/bg/audit.json";
 import type auth from "./locales/bg/auth.json";
 import type clients from "./locales/bg/clients.json";
+import type company from "./locales/bg/company.json";
 import type common from "./locales/bg/common.json";
 import type dashboard from "./locales/bg/dashboard.json";
 import type errors from "./locales/bg/errors.json";
@@ -33,6 +34,7 @@ declare module "i18next" {
       users: typeof users;
       areas: typeof areas;
       clients: typeof clients;
+      company: typeof company;
       dashboard: typeof dashboard;
       sites: typeof sites;
       visits: typeof visits;

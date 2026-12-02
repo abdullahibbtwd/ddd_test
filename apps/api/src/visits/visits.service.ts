@@ -33,6 +33,7 @@ import type {
 } from "../generated/prisma/client";
 import type { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { PrismaService } from "../prisma/prisma.service";
+import { VisitInvoiceService } from "./visit-invoice.service";
 
 type VisitEmployeeRow = {
   userId: string;
@@ -57,9 +58,23 @@ type VisitRow = {
   createdAt: Date;
   updatedAt: Date;
   clientMutationId: string;
-  site: { id: string; name: string };
+  site: {
+    id: string;
+    name: string;
+    clientId?: string;
+    areaId?: string;
+    client?: { name: string; email?: string | null } | null;
+    area?: { name: string } | null;
+  };
   employees: VisitEmployeeRow[];
-  invoiceLinks?: Array<{ invoiceId: string }>;
+  invoiceLinks?: Array<{
+    invoiceId: string;
+    invoice?: {
+      id: string;
+      number: string | null;
+      issuedAt: Date | null;
+    };
+  }>;
 };
 
 function moneyEqual(a: Decimal | number | string, b: number): boolean {
@@ -81,7 +96,11 @@ function employeeSetKey(employees: { userId: string; role: string }[]): string {
 
 @Injectable()
 export class VisitsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(VisitInvoiceService)
+    private readonly visitInvoice: VisitInvoiceService,
+  ) {}
 
   private abilityFor(user: AuthRequestUser) {
     return defineAbilityFor({
@@ -92,19 +111,53 @@ export class VisitsService {
   }
 
   private include: Prisma.VisitInclude = {
-    site: { select: { id: true, name: true } },
+    site: {
+      select: {
+        id: true,
+        name: true,
+        clientId: true,
+        areaId: true,
+        client: { select: { name: true, email: true } },
+        area: { select: { name: true } },
+      },
+    },
     employees: {
       include: { user: { select: { id: true, name: true } } },
       orderBy: [{ roleOnVisit: "asc" }, { userId: "asc" }],
     },
-    invoiceLinks: { select: { invoiceId: true }, take: 1 },
+    invoiceLinks: {
+      select: {
+        invoiceId: true,
+        invoice: { select: { id: true, number: true, issuedAt: true } },
+      },
+      take: 1,
+    },
   };
 
-  private toItem(row: VisitRow): VisitItem {
+  private toItem(row: VisitRow, caps?: {
+    canIssueInvoice?: boolean;
+    canEmailServiceReport?: boolean;
+    clientEmail?: string | null;
+  }): VisitItem {
+    const link = row.invoiceLinks?.[0];
+    const invoice = link?.invoice
+      ? {
+          id: link.invoice.id,
+          number: link.invoice.number,
+          issuedAt: link.invoice.issuedAt?.toISOString() ?? null,
+        }
+      : null;
     return {
       id: row.id,
       siteId: row.siteId,
-      site: { id: row.site.id, name: row.site.name },
+      site: {
+        id: row.site.id,
+        name: row.site.name,
+        ...(row.site.clientId ? { clientId: row.site.clientId } : {}),
+        ...(row.site.client ? { clientName: row.site.client.name } : {}),
+        ...(row.site.areaId ? { areaId: row.site.areaId } : {}),
+        ...(row.site.area ? { areaName: row.site.area.name } : {}),
+      },
       visitDate: dateToIsoDate(row.visitDate),
       treatmentType: row.treatmentType,
       chargedAmount: Number(row.chargedAmount),
@@ -124,8 +177,30 @@ export class VisitsService {
         fullName: e.user.name,
         role: e.roleOnVisit,
       })),
-      invoiceId: row.invoiceLinks?.[0]?.invoiceId ?? null,
+      invoiceId: link?.invoiceId ?? null,
+      invoice,
+      ...(caps?.canIssueInvoice !== undefined
+        ? { canIssueInvoice: caps.canIssueInvoice }
+        : {}),
+      ...(caps?.canEmailServiceReport !== undefined
+        ? { canEmailServiceReport: caps.canEmailServiceReport }
+        : {}),
+      ...(caps?.clientEmail !== undefined ? { clientEmail: caps.clientEmail } : {}),
     };
+  }
+
+  private canEmailServiceReport(
+    user: AuthRequestUser,
+    row: VisitRow,
+  ): boolean {
+    const ability = this.abilityFor(user);
+    if (!ability.can("email", "ServiceReport") && !ability.can("manage", "all")) {
+      return false;
+    }
+    if (!row.siteId || !row.visitDate || !row.treatmentType) return false;
+    if (row.employees.length === 0) return false;
+    if (user.role === Role.FIELD && row.createdById !== user.id) return false;
+    return true;
   }
 
   private assertFieldDateWindow(user: AuthRequestUser, visitDate: string, now = new Date()) {
@@ -252,15 +327,19 @@ export class VisitsService {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
 
-    if (user.role === Role.FIELD && !query.siteId) {
-      throw new AppException(ErrorCode.VALIDATION_FAILED, "siteId is required for FIELD", [
-        { path: "siteId", message: "siteId is required for FIELD" },
-      ]);
-    }
+    // D23: FIELD may list visits without a siteId — the area scope above still applies.
 
     const where: Prisma.VisitWhereInput = { AND: [scope] };
     if (query.siteId) {
       (where.AND as Prisma.VisitWhereInput[]).push({ siteId: query.siteId });
+    }
+    if (query.areaId) {
+      (where.AND as Prisma.VisitWhereInput[]).push({ site: { areaId: query.areaId } });
+    }
+    if (query.employeeId) {
+      (where.AND as Prisma.VisitWhereInput[]).push({
+        employees: { some: { userId: query.employeeId } },
+      });
     }
     if (query.from) {
       (where.AND as Prisma.VisitWhereInput[]).push({
@@ -308,7 +387,22 @@ export class VisitsService {
     if (!row) {
       throw new AppException(ErrorCode.NOT_FOUND, "Visit not found");
     }
-    return this.toItem(row as unknown as VisitRow);
+    const visitRow = row as unknown as VisitRow;
+    const hasInvoice = (visitRow.invoiceLinks?.length ?? 0) > 0;
+    return this.toItem(visitRow, {
+      canIssueInvoice: this.visitInvoice.canIssueInvoice({
+        user,
+        createdById: visitRow.createdById,
+        status: visitRow.status,
+        hasInvoice,
+        employees: visitRow.employees.map((e) => ({
+          userId: e.userId,
+          roleOnVisit: e.roleOnVisit,
+        })),
+      }),
+      canEmailServiceReport: this.canEmailServiceReport(user, visitRow),
+      clientEmail: visitRow.site.client?.email ?? null,
+    });
   }
 
   async create(

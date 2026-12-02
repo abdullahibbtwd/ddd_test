@@ -4,6 +4,7 @@ import {
   Banknote,
   BarChart3,
   CalendarCheck,
+  ClipboardList,
   CreditCard,
   FileSignature,
   FileText,
@@ -21,6 +22,7 @@ export type NavPath =
   | "/clients"
   | "/sites"
   | "/month"
+  | "/visits"
   | "/products"
   | "/invoices"
   | "/payments"
@@ -36,6 +38,7 @@ export type NavKey =
   | "clients"
   | "sites"
   | "month"
+  | "visits"
   | "products"
   | "invoices"
   | "payments"
@@ -65,14 +68,16 @@ const ALL_ROLES: readonly Role[] = [Role.ADMIN, Role.OFFICE, Role.FIELD];
  * Role visibility (Task 17):
  * - ADMIN: all items
  * - OFFICE: all except Настройки
- * - FIELD: Табло, Обекти, Този месец, Каса (home = /) — no invoicing / outstanding
- * Visit create/edit stays on /visits/new and /visits/:id/edit (not in nav).
+ * - FIELD: Табло, Обекти, Този месец, Посещения, Каса (home = /) — no invoicing / outstanding
+ * Task 24 (D23): «Посещения» = global visit list at /visits; create/edit stay on
+ * /visits/new and /visits/:id/edit; /month stays the schedule.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", path: "/", icon: LayoutDashboard, group: "overview", roles: ALL_ROLES },
   { key: "clients", path: "/clients", icon: Users, group: "operations", roles: ADMIN_OFFICE },
   { key: "sites", path: "/sites", icon: MapPinned, group: "operations", roles: ALL_ROLES },
   { key: "month", path: "/month", icon: CalendarCheck, group: "operations", roles: ALL_ROLES },
+  { key: "visits", path: "/visits", icon: ClipboardList, group: "operations", roles: ALL_ROLES },
   { key: "products", path: "/products", icon: FlaskConical, group: "operations", roles: ADMIN_OFFICE },
   { key: "invoices", path: "/invoices", icon: FileText, group: "finance", roles: ADMIN_OFFICE },
   { key: "payments", path: "/payments", icon: CreditCard, group: "finance", roles: ADMIN_OFFICE },

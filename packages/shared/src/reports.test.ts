@@ -30,6 +30,15 @@ describe("monthRange", () => {
 });
 
 describe("agingBucketFromDueDate", () => {
+  it("returns not_due for future due dates", () => {
+    expect(agingBucketFromDueDate("2026-11-25", "2026-11-24")).toBe(
+      AgingBucket.not_due,
+    );
+    expect(agingBucketFromDueDate("2027-03-01", "2026-11-24")).toBe(
+      AgingBucket.not_due,
+    );
+  });
+
   it("matches agingBuckets thresholds", () => {
     expect(agingBucketFromDueDate("2026-11-24", "2026-11-24")).toBe(
       AgingBucket["0_30"],

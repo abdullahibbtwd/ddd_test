@@ -14,8 +14,9 @@ import {
   useVisitProductsControllerList,
   useVisitProductsControllerRemove,
 } from "@/api/generated/visit-products/visit-products";
-import { isApiRequestError } from "@/api/mutator";
+import { apiFetch, isApiRequestError } from "@/api/mutator";
 import { useAbility } from "@/auth/ability";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,12 +37,25 @@ const STATUSES = Object.values(MonitoringPointStatus);
 export type VisitProductsPanelProps = {
   visitId: string;
   siteId: string;
+  /** Server-computed; UI must not derive email eligibility. */
+  canEmailServiceReport?: boolean;
+  /** Prefill for email confirmation (client billing email). */
+  defaultEmailTo?: string | null;
 };
 
-export function VisitProductsPanel({ visitId, siteId }: VisitProductsPanelProps) {
+export function VisitProductsPanel({
+  visitId,
+  siteId,
+  canEmailServiceReport = false,
+  defaultEmailTo = null,
+}: VisitProductsPanelProps) {
   const { t } = useTranslation("products");
   const { t: te } = useTranslation("errors");
   const ability = useAbility();
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState(defaultEmailTo ?? "");
+  const [emailing, setEmailing] = useState(false);
+  const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
 
   const productsQuery = useVisitProductsControllerList(visitId);
   const checksQuery = useMonitoringControllerListChecks(visitId);
@@ -149,6 +163,31 @@ export function VisitProductsPanel({ visitId, siteId }: VisitProductsPanelProps)
     window.open(`/api/visits/${visitId}/service-report?copy=0`, "_blank", "noopener,noreferrer");
   }
 
+  async function handleEmail() {
+    setEmailing(true);
+    try {
+      const body =
+        emailTo.trim() !== "" ? { to: emailTo.trim() } : {};
+      const res = await apiFetch<{ data: { jobId: string } }>(
+        `/api/visits/${visitId}/service-report/email`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      setQueuedJobId(res.data.jobId);
+      setEmailOpen(false);
+      toast.success(t("report.queued", { jobId: res.data.jobId }));
+    } catch (error) {
+      toast.error(
+        isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
+      );
+    } finally {
+      setEmailing(false);
+    }
+  }
+
   return (
     <div className="space-y-6" data-testid="visit-products-panel">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -249,7 +288,7 @@ export function VisitProductsPanel({ visitId, siteId }: VisitProductsPanelProps)
         </Card>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           type="button"
           variant="secondary"
@@ -258,7 +297,48 @@ export function VisitProductsPanel({ visitId, siteId }: VisitProductsPanelProps)
         >
           {t("report.download")}
         </Button>
+        {canEmailServiceReport ? (
+          <Button
+            type="button"
+            variant="ghost"
+            data-testid="visit-email-report"
+            onClick={() => {
+              setEmailTo(defaultEmailTo ?? "");
+              setEmailOpen(true);
+            }}
+          >
+            {t("report.email")}
+          </Button>
+        ) : null}
       </div>
+
+      {queuedJobId ? (
+        <p className="text-sm text-ink-muted" data-testid="visit-email-queued">
+          {t("report.queued", { jobId: queuedJobId })}
+        </p>
+      ) : null}
+
+      <ConfirmDialog
+        open={emailOpen}
+        onOpenChange={setEmailOpen}
+        title={t("report.emailTitle")}
+        description={t("report.emailDescription")}
+        confirmLabel={t("report.emailConfirm")}
+        loading={emailing}
+        onConfirm={() => void handleEmail()}
+      >
+        <div className="space-y-2" data-testid="visit-email-confirm">
+          <Label htmlFor="service-report-to">{t("report.recipient")}</Label>
+          <Input
+            id="service-report-to"
+            type="email"
+            value={emailTo}
+            onChange={(e) => setEmailTo(e.target.value)}
+            placeholder="email@example.com"
+            data-testid="visit-email-to"
+          />
+        </div>
+      </ConfirmDialog>
 
       <Drawer
         open={productDrawer}

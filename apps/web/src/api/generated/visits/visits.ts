@@ -24,6 +24,8 @@ import type {
 import type {
   CancelVisitBodyDto,
   CreateVisitBodyDto,
+  IssueVisitInvoiceBodyDto,
+  IssueVisitInvoiceResultDtoOutput,
   UpdateVisitBodyDto,
   VisitItemDtoOutput,
   VisitPageDtoOutput,
@@ -713,4 +715,135 @@ export const useVisitsControllerCancel = <
   TContext
 > => {
   return useMutation(getVisitsControllerCancelMutationOptions(options), queryClient);
+};
+export type visitsControllerIssueInvoiceResponseDefault = {
+  data: IssueVisitInvoiceResultDtoOutput;
+  status: number;
+};
+
+export type visitsControllerIssueInvoiceResponseError =
+  visitsControllerIssueInvoiceResponseDefault & {
+    headers: Headers;
+  };
+
+export type visitsControllerIssueInvoiceResponse =
+  visitsControllerIssueInvoiceResponseError;
+
+export const getVisitsControllerIssueInvoiceUrl = (id: string) => {
+  return `/api/visits/${id}/issue-invoice`;
+};
+
+export const visitsControllerIssueInvoice = async (
+  id: string,
+  issueVisitInvoiceBodyDto: IssueVisitInvoiceBodyDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<visitsControllerIssueInvoiceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<visitsControllerIssueInvoiceResponse>(
+    getVisitsControllerIssueInvoiceUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(issueVisitInvoiceBodyDto),
+    },
+  );
+};
+
+export const getVisitsControllerIssueInvoiceMutationKey = () =>
+  ["visitsControllerIssueInvoice"] as const;
+
+export const getVisitsControllerIssueInvoiceMutationOptions = <
+  TError = ErrorType<IssueVisitInvoiceResultDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof visitsControllerIssueInvoice>>,
+    TError,
+    VisitsControllerIssueInvoiceMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof visitsControllerIssueInvoice>>,
+  TError,
+  VisitsControllerIssueInvoiceMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVisitsControllerIssueInvoiceMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof visitsControllerIssueInvoice>>,
+    VisitsControllerIssueInvoiceMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return visitsControllerIssueInvoice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VisitsControllerIssueInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof visitsControllerIssueInvoice>>
+>;
+export type VisitsControllerIssueInvoiceMutationBody = BodyType<IssueVisitInvoiceBodyDto>;
+export type VisitsControllerIssueInvoiceMutationError =
+  ErrorType<IssueVisitInvoiceResultDtoOutput>;
+export type VisitsControllerIssueInvoiceMutationVariables = {
+  id: string;
+  data: BodyType<IssueVisitInvoiceBodyDto>;
+};
+
+export const useVisitsControllerIssueInvoice = <
+  TError = ErrorType<IssueVisitInvoiceResultDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof visitsControllerIssueInvoice>>,
+      TError,
+      VisitsControllerIssueInvoiceMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof visitsControllerIssueInvoice>>,
+  TError,
+  VisitsControllerIssueInvoiceMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getVisitsControllerIssueInvoiceMutationOptions(options),
+    queryClient,
+  );
 };

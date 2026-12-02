@@ -14,6 +14,7 @@
  */
 import {
   addCalendarMonths,
+  AgreementServiceType,
   AgreementStatus,
   buildLineAmounts,
   createId,
@@ -36,6 +37,9 @@ import { hashPassword } from "../src/auth/password";
 import { loadEnvFiles } from "../src/config/load-env";
 import { parseEnv } from "../src/config/env.schema";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { upsertRealCompanyProfile } from "./lib/company-profile-seed";
+import { seedTask24Fixtures } from "./lib/task24-seed";
+import { seedTask25Fixtures } from "./lib/task25-seed";
 
 const AREAS = [
   { key: "A", name: "Център" },
@@ -157,6 +161,10 @@ async function main(): Promise<void> {
       }
       console.log(`created ${user.email} (${user.role})`);
     }
+
+    // Task 22: realistic company profile so invoice issue works in Playwright
+    // (the migration placeholder would return 422 COMPANY_PROFILE_NOT_SET).
+    await upsertRealCompanyProfile(prisma, "admin@e2e.local");
 
     // Small fixed set of sites for Playwright (idempotent by notes tag).
     const E2E_SITES_TAG = "__e2e_sites_v1__";
@@ -559,6 +567,8 @@ async function main(): Promise<void> {
               grossAmount: (Number(amounts.lineTotal) + Number(amounts.vatAmount)).toFixed(2),
               notes: E2E_INV_TAG,
               billingMonth: new Date("2026-09-01T00:00:00.000Z"),
+              // invoices_due_date_chk: non-DRAFT rows need a due date (fresh DBs).
+              dueDate: new Date(`${todayInSofia(new Date(Date.now() + 30 * 86_400_000))}T00:00:00.000Z`),
               createdById: office.id,
             },
           });
@@ -613,6 +623,7 @@ async function main(): Promise<void> {
         DROP TRIGGER IF EXISTS trg_invoices_reject_issued_mutation ON invoices;
         DROP TRIGGER IF EXISTS trg_invoice_lines_reject_issued_mutation ON invoice_lines;
         DROP TRIGGER IF EXISTS trg_invoices_after_insert_credit_note ON invoices;
+        DROP TRIGGER IF EXISTS trg_invoices_credit_note_cumulative_guard ON invoices;
         DROP TRIGGER IF EXISTS trg_payments_guard ON payments;
         DROP TRIGGER IF EXISTS trg_cash_handovers_reject_mutation ON cash_handovers;
       `);
@@ -707,6 +718,8 @@ async function main(): Promise<void> {
           n: number,
           opts: { dueDate: string; paidAmount?: string; clientEmail?: string | null },
         ) {
+          // Narrowing from the enclosing `if (office && client)` is lost in this closure.
+          if (!office || !client) throw new Error("e2e seed: office/client missing");
           const number = formatInvoiceNumber(n);
           const existing = await prisma.invoice.findUnique({ where: { number } });
           const gross = (
@@ -809,6 +822,11 @@ async function main(): Promise<void> {
           AFTER INSERT ON invoices
           FOR EACH ROW
           EXECUTE FUNCTION invoices_after_insert_credit_note();
+          DROP TRIGGER IF EXISTS trg_invoices_credit_note_cumulative_guard ON invoices;
+          CREATE TRIGGER trg_invoices_credit_note_cumulative_guard
+          BEFORE INSERT OR UPDATE ON invoices
+          FOR EACH ROW
+          EXECUTE FUNCTION invoices_credit_note_cumulative_guard();
           DROP TRIGGER IF EXISTS trg_payments_guard ON payments;
           CREATE TRIGGER trg_payments_guard
           BEFORE INSERT OR UPDATE OR DELETE ON payments
@@ -1042,6 +1060,645 @@ async function main(): Promise<void> {
       });
     }
 
+    // Task 22 e2e fixtures (tag __e2e_task22_v1__): partial/full credit notes and
+    // 0% VAT invoices. High number band 9100+ (wiped with every Task 16 reset
+    // above, so re-seeding is idempotent). Drafts (number NULL) are deleted by tag.
+    //   9100 gross 120 + credit 9101 (30% = 36.00)  → stays ISSUED, outstanding 84.00
+    //   9102 gross 120 + credit 9103 (50% = 60.00)  → stays ISSUED, outstanding 60.00
+    //   9104 gross 120 + credit 9105 (100%)         → CANCELLED_BY_CREDIT_NOTE (via trigger)
+    //   9106 0% VAT with vat_basis filled           → ISSUED
+    //   draft 0% VAT without vat_basis              → issue rejected 409 VAT_BASIS_REQUIRED
+    const E2E_T22_TAG = "__e2e_task22_v1__";
+    const T22_VAT_BASIS = "чл. 113, ал. 9 ЗДДС";
+    if (office && client) {
+      const officeT22 = office;
+      const clientT22 = client;
+      // Idempotent: remove tagged drafts (lines first; FK RESTRICT, no cascade).
+      const oldDrafts = await prisma.invoice.findMany({
+        where: { notes: E2E_T22_TAG, status: InvoiceStatus.DRAFT },
+        select: { id: true },
+      });
+      if (oldDrafts.length > 0) {
+        const draftIds = oldDrafts.map((d) => d.id);
+        await prisma.invoiceLine.deleteMany({ where: { invoiceId: { in: draftIds } } });
+        await prisma.invoice.deleteMany({ where: { id: { in: draftIds } } });
+      }
+
+      async function createIssuedDoc(opts: {
+        number: number;
+        documentType: "INVOICE" | "CREDIT_NOTE";
+        net: string;
+        vat: string;
+        vatRate: string;
+        vatBasis: string | null;
+        description: string;
+        referencesInvoiceId?: string;
+        reason?: string;
+        dueDate: string;
+      }): Promise<string> {
+        const number = formatInvoiceNumber(opts.number);
+        const existing = await prisma.invoice.findUnique({ where: { number } });
+        if (existing) return existing.id;
+        const id = createId();
+        await prisma.invoice.create({
+          data: {
+            id,
+            number,
+            status: InvoiceStatus.ISSUED,
+            documentType: opts.documentType,
+            clientId: clientT22.id,
+            issuedAt: new Date("2026-11-02T10:00:00.000Z"),
+            issuedById: officeT22.id,
+            clientLegalName: clientT22.name,
+            clientEik: clientT22.eik ?? "",
+            clientVatNumber: clientT22.vatNumber ?? "",
+            clientRegisteredAddress: clientT22.registeredAddress ?? "",
+            clientLegalRepresentative: clientT22.legalRepresentative ?? "",
+            clientEmail: clientT22.email ?? "office@e2e.local",
+            clientPhone: clientT22.phone,
+            currency: CURRENCY,
+            netAmount: opts.net,
+            vatAmount: opts.vat,
+            grossAmount: (Number(opts.net) + Number(opts.vat)).toFixed(2),
+            notes: E2E_T22_TAG,
+            // invoices_billing_month_chk: INVOICE needs one, credit/debit notes must not.
+            billingMonth:
+              opts.documentType === "INVOICE" ? new Date("2026-11-01T00:00:00.000Z") : null,
+            dueDate: new Date(`${opts.dueDate}T00:00:00.000Z`),
+            referencesInvoiceId: opts.referencesInvoiceId ?? null,
+            creditNoteReason: opts.reason ?? null,
+            createdById: officeT22.id,
+          },
+        });
+        await prisma.invoiceLine.create({
+          data: {
+            id: createId(),
+            invoiceId: id,
+            lineNo: 1,
+            description: opts.description,
+            quantity: "1.000",
+            unitPrice: opts.net,
+            vatRate: opts.vatRate,
+            lineTotal: opts.net,
+            vatAmount: opts.vat,
+            vatBasis: opts.vatBasis,
+          },
+        });
+        return id;
+      }
+
+      const standard = { vatRate: "20.00", vatBasis: null } as const;
+      const partial30 = await createIssuedDoc({
+        number: 9100,
+        documentType: "INVOICE",
+        net: "100.00",
+        vat: "20.00",
+        description: "E2E услуга (частичен кредит 30%)",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      await createIssuedDoc({
+        number: 9101,
+        documentType: "CREDIT_NOTE",
+        net: "30.00",
+        vat: "6.00",
+        description: "Кредитно известие 30%",
+        referencesInvoiceId: partial30,
+        reason: "частично намаление 30%",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      const partial50 = await createIssuedDoc({
+        number: 9102,
+        documentType: "INVOICE",
+        net: "100.00",
+        vat: "20.00",
+        description: "E2E услуга (частичен кредит 50%)",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      await createIssuedDoc({
+        number: 9103,
+        documentType: "CREDIT_NOTE",
+        net: "50.00",
+        vat: "10.00",
+        description: "Кредитно известие 50%",
+        referencesInvoiceId: partial50,
+        reason: "частично намаление 50%",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      const fullCredit = await createIssuedDoc({
+        number: 9104,
+        documentType: "INVOICE",
+        net: "100.00",
+        vat: "20.00",
+        description: "E2E услуга (пълно кредитно)",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      // AFTER INSERT trigger cancels the original: full gross equals original gross.
+      await createIssuedDoc({
+        number: 9105,
+        documentType: "CREDIT_NOTE",
+        net: "100.00",
+        vat: "20.00",
+        description: "Кредитно известие 100%",
+        referencesInvoiceId: fullCredit,
+        reason: "пълно анулиране",
+        dueDate: "2026-12-31",
+        ...standard,
+      });
+      await createIssuedDoc({
+        number: 9106,
+        documentType: "INVOICE",
+        net: "100.00",
+        vat: "0.00",
+        vatRate: "0.00",
+        vatBasis: T22_VAT_BASIS,
+        description: "E2E доставка с 0% ДДС",
+        dueDate: "2026-12-31",
+      });
+
+      // Draft 0% line WITHOUT vat_basis (CHECK allows NULL for 0%; API rejects at issue).
+      const draftZeroId = createId();
+      await prisma.invoice.create({
+        data: {
+          id: draftZeroId,
+          status: InvoiceStatus.DRAFT,
+          documentType: DocumentType.INVOICE,
+          clientId: clientT22.id,
+          currency: CURRENCY,
+          netAmount: "0",
+          vatAmount: "0",
+          grossAmount: "0",
+          notes: E2E_T22_TAG,
+          billingMonth: new Date("2026-11-01T00:00:00.000Z"),
+          createdById: officeT22.id,
+        },
+      });
+      await prisma.invoiceLine.create({
+        data: {
+          id: createId(),
+          invoiceId: draftZeroId,
+          lineNo: 1,
+          description: "E2E чернова 0% ДДС без основание",
+          quantity: "1.000",
+          unitPrice: "50.00",
+          vatRate: "0.00",
+          lineTotal: "50.00",
+          vatAmount: "0.00",
+          vatBasis: null,
+        },
+      });
+      console.log(
+        "seeded e2e task22 invoices 9100–9106 (partial 30%/50%, full credit, 0% VAT) + 0% draft without vat_basis",
+      );
+    }
+
+    // Task 23 e2e fixtures (tag __e2e_task23_v1__). Dedicated area/clients/sites so
+    // batch runs scoped by area never touch other fixtures. Fixed batch month 2026-08:
+    //   site «Дължим» : QUARTERLY, start 2026-02-01 → due months 02/05/08/11  (D3 due)
+    //   site «Недължим»: QUARTERLY, start 2026-03-01 → due months 03/06/09/12 (D3 NOT_DUE)
+    //   «Дължим» has 3 free ACTIVE visits in 2026-08 + 1 visit already on ISSUED 9301 (D4)
+    //   9301 INVOICE with site_id+area_id, 9302 DEBIT_NOTE 6.00 on it (D7),
+    //   9303 INVOICE with site_id NULL (D29 «—» group)
+    //   client «Непълен»: no registered address / MOL → issue 422 CLIENT_ISSUE_DATA_INCOMPLETE (D9)
+    //   SMS + FOOD_SAMPLING agreements (D24)
+    //   sweep fixtures at EXACT thresholds: cert +7d, cert +14d, agreement +14d (D26)
+    // Numbers 9301+ are wiped with every Task 16 reset above (≥101), so re-seeding is
+    // idempotent; batch drafts (number NULL) and sweep notifications are cleared below.
+    const E2E_T23_TAG = "__e2e_task23_v1__";
+    const E2E_T23_SWEEP_TAG = "__e2e_task23_sweep_v1__";
+    const T23_AREA_NAME = "Я Task23 E2E Район";
+    const T23_BATCH_MONTH = "2026-08";
+    const siteTypeT23 = await prisma.siteType.findFirst();
+    const fieldT23 = await prisma.user.findUnique({ where: { email: "field@e2e.local" } });
+    if (office && client && siteTypeT23 && fieldT23) {
+      const officeT23 = office;
+      const fieldUserT23 = fieldT23;
+      const siteTypeIdT23 = siteTypeT23.id;
+
+      let areaT23 = await prisma.area.findFirst({ where: { name: T23_AREA_NAME } });
+      if (!areaT23) {
+        areaT23 = await prisma.area.create({
+          data: { id: createId(), name: T23_AREA_NAME, isActive: true },
+        });
+      } else if (!areaT23.isActive) {
+        areaT23 = await prisma.area.update({
+          where: { id: areaT23.id },
+          data: { isActive: true },
+        });
+      }
+      const areaIdT23 = areaT23.id;
+
+      async function ensureT23Client(opts: {
+        name: string;
+        eik: string;
+        complete: boolean;
+      }) {
+        const data = {
+          kind: "COMPANY" as const,
+          name: opts.name,
+          nameNormalized: opts.name.toLowerCase(),
+          eik: opts.eik,
+          vatNumber: null,
+          registeredAddress: opts.complete ? "гр. София, ул. Task23 1" : null,
+          legalRepresentative: opts.complete ? "Иван Task23" : null,
+          email: `${opts.eik}@e2e.local`,
+          notifyByEmail: false,
+          isActive: true,
+          notes: E2E_T23_TAG,
+        };
+        const existing = await prisma.client.findFirst({
+          where: { OR: [{ eik: opts.eik }, { name: opts.name, notes: E2E_T23_TAG }] },
+        });
+        if (existing) {
+          return prisma.client.update({ where: { id: existing.id }, data });
+        }
+        return prisma.client.create({ data: { id: createId(), ...data } });
+      }
+      const clientCompleteT23 = await ensureT23Client({
+        name: "E2E T23 Клиент",
+        eik: "990002305",
+        complete: true,
+      });
+      // Reset every run: the D9 flow fills these in through the API.
+      const clientIncompleteT23 = await ensureT23Client({
+        name: "E2E T23 Непълен клиент",
+        eik: "990002312",
+        complete: false,
+      });
+
+      async function ensureT23Site(name: string, subscriptionStart: string) {
+        let site = await prisma.site.findFirst({ where: { notes: E2E_T23_TAG, name } });
+        if (!site) {
+          site = await prisma.site.create({
+            data: {
+              id: createId(),
+              clientId: clientCompleteT23.id,
+              areaId: areaIdT23,
+              siteTypeId: siteTypeIdT23,
+              name,
+              address: "ул. Task23 2, София",
+              notes: E2E_T23_TAG,
+              monitoringPointsCount: 0,
+            },
+          });
+        }
+        const sub = await prisma.subscription.findFirst({
+          where: { siteId: site.id, notes: E2E_T23_TAG },
+        });
+        const subData = {
+          services: [ServiceType.INSECT_CONTROL],
+          frequency: SubscriptionFrequency.QUARTERLY,
+          rate: "90.00",
+          rateIncludesVat: false,
+          startDate: new Date(`${subscriptionStart}T00:00:00.000Z`),
+          endDate: null,
+        };
+        if (sub) {
+          await prisma.subscription.update({ where: { id: sub.id }, data: subData });
+        } else {
+          await prisma.subscription.create({
+            data: { id: createId(), siteId: site.id, notes: E2E_T23_TAG, ...subData },
+          });
+        }
+        return site;
+      }
+      const siteDueT23 = await ensureT23Site("E2E T23 Дължим обект", "2026-02-01");
+      const siteNotDueT23 = await ensureT23Site("E2E T23 Недължим обект", "2026-03-01");
+
+      // Remove batch drafts from earlier runs (lines/links first; FK RESTRICT).
+      const staleDrafts = await prisma.invoice.findMany({
+        where: {
+          status: InvoiceStatus.DRAFT,
+          siteId: { in: [siteDueT23.id, siteNotDueT23.id] },
+        },
+        select: { id: true },
+      });
+      if (staleDrafts.length > 0) {
+        const staleIds = staleDrafts.map((d) => d.id);
+        await prisma.invoiceVisit.deleteMany({ where: { invoiceId: { in: staleIds } } });
+        await prisma.invoiceLine.deleteMany({ where: { invoiceId: { in: staleIds } } });
+        await prisma.invoice.deleteMany({ where: { id: { in: staleIds } } });
+      }
+
+      // D4 visits on the «Дължим» site: 3 free + 1 destined for the ISSUED 9301.
+      const visitDates = ["2026-08-05", "2026-08-12", "2026-08-20", "2026-08-25"];
+      const visitIdByDate = new Map<string, string>();
+      for (const date of visitDates) {
+        let visit = await prisma.visit.findFirst({
+          where: { siteId: siteDueT23.id, notes: E2E_T23_TAG, visitDate: new Date(`${date}T00:00:00.000Z`) },
+        });
+        if (!visit) {
+          visit = await prisma.visit.create({
+            data: {
+              id: createId(),
+              siteId: siteDueT23.id,
+              visitDate: new Date(`${date}T00:00:00.000Z`),
+              treatmentType: ServiceType.INSECT_CONTROL,
+              chargedAmount: "50.00",
+              rateIncludesVat: true,
+              status: VisitStatus.ACTIVE,
+              notes: E2E_T23_TAG,
+              createdById: officeT23.id,
+              clientMutationId: createId(),
+              employees: {
+                create: {
+                  id: createId(),
+                  userId: fieldUserT23.id,
+                  roleOnVisit: EmployeeRoleOnVisit.LEAD,
+                },
+              },
+            },
+          });
+        }
+        visitIdByDate.set(date, visit.id);
+      }
+
+      async function createT23Doc(opts: {
+        number: number;
+        documentType: "INVOICE" | "DEBIT_NOTE";
+        clientId: string;
+        net: string;
+        vat: string;
+        siteId: string | null;
+        areaId: string | null;
+        issuedAt: string;
+        description: string;
+        referencesInvoiceId?: string;
+      }): Promise<string> {
+        const number = formatInvoiceNumber(opts.number);
+        const existing = await prisma.invoice.findUnique({ where: { number } });
+        if (existing) return existing.id;
+        const owner = await prisma.client.findUniqueOrThrow({ where: { id: opts.clientId } });
+        const id = createId();
+        await prisma.invoice.create({
+          data: {
+            id,
+            number,
+            status: InvoiceStatus.ISSUED,
+            documentType: opts.documentType,
+            clientId: owner.id,
+            siteId: opts.siteId,
+            areaId: opts.areaId,
+            issuedAt: new Date(opts.issuedAt),
+            issuedById: officeT23.id,
+            clientLegalName: owner.name,
+            clientEik: owner.eik ?? "",
+            clientVatNumber: owner.vatNumber ?? "",
+            clientRegisteredAddress: owner.registeredAddress ?? "",
+            clientLegalRepresentative: owner.legalRepresentative ?? "",
+            clientEmail: owner.email ?? "office@e2e.local",
+            clientPhone: owner.phone,
+            currency: CURRENCY,
+            netAmount: opts.net,
+            vatAmount: opts.vat,
+            grossAmount: (Number(opts.net) + Number(opts.vat)).toFixed(2),
+            notes: E2E_T23_TAG,
+            // Not the batch month, so batch idempotency (site, billing_month) is untouched.
+            billingMonth:
+              opts.documentType === "INVOICE" ? new Date("2026-07-01T00:00:00.000Z") : null,
+            dueDate: new Date("2027-12-31T00:00:00.000Z"),
+            referencesInvoiceId: opts.referencesInvoiceId ?? null,
+            createdById: officeT23.id,
+          },
+        });
+        await prisma.invoiceLine.create({
+          data: {
+            id: createId(),
+            invoiceId: id,
+            lineNo: 1,
+            description: opts.description,
+            quantity: "1.000",
+            unitPrice: opts.net,
+            vatRate: "20.00",
+            lineTotal: opts.net,
+            vatAmount: opts.vat,
+          },
+        });
+        return id;
+      }
+
+      const withSite = await createT23Doc({
+        number: 9301,
+        documentType: "INVOICE",
+        clientId: clientCompleteT23.id,
+        net: "100.00",
+        vat: "20.00",
+        siteId: siteDueT23.id,
+        areaId: areaIdT23,
+        issuedAt: "2026-08-26T10:00:00.000Z",
+        description: "E2E T23 фактура с обект",
+      });
+      // The 08-25 visit is already billed on an ISSUED invoice → batch must skip it.
+      const linkedVisitId = visitIdByDate.get("2026-08-25")!;
+      const existingLink = await prisma.invoiceVisit.findFirst({
+        where: { visitId: linkedVisitId },
+      });
+      if (!existingLink) {
+        await prisma.invoiceVisit.create({
+          data: { id: createId(), invoiceId: withSite, visitId: linkedVisitId },
+        });
+      }
+      await createT23Doc({
+        number: 9302,
+        documentType: "DEBIT_NOTE",
+        clientId: clientCompleteT23.id,
+        net: "5.00",
+        vat: "1.00",
+        siteId: null,
+        areaId: null,
+        issuedAt: "2026-08-26T11:00:00.000Z",
+        description: "E2E T23 дебитно известие 6.00",
+        referencesInvoiceId: withSite,
+      });
+      await createT23Doc({
+        number: 9303,
+        documentType: "INVOICE",
+        clientId: clientCompleteT23.id,
+        net: "50.00",
+        vat: "10.00",
+        siteId: null,
+        areaId: null,
+        issuedAt: "2026-08-27T10:00:00.000Z",
+        description: "E2E T23 фактура без обект (site_id NULL)",
+      });
+
+      // D24 agreements: one per AgreementServiceType (SMS / FOOD_SAMPLING).
+      // Expiry ~60d ahead so they stay near the top of expiresAt-asc lists.
+      const t23AgreeExpires = (() => {
+        const d = new Date(`${todayInSofia(new Date())}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + 60);
+        return d;
+      })();
+      for (const serviceType of [
+        AgreementServiceType.SMS,
+        AgreementServiceType.FOOD_SAMPLING,
+      ]) {
+        const existingAgr = await prisma.agreement.findFirst({
+          where: { notes: E2E_T23_TAG, serviceType },
+        });
+        if (existingAgr) {
+          await prisma.agreement.update({
+            where: { id: existingAgr.id },
+            data: {
+              expiresAt: t23AgreeExpires,
+              status: AgreementStatus.ACTIVE,
+              clientId: clientCompleteT23.id,
+              siteId: siteDueT23.id,
+            },
+          });
+        } else {
+          await prisma.agreement.create({
+            data: {
+              id: createId(),
+              clientId: clientCompleteT23.id,
+              siteId: siteDueT23.id,
+              serviceType,
+              signedAt: new Date("2026-01-01T00:00:00.000Z"),
+              expiresAt: t23AgreeExpires,
+              contractValue: "600.00",
+              status: AgreementStatus.ACTIVE,
+              notes: E2E_T23_TAG,
+              createdById: officeT23.id,
+            },
+          });
+        }
+      }
+
+      // D26 sweep fixtures at EXACT EXPIRY_THRESHOLD_DAYS (7 / 14), relative to today.
+      const todayT23 = todayInSofia(new Date());
+      const plusDaysT23 = (n: number): string => {
+        const d = new Date(`${todayT23}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      };
+      for (const days of [7, 14]) {
+        const fullName = `E2E T23 Служител +${days}д`;
+        let emp = await prisma.clientEmployee.findFirst({
+          where: { fullName, notes: E2E_T23_SWEEP_TAG },
+        });
+        if (!emp) {
+          emp = await prisma.clientEmployee.create({
+            data: {
+              id: createId(),
+              clientId: clientCompleteT23.id,
+              fullName,
+              jobTitle: "Готвач",
+              siteId: siteDueT23.id,
+              notes: E2E_T23_SWEEP_TAG,
+              createdById: officeT23.id,
+            },
+          });
+        }
+        const next = new Date(`${plusDaysT23(days)}T00:00:00.000Z`);
+        const cert = await prisma.healthCertificate.findFirst({
+          where: { clientEmployeeId: emp.id, notes: E2E_T23_SWEEP_TAG },
+        });
+        if (cert) {
+          await prisma.healthCertificate.update({
+            where: { id: cert.id },
+            data: { nextRenewalAt: next },
+          });
+        } else {
+          await prisma.healthCertificate.create({
+            data: {
+              id: createId(),
+              clientEmployeeId: emp.id,
+              lastCertifiedAt: new Date(`${addCalendarMonths(plusDaysT23(days), -12)}T00:00:00.000Z`),
+              nextRenewalAt: next,
+              notes: E2E_T23_SWEEP_TAG,
+              createdById: officeT23.id,
+            },
+          });
+        }
+      }
+      // Renew copies notes onto the tip — never force ACTIVE on a parent that already
+      // has a child, or the agreements UI shows a renew button that 409s.
+      const sweepTagged = await prisma.agreement.findMany({
+        where: { notes: E2E_T23_SWEEP_TAG },
+        include: { renewals: { select: { id: true } } },
+        orderBy: { createdAt: "desc" },
+      });
+      for (const row of sweepTagged) {
+        if (row.renewals.length > 0 && row.status !== AgreementStatus.RENEWED) {
+          await prisma.agreement.update({
+            where: { id: row.id },
+            data: { status: AgreementStatus.RENEWED },
+          });
+        }
+      }
+      const sweepAgreementExpires = new Date(`${plusDaysT23(14)}T00:00:00.000Z`);
+      const sweepTip = sweepTagged.find((row) => row.renewals.length === 0);
+      if (sweepTip) {
+        await prisma.agreement.update({
+          where: { id: sweepTip.id },
+          data: { expiresAt: sweepAgreementExpires, status: AgreementStatus.ACTIVE },
+        });
+      } else {
+        await prisma.agreement.create({
+          data: {
+            id: createId(),
+            clientId: clientCompleteT23.id,
+            siteId: siteNotDueT23.id,
+            serviceType: AgreementServiceType.OTHER,
+            signedAt: new Date(`${addCalendarMonths(plusDaysT23(14), -12)}T00:00:00.000Z`),
+            expiresAt: sweepAgreementExpires,
+            contractValue: "0.00",
+            status: AgreementStatus.ACTIVE,
+            notes: E2E_T23_SWEEP_TAG,
+            createdById: officeT23.id,
+          },
+        });
+      }
+      // Notifications are deduped per (recipient, kind, entity, threshold): clear earlier
+      // sweeps for these entities so «Изпълни сега» creates rows again on every run.
+      // eslint-disable-next-line no-restricted-syntax -- e2e reset of immutable notifications
+      await prisma.$executeRawUnsafe(`
+        DROP TRIGGER IF EXISTS trg_notifications_no_delete ON notifications;
+        DELETE FROM email_events
+        WHERE notification_id IN (
+          SELECT n.id FROM notifications n
+          WHERE n.entity_id IN (SELECT id FROM health_certificates WHERE notes = '${E2E_T23_SWEEP_TAG}')
+             OR n.entity_id IN (SELECT id FROM agreements WHERE notes = '${E2E_T23_SWEEP_TAG}')
+        );
+        DELETE FROM notifications
+        WHERE entity_id IN (SELECT id FROM health_certificates WHERE notes = '${E2E_T23_SWEEP_TAG}')
+           OR entity_id IN (SELECT id FROM agreements WHERE notes = '${E2E_T23_SWEEP_TAG}');
+        CREATE TRIGGER trg_notifications_no_delete
+          BEFORE DELETE ON notifications
+          FOR EACH ROW
+          EXECUTE FUNCTION notifications_reject_delete();
+      `);
+      void clientIncompleteT23;
+      console.log(
+        `seeded e2e task23 (area «${T23_AREA_NAME}», batch month ${T23_BATCH_MONTH}: due/not-due quarterly sites, visits, invoices 9301–9303 + debit, SMS/FOOD agreements, sweep +7/+14)`,
+      );
+    }
+
+    // Task 24 e2e fixtures (tag __e2e_task24_v1__): aging buckets 9401–9405, cash
+    // handover for the D27 reversal flow, batch draft + free visit (409 on
+    // visit-derived invoice), service-report product fields, agreements and food
+    // schedules for D30. Implemented in scripts/lib/task24-seed.ts (shared with the
+    // Vitest suite).
+    {
+      const officeT24 = await prisma.user.findUnique({ where: { email: "office@e2e.local" } });
+      const fieldT24 = await prisma.user.findUnique({ where: { email: "field@e2e.local" } });
+      const siteTypeT24 = await prisma.siteType.findFirst();
+      if (officeT24 && fieldT24 && siteTypeT24) {
+        const t24 = await seedTask24Fixtures(prisma, {
+          officeUserId: officeT24.id,
+          fieldUserId: fieldT24.id,
+          siteTypeId: siteTypeT24.id,
+        });
+        console.log(
+          `seeded e2e task24 (area «${"Я Task24 E2E Район"}»: aging 9401–9405, handover ${t24.handoverId}, batch draft ${t24.batchInvoiceId}, report visit ${t24.reportVisitId})`,
+        );
+      }
+    }
+
     // Task 19 e2e: client with 2 employees, certs, agreement, food schedule.
     const E2E_P19_TAG = "__e2e_compliance_v1__";
     const officeP19 = await prisma.user.findUnique({ where: { email: "office@e2e.local" } });
@@ -1159,7 +1816,7 @@ async function main(): Promise<void> {
             id: createId(),
             clientId: clientP19.id,
             siteId: siteP19.id,
-            serviceType: ServiceType.INSECT_CONTROL,
+            serviceType: AgreementServiceType.SMS,
             signedAt: new Date(`${addCalendarMonths(agreeExpires, -12)}T00:00:00.000Z`),
             expiresAt: new Date(`${agreeExpires}T00:00:00.000Z`),
             contractValue: "1500.00",
@@ -1191,6 +1848,7 @@ async function main(): Promise<void> {
     }
 
     await seedE2eNotifications(prisma);
+    await seedTask25Fixtures(prisma);
   } finally {
     await prisma.$disconnect();
   }
@@ -1283,6 +1941,7 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
     },
   ];
 
+  const e2eIds = rows.map((spec) => spec.id);
   for (const spec of rows) {
     const existing = await prisma.notification.findUnique({ where: { id: spec.id } });
     if (!existing) {
@@ -1302,6 +1961,7 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
         },
       });
     } else {
+      // Trigger: only read_at / dismissed_at may change on existing rows.
       await prisma.notification.update({
         where: { id: spec.id },
         data: { readAt: null, dismissedAt: null },
@@ -1309,11 +1969,25 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
     }
   }
 
+  // Sweep noise crowds the bell/list (createdAt desc, immutable content).
+  // Mark non-fixture unread rows as read so E2E-N-* fixtures stay visible.
+  const staffIds = [...new Set(rows.map((spec) => spec.userId))];
+  await prisma.notification.updateMany({
+    where: {
+      recipientType: NotificationRecipientType.SYSTEM_USER,
+      recipientUserId: { in: staffIds },
+      readAt: null,
+      dismissedAt: null,
+      id: { notIn: e2eIds },
+    },
+    data: { readAt: new Date() },
+  });
+
   const site = await prisma.site.findFirst({ where: { notes: "__e2e_compliance_v1__" } });
   if (site && office) {
     const signed = new Date(expires);
     signed.setUTCFullYear(signed.getUTCFullYear() - 1);
-    for (const spec of [
+    const notifySpecs = [
       {
         email: "e2e-notify-yes@e2e.local",
         name: "E2E Notify Yes",
@@ -1328,7 +2002,33 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
         tag: "__e2e_notify_no__",
         eik: "990000002",
       },
-    ]) {
+    ] as const;
+
+    // Clear prior CLIENT_CONTACT rows for these agreements so a later sweep can
+    // insert + enqueue again (dedup otherwise leaves Mailpit empty on re-runs).
+    // eslint-disable-next-line no-restricted-syntax -- e2e reset of immutable notifications
+    await prisma.$executeRawUnsafe(`
+      DROP TRIGGER IF EXISTS trg_notifications_no_delete ON notifications;
+      DELETE FROM email_events
+      WHERE notification_id IN (
+        SELECT n.id FROM notifications n
+        JOIN agreements a ON a.id = n.entity_id
+        WHERE n.recipient_type = 'CLIENT_CONTACT'
+          AND a.notes IN ('__e2e_notify_yes__', '__e2e_notify_no__')
+      );
+      DELETE FROM notifications
+      WHERE recipient_type = 'CLIENT_CONTACT'
+        AND entity_id IN (
+          SELECT id FROM agreements
+          WHERE notes IN ('__e2e_notify_yes__', '__e2e_notify_no__')
+        );
+      CREATE TRIGGER trg_notifications_no_delete
+        BEFORE DELETE ON notifications
+        FOR EACH ROW
+        EXECUTE FUNCTION notifications_reject_delete();
+    `);
+
+    for (const spec of notifySpecs) {
       let client = await prisma.client.findFirst({ where: { email: spec.email } });
       if (!client) {
         client = await prisma.client.create({
@@ -1339,24 +2039,52 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
             nameNormalized: spec.name.toLowerCase(),
             email: spec.email,
             eik: spec.eik,
+            registeredAddress: "гр. София, ул. E2E Notify 1",
+            legalRepresentative: "E2E Notify МОЛ",
             notifyByEmail: spec.notify,
             isActive: true,
           },
         });
       } else {
-        await prisma.client.update({
+        client = await prisma.client.update({
           where: { id: client.id },
-          data: { notifyByEmail: spec.notify, email: spec.email },
+          data: {
+            notifyByEmail: spec.notify,
+            email: spec.email,
+            registeredAddress:
+              client.registeredAddress?.trim() || "гр. София, ул. E2E Notify 1",
+            legalRepresentative:
+              client.legalRepresentative?.trim() || "E2E Notify МОЛ",
+          },
         });
       }
-      const agreement = await prisma.agreement.findFirst({ where: { notes: spec.tag } });
+      if (client.notifyByEmail !== spec.notify) {
+        throw new Error(
+          `e2e seed: ${spec.email} notifyByEmail=${String(client.notifyByEmail)} expected ${String(spec.notify)}`,
+        );
+      }
+
+      const agreements = await prisma.agreement.findMany({
+        where: { notes: spec.tag },
+        include: { renewals: { select: { id: true } } },
+        orderBy: { createdAt: "desc" },
+      });
+      for (const row of agreements) {
+        if (row.renewals.length > 0 && row.status !== AgreementStatus.RENEWED) {
+          await prisma.agreement.update({
+            where: { id: row.id },
+            data: { status: AgreementStatus.RENEWED },
+          });
+        }
+      }
+      let agreement = agreements.find((row) => row.renewals.length === 0);
       if (!agreement) {
-        await prisma.agreement.create({
+        agreement = await prisma.agreement.create({
           data: {
             id: createId(),
             clientId: client.id,
             siteId: site.id,
-            serviceType: ServiceType.DISINFECTION,
+            serviceType: AgreementServiceType.SMS,
             signedAt: signed,
             expiresAt: expires,
             contractValue: "0.00",
@@ -1366,12 +2094,22 @@ async function seedE2eNotifications(prisma: PrismaClient): Promise<void> {
           },
         });
       } else {
-        await prisma.agreement.update({
+        agreement = await prisma.agreement.update({
           where: { id: agreement.id },
-          data: { expiresAt: expires, status: AgreementStatus.ACTIVE },
+          data: {
+            clientId: client.id,
+            siteId: site.id,
+            expiresAt: expires,
+            status: AgreementStatus.ACTIVE,
+          },
         });
       }
+      void agreement;
     }
+  } else {
+    throw new Error(
+      "e2e seed: compliance site missing — cannot create notify clients before sweep",
+    );
   }
   console.log("seeded e2e notifications");
 }

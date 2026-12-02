@@ -15,6 +15,7 @@ import {
   stopAuthTestApp,
   type AuthTestContext,
 } from "./helpers/auth-app";
+import { configureCompanyProfile } from "./helpers/company-profile";
 
 describe("products / monitoring / service reports (Task 18)", () => {
   let ctx: AuthTestContext;
@@ -71,6 +72,7 @@ describe("products / monitoring / service reports (Task 18)", () => {
         userAreas: { create: { id: createId(), areaId } },
       },
     });
+    await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
     await ctx.db.prisma.siteType.create({
       data: { id: siteTypeId, name: "Type P18", isActive: true },
     });
@@ -81,6 +83,9 @@ describe("products / monitoring / service reports (Task 18)", () => {
         name: "Client P18",
         nameNormalized: "client p18",
         eik: "175074752",
+        // D9: issue requires address + MOL (name/eik alone used to be enough).
+        registeredAddress: "гр. София, ул. Тест 18",
+        legalRepresentative: "Иван П18",
         isActive: true,
       },
     });

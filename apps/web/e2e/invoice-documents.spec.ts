@@ -6,7 +6,7 @@ const FIELD = { email: "field@e2e.local", password: "E2eFieldPass1!" };
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -159,7 +159,7 @@ test.describe("invoice documents (Task 16)", () => {
       await login(page, FIELD.email, FIELD.password);
       await page.goto("/invoices/01a20d45-0000-7000-8000-000000000099");
       await expect(page).not.toHaveURL(/\/invoices\//);
-      await expect(page).toHaveURL(/\/sites/);
+      await expect(page).toHaveURL(/\/$/);
     });
   });
 });

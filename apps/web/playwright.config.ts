@@ -1,7 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5173;
-const API_PORT = 3000;
+// Prefer IPv4; allow PW_API_PORT when :3000 is occupied by another local app.
+const HOST = "127.0.0.1";
+const API_PORT = Number(process.env.PW_API_PORT ?? 3000);
+const API_ORIGIN = `http://${HOST}:${API_PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,8 +14,14 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   globalSetup: "./e2e/global-setup.ts",
+  // Session gate: skip screenshot-only specs to save time. Behavior specs stay on.
+  // Set PW_SCREENSHOTS=1 to capture evidence (Task 22 step 8, etc.).
+  testIgnore:
+    process.env.PW_SCREENSHOTS === "1"
+      ? []
+      : ["**/*-screenshots.spec.ts", "**/screenshots.spec.ts"],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: `http://${HOST}:${PORT}`,
     locale: "bg-BG",
     trace: "retain-on-failure",
   },
@@ -29,7 +38,7 @@ export default defineConfig({
   webServer: [
     {
       command: `pnpm --filter @ddcrm/api exec nest start`,
-      url: `http://localhost:${API_PORT}/api/health`,
+      url: `${API_ORIGIN}/api/health`,
       // Always start with E2E=1 so login throttle does not flake the suite.
       // Default: start a fresh API (reuseExistingServer false) so a stale dev
       // server without E2E=1 cannot cause login throttling failures.
@@ -37,14 +46,18 @@ export default defineConfig({
       reuseExistingServer: process.env.PW_REUSE === "1",
       timeout: 180_000,
       cwd: "../..",
-      env: { ...process.env, E2E: "1" },
+      env: { ...process.env, E2E: "1", API_PORT: String(API_PORT) },
     },
     {
       // Dev server: /dev/styleguide only exists outside production.
-      command: `pnpm exec vite --port ${PORT} --strictPort`,
-      url: `http://localhost:${PORT}`,
+      command: `pnpm exec vite --port ${PORT} --host ${HOST} --strictPort`,
+      url: `http://${HOST}:${PORT}`,
       reuseExistingServer: process.env.PW_REUSE === "1",
       timeout: 120_000,
+      env: {
+        ...process.env,
+        VITE_API_PROXY_TARGET: API_ORIGIN,
+      },
     },
   ],
 });

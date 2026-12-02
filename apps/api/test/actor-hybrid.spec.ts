@@ -10,6 +10,9 @@ import { startTestDb, type TestDb } from "./helpers/db";
 
 const password = "correct-horse-battery";
 
+/** Inactive bootstrap user re-seeded by resetDb() (company_profile.updated_by). */
+const SYSTEM_SEED_EMAIL = "system-company-profile@local";
+
 describe("hybrid actor context", () => {
   let db: TestDb;
 
@@ -53,7 +56,7 @@ describe("hybrid actor context", () => {
           ).rejects.toThrow("boom");
         },
       );
-      expect(await db.prisma.user.count()).toBe(0);
+      expect(await db.prisma.user.count({ where: { email: { not: SYSTEM_SEED_EMAIL } } })).toBe(0);
       expect(await db.prisma.auditLog.count()).toBe(0);
     } finally {
       await prisma.$disconnect();
@@ -132,7 +135,7 @@ describe("hybrid actor context", () => {
           ).rejects.toThrow("outer-boom");
         },
       );
-      expect(await db.prisma.user.count()).toBe(0);
+      expect(await db.prisma.user.count({ where: { email: { not: SYSTEM_SEED_EMAIL } } })).toBe(0);
       expect(await db.prisma.auditLog.count()).toBe(0);
     } finally {
       await prisma.$disconnect();
@@ -163,7 +166,7 @@ describe("hybrid actor context", () => {
           ).rejects.toThrow("prove-no-double-wrap");
         },
       );
-      expect(await db.prisma.user.count()).toBe(0);
+      expect(await db.prisma.user.count({ where: { email: { not: SYSTEM_SEED_EMAIL } } })).toBe(0);
       expect(await db.prisma.auditLog.count()).toBe(0);
     } finally {
       await prisma.$disconnect();

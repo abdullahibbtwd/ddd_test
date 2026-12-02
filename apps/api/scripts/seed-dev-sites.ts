@@ -6,6 +6,7 @@
  */
 import {
   addCalendarMonths,
+  AgreementServiceType,
   AgreementStatus,
   buildLineAmounts,
   createId,
@@ -29,8 +30,14 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { loadEnvFiles } from "../src/config/load-env";
 import { parseEnv } from "../src/config/env.schema";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { upsertRealCompanyProfile } from "./lib/company-profile-seed";
 
 const NOTES_TAG = "__dev_sites_v1__";
+/**
+ * Dedicated area of the Task 23 e2e fixtures (seed-e2e-users.ts). Dev seeds must never
+ * place sites there: the e2e batch run is scoped to this area and expects only its own sites.
+ */
+const E2E_T23_AREA_NAME = "Я Task23 E2E Район";
 const SUB_NOTES_TAG = "__dev_subscriptions_v1__";
 const VISIT_NOTES_TAG = "__dev_visits_v1__";
 
@@ -55,7 +62,7 @@ async function main(): Promise<void> {
       const types = await prisma.siteType.findMany({ orderBy: { name: "asc" } });
       if (types.length === 0) throw new Error("No site types — run migrations first");
 
-      const areas = await prisma.area.findMany({ where: { isActive: true } });
+      const areas = await prisma.area.findMany({ where: { isActive: true, name: { not: E2E_T23_AREA_NAME } } });
       const areaByName = new Map(areas.map((a) => [a.name, a]));
       const clients = await prisma.client.findMany({
         where: { isActive: true, notes: { not: "__perf_seed_v1__" } },
@@ -298,7 +305,7 @@ async function main(): Promise<void> {
       console.log(`dev month ${REF_MONTH} already seeded (${monthExisting})`);
     } else {
       const types = await prisma.siteType.findMany({ orderBy: { name: "asc" } });
-      const areas = await prisma.area.findMany({ where: { isActive: true } });
+      const areas = await prisma.area.findMany({ where: { isActive: true, name: { not: E2E_T23_AREA_NAME } } });
       const clients = await prisma.client.findMany({
         where: { isActive: true, notes: { not: "__perf_seed_v1__" } },
         take: 20,
@@ -668,8 +675,9 @@ async function main(): Promise<void> {
               clientEmail: original.clientEmail,
               clientPhone: original.clientPhone,
               currency: original.currency,
-              netAmount: line.lineTotal,
-              vatAmount: line.vatAmount,
+              // Header totals mirror the original (all lines) so gross = net + vat.
+              netAmount: original.netAmount,
+              vatAmount: original.vatAmount,
               grossAmount: original.grossAmount,
               referencesInvoiceId: original.id,
               creditNoteReason: `Корекция на фактура ${original.number}`,
@@ -717,8 +725,9 @@ async function main(): Promise<void> {
               clientEmail: original.clientEmail,
               clientPhone: original.clientPhone,
               currency: original.currency,
-              netAmount: line.lineTotal,
-              vatAmount: line.vatAmount,
+              // Header totals mirror the original (all lines) so gross = net + vat.
+              netAmount: original.netAmount,
+              vatAmount: original.vatAmount,
               grossAmount: original.grossAmount,
               referencesInvoiceId: original.id,
               notes: DOC_TAG,
@@ -787,7 +796,7 @@ async function main(): Promise<void> {
       const BATCH_TAG = "__dev_batch_eligible_v1__";
       const batchSites = await prisma.site.count({ where: { notes: BATCH_TAG } });
       if (batchSites < 8 && actor) {
-        const area = await prisma.area.findFirst({ where: { isActive: true } });
+        const area = await prisma.area.findFirst({ where: { isActive: true, name: { not: E2E_T23_AREA_NAME } } });
         const siteType = await prisma.siteType.findFirst();
         const client = await prisma.client.findFirst({ where: { isActive: true } });
         if (area && siteType && client) {
@@ -1179,7 +1188,11 @@ async function main(): Promise<void> {
             id,
             clientId: clients[i % 4]!.id,
             siteId: sites[i % sites.length]!.id,
-            serviceType: ServiceType.INSECT_CONTROL,
+            // Task 23 (D24): agreements use AgreementServiceType, not ServiceType.
+            serviceType:
+              i % 2 === 0
+                ? AgreementServiceType.SMS
+                : AgreementServiceType.FOOD_SAMPLING,
             signedAt: new Date(`${signed}T00:00:00.000Z`),
             expiresAt: new Date(`${expires}T00:00:00.000Z`),
             contractValue: "1200.00",
@@ -1202,7 +1215,7 @@ async function main(): Promise<void> {
           id: prevId,
           clientId: clients[0]!.id,
           siteId: sites[0]!.id,
-          serviceType: ServiceType.RODENT_CONTROL,
+          serviceType: AgreementServiceType.SMS,
           signedAt: new Date(`${prevSigned}T00:00:00.000Z`),
           expiresAt: new Date(`${prevExpires}T00:00:00.000Z`),
           contractValue: "2400.00",
@@ -1216,7 +1229,7 @@ async function main(): Promise<void> {
           id: newId,
           clientId: clients[0]!.id,
           siteId: sites[0]!.id,
-          serviceType: ServiceType.RODENT_CONTROL,
+          serviceType: AgreementServiceType.SMS,
           signedAt: new Date(`${prevExpires}T00:00:00.000Z`),
           expiresAt: new Date(`${addCalendarMonths(prevExpires, 12)}T00:00:00.000Z`),
           contractValue: "2400.00",
@@ -1231,7 +1244,7 @@ async function main(): Promise<void> {
           id: createId(),
           clientId: clients[1]!.id,
           siteId: sites[1]!.id,
-          serviceType: ServiceType.DISINFECTION,
+          serviceType: AgreementServiceType.OTHER,
           signedAt: new Date(`${addCalendarMonths(asOf, -3)}T00:00:00.000Z`),
           expiresAt: new Date(`${addCalendarMonths(asOf, 9)}T00:00:00.000Z`),
           contractValue: "800.00",
@@ -1310,10 +1323,165 @@ async function main(): Promise<void> {
       console.log("seeded compliance: employees/certs/agreements/food (+1 erased)");
     }
 
+    // Task 22: realistic supplier data for screenshots (not the QA placeholder).
+    await upsertRealCompanyProfile(prisma);
+
+    await seedDevTask23(prisma);
+
     await seedDevNotifications(prisma);
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/**
+ * Task 23 dev fixtures (tag `__dev_task23_v1__`), idempotent:
+ *   - QUARTERLY subscription starting mid-year (2026-07-01) on a dev site without a
+ *     subscription → due months 2026-07, 2026-10, 2027-01 …; 2026-11 is NOT due (D3).
+ *   - Agreements with AgreementServiceType SMS and FOOD_SAMPLING (D24).
+ *   - Two ISSUED invoices: one with site_id NULL (area "—" in revenue), one with
+ *     site_id + area_id snapshot (D29).
+ */
+async function seedDevTask23(prisma: PrismaClient): Promise<void> {
+  const TAG = "__dev_task23_v1__";
+  const actor = await prisma.user.findFirst({
+    where: { isActive: true, role: { in: [Role.ADMIN, Role.OFFICE] } },
+    orderBy: { email: "asc" },
+  });
+  const client = await prisma.client.findFirst({
+    where: { isActive: true, eik: { not: null }, notes: { not: "__perf_seed_v1__" } },
+    orderBy: { name: "asc" },
+  });
+  if (!actor || !client) {
+    console.log("skip task23 dev seed: need an ADMIN/OFFICE user and a client");
+    return;
+  }
+
+  // Dev site without any subscription (owned by the dev sites seed).
+  // The site notes stay untouched (dev-sites idempotency counts NOTES_TAG); the
+  // tagged subscription marks which site hosts the Task 23 fixtures.
+  const taggedSub = await prisma.subscription.findFirst({
+    where: { notes: TAG },
+    include: { site: true },
+  });
+  const site =
+    taggedSub?.site ??
+    (await prisma.site.findFirst({
+      where: {
+        notes: NOTES_TAG,
+        status: SiteStatus.ACTIVE,
+        subscriptions: { none: {} },
+      },
+      orderBy: { name: "asc" },
+    }));
+  if (!site) {
+    console.log("skip task23 dev seed: no dev site without subscription");
+    return;
+  }
+
+  const subExists = await prisma.subscription.count({ where: { notes: TAG } });
+  if (subExists === 0) {
+    await prisma.subscription.create({
+      data: {
+        id: createId(),
+        siteId: site.id,
+        services: [ServiceType.INSECT_CONTROL],
+        frequency: SubscriptionFrequency.QUARTERLY,
+        rate: "90.00",
+        rateIncludesVat: false,
+        startDate: new Date("2026-07-01T00:00:00.000Z"),
+        endDate: null,
+        notes: TAG,
+      },
+    });
+  }
+
+  const agrExists = await prisma.agreement.count({ where: { notes: TAG } });
+  if (agrExists === 0) {
+    for (const serviceType of [
+      AgreementServiceType.SMS,
+      AgreementServiceType.FOOD_SAMPLING,
+    ]) {
+      await prisma.agreement.create({
+        data: {
+          id: createId(),
+          clientId: site.clientId,
+          siteId: site.id,
+          serviceType,
+          signedAt: new Date("2026-01-01T00:00:00.000Z"),
+          expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+          contractValue: "600.00",
+          status: AgreementStatus.ACTIVE,
+          notes: TAG,
+          createdById: actor.id,
+        },
+      });
+    }
+  }
+
+  const invExists = await prisma.invoice.count({ where: { notes: TAG } });
+  if (invExists === 0) {
+    const counter = await prisma.invoiceCounter.findUniqueOrThrow({
+      where: { id: "default" },
+    });
+    let nextNum = counter.nextValue;
+    const owner = await prisma.client.findUniqueOrThrow({
+      where: { id: site.clientId },
+    });
+    for (const withSite of [false, true]) {
+      const invoiceId = createId();
+      const issuedAt = new Date();
+      const due = new Date(issuedAt);
+      due.setUTCDate(due.getUTCDate() + 30);
+      await prisma.invoice.create({
+        data: {
+          id: invoiceId,
+          number: formatInvoiceNumber(nextNum),
+          status: InvoiceStatus.ISSUED,
+          documentType: DocumentType.INVOICE,
+          clientId: owner.id,
+          siteId: withSite ? site.id : null,
+          areaId: withSite ? site.areaId : null,
+          issuedAt,
+          issuedById: actor.id,
+          clientLegalName: owner.name,
+          clientEik: owner.eik ?? "",
+          clientVatNumber: owner.vatNumber ?? "",
+          clientRegisteredAddress: owner.registeredAddress ?? "",
+          clientLegalRepresentative: owner.legalRepresentative ?? "",
+          clientEmail: owner.email,
+          clientPhone: owner.phone,
+          currency: CURRENCY,
+          netAmount: "100.00",
+          vatAmount: "20.00",
+          grossAmount: "120.00",
+          notes: TAG,
+          billingMonth: new Date("2026-09-01T00:00:00.000Z"),
+          dueDate: due,
+          createdById: actor.id,
+        },
+      });
+      await prisma.invoiceLine.create({
+        data: {
+          id: createId(),
+          invoiceId,
+          lineNo: 1,
+          description: withSite ? "Task 23 — с обект" : "Task 23 — без обект (site_id NULL)",
+          quantity: "1.000",
+          unitPrice: "100.00",
+          vatRate: "20.00",
+          lineTotal: "100.00",
+          vatAmount: "20.00",
+        },
+      });
+      nextNum += 1;
+    }
+    await prisma.invoiceCounter.update({
+      where: { id: "default" },
+      data: { nextValue: nextNum },
+    });
+  }
+  console.log("seeded task23 dev fixtures (quarterly sub, SMS/FOOD agreements, site/no-site invoices)");
 }
 
 async function seedDevNotifications(prisma: PrismaClient): Promise<void> {
@@ -1435,7 +1603,7 @@ async function seedDevNotifications(prisma: PrismaClient): Promise<void> {
           id: createId(),
           clientId: clients[0].id,
           siteId: site.id,
-          serviceType: ServiceType.DISINFECTION,
+          serviceType: AgreementServiceType.SMS,
           signedAt: signed,
           expiresAt: expires,
           contractValue: "0.00",

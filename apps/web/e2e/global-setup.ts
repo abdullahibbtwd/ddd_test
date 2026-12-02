@@ -17,6 +17,7 @@ async function globalSetup(): Promise<void> {
     {
       cwd: ROOT,
       env: process.env,
+      maxBuffer: 16 * 1024 * 1024,
     },
   );
 }

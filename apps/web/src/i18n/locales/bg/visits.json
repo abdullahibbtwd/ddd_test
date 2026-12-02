@@ -32,7 +32,11 @@
   "team": {
     "searchPlaceholder": "Търсене на служител…",
     "empty": "Няма намерени служители.",
-    "selectedCount": "{{count}} избрани"
+    "selectedCount": "{{count}} избрани",
+    "lead": "Водещ (полеви служител)",
+    "leadPlaceholder": "Изберете водещ",
+    "additional": "Допълнителни служители",
+    "additionalHint": "Полеви и офис служители."
   },
   "sitePicker": {
     "placeholder": "Търсене на обект…",
@@ -60,5 +64,47 @@
   "loading": "…",
   "notFound": "Посещението не беше намерено.",
   "siteNotFound": "Обектът не беше намерен.",
-  "back": "Назад"
+  "back": "Назад",
+  "status": {
+    "ACTIVE": "Активно",
+    "CANCELLED": "Анулирано"
+  },
+  "list": {
+    "description": "Всички посещения с филтри по период, район, служител, вид и статус.",
+    "filters": {
+      "from": "От дата",
+      "to": "До дата",
+      "area": "Район",
+      "areaAll": "Всички райони",
+      "employee": "Служител",
+      "employeeAll": "Всички служители",
+      "treatmentType": "Вид обработка",
+      "treatmentAll": "Всички видове",
+      "status": "Статус",
+      "statusAll": "Всички статуси"
+    },
+    "columns": {
+      "site": "Обект",
+      "client": "Клиент",
+      "area": "Район",
+      "date": "Дата",
+      "treatment": "Вид обработка",
+      "employees": "Служители",
+      "status": "Статус"
+    }
+  },
+  "invoice": {
+    "issue": "Издай фактура",
+    "confirm": "Издай",
+    "confirmTitle": "Издаване на фактура",
+    "confirmDescription": "Фактурата ще бъде издадена веднага със сумата от посещението.",
+    "numberLine": "Фактура № {{number}}",
+    "downloadPdf": "Изтегли PDF",
+    "issued": "Издадена фактура № {{number}}",
+    "client": "Клиент",
+    "site": "Обект",
+    "net": "Нето",
+    "vat": "ДДС",
+    "total": "Общо"
+  }
 }

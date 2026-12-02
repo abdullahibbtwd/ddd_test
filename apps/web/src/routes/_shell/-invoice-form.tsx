@@ -1,5 +1,6 @@
 import {
   EmptyInvoiceError,
+  VAT_BASIS_OPTIONS,
   computeLineTotal,
   sumLines,
 } from "@ddcrm/shared";
@@ -43,11 +44,17 @@ export type InvoiceLineDraft = {
   quantity: string;
   unitPrice: string;
   vatRate: string;
+  /** Legal basis; only meaningful (and sent) when vatRate is 0. */
+  vatBasis: string;
 };
+
+const NO_SITE = "__none";
 
 export type InvoiceFormValues = {
   clientId: string;
   clientLabel: string;
+  /** Optional site for revenue grouping (create only); empty string = none. */
+  siteId: string;
   visitIds: string[];
   lines: InvoiceLineDraft[];
   notes: string;
@@ -74,6 +81,7 @@ function blankLine(): InvoiceLineDraft {
     quantity: "1",
     unitPrice: "0.00",
     vatRate: DEFAULT_VAT,
+    vatBasis: "",
   };
 }
 
@@ -84,6 +92,7 @@ function linesFromInvoice(invoice: InvoiceItemDtoOutput): InvoiceLineDraft[] {
     quantity: line.quantity,
     unitPrice: line.unitPrice,
     vatRate: line.vatRate,
+    vatBasis: line.vatBasis ?? "",
   }));
 }
 
@@ -112,14 +121,13 @@ type VisitOption = {
 };
 
 export function InvoiceForm({
-  mode: _mode,
+  mode,
   initial,
   saving,
   primaryLabel,
   onSubmit,
   secondaryAction,
 }: InvoiceFormProps) {
-  void _mode;
   const { t } = useTranslation("invoices");
   const { t: tv } = useTranslation("visits");
   const { t: tc } = useTranslation("common");
@@ -130,6 +138,7 @@ export function InvoiceForm({
     return initial.client?.name ?? initial.snapshot?.legalName ?? "";
   });
   const [clientSearch, setClientSearch] = useState("");
+  const [siteId, setSiteId] = useState("");
   const [visitIds, setVisitIds] = useState<string[]>(() => initial?.visits.map((v) => v.id) ?? []);
   const [, setVisitLineKeys] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<InvoiceLineDraft[]>(() =>
@@ -275,6 +284,7 @@ export function InvoiceForm({
           quantity: "1",
           unitPrice: Number(visit.chargedAmount).toFixed(2),
           vatRate: DEFAULT_VAT,
+          vatBasis: "",
         });
       }
       if (newLines.length > 0) {
@@ -290,6 +300,7 @@ export function InvoiceForm({
     setClientLabel(option?.label ?? "");
     setClientError(undefined);
     if (nextId !== clientId) {
+      setSiteId("");
       setVisitIds([]);
       setVisitLineKeys({});
       setLines([]);
@@ -304,6 +315,7 @@ export function InvoiceForm({
     await onSubmit({
       clientId,
       clientLabel,
+      siteId: mode === "create" ? siteId : "",
       visitIds,
       lines,
       notes,
@@ -328,6 +340,27 @@ export function InvoiceForm({
         />
         {clientError ? <p className="text-sm text-bad-ink">{clientError}</p> : null}
       </div>
+
+      {mode === "create" && clientId ? (
+        <FormField label={t("fields.site")} hint={t("fields.siteHelp")}>
+          <Select
+            value={siteId || NO_SITE}
+            onValueChange={(value) => setSiteId(value === NO_SITE ? "" : value)}
+          >
+            <SelectTrigger data-testid="invoice-site">
+              <SelectValue placeholder={t("fields.sitePlaceholder")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_SITE}>{t("fields.sitePlaceholder")}</SelectItem>
+              {(sitesQuery.data ?? []).map((site) => (
+                <SelectItem key={site.id} value={site.id}>
+                  {site.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      ) : null}
 
       {clientId ? (
         <div className="space-y-2" data-testid="invoice-visits">
@@ -424,7 +457,13 @@ export function InvoiceForm({
                     <TableCell>
                       <Select
                         value={line.vatRate}
-                        onValueChange={(v) => updateLine(line.key, { vatRate: v })}
+                        onValueChange={(v) =>
+                          updateLine(line.key, {
+                            vatRate: v,
+                            // Basis only applies to 0% lines; clear when switching away.
+                            ...(Number(v) === 0 ? {} : { vatBasis: "" }),
+                          })
+                        }
                       >
                         <SelectTrigger className="w-24" data-testid="invoice-line-vat">
                           <SelectValue />
@@ -437,6 +476,27 @@ export function InvoiceForm({
                           ))}
                         </SelectContent>
                       </Select>
+                      {Number(line.vatRate) === 0 ? (
+                        <Select
+                          value={line.vatBasis}
+                          onValueChange={(v) => updateLine(line.key, { vatBasis: v })}
+                        >
+                          <SelectTrigger
+                            className="mt-2 w-64"
+                            aria-label={t("fields.vatBasis")}
+                            data-testid="invoice-line-vat-basis"
+                          >
+                            <SelectValue placeholder={t("fields.vatBasisPlaceholder")} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {VAT_BASIS_OPTIONS.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {option}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : null}
                     </TableCell>
                     <TableCell numeric className="num">
                       {formatMoney(Number(lineTotal))}

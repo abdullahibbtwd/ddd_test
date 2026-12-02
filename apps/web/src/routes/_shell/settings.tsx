@@ -23,6 +23,8 @@ function SettingsLayout() {
   const { t: tUsers } = useTranslation("users");
   const { t: tAreas } = useTranslation("areas");
   const { t: tSites } = useTranslation("sites");
+  const { t: tCompany } = useTranslation("company");
+  const { t: tNotifications } = useTranslation("notifications");
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -30,9 +32,13 @@ function SettingsLayout() {
     ? "areas"
     : pathname.includes("/settings/site-types")
       ? "site-types"
-      : pathname.includes("/settings/audit")
-        ? "audit"
-        : "users";
+      : pathname.includes("/settings/company")
+        ? "company"
+        : pathname.includes("/settings/notifications")
+          ? "notifications"
+          : pathname.includes("/settings/audit")
+            ? "audit"
+            : "users";
 
   const description =
     tab === "users"
@@ -41,7 +47,11 @@ function SettingsLayout() {
         ? tAreas("description")
         : tab === "site-types"
           ? tSites("types.description")
-          : tAudit("description");
+          : tab === "company"
+            ? tCompany("description")
+            : tab === "notifications"
+              ? tNotifications("settings.description")
+              : tAudit("description");
 
   return (
     <div className="space-y-5">
@@ -53,6 +63,8 @@ function SettingsLayout() {
           if (value === "users") void navigate({ to: "/settings/users" });
           else if (value === "areas") void navigate({ to: "/settings/areas" });
           else if (value === "site-types") void navigate({ to: "/settings/site-types" });
+          else if (value === "company") void navigate({ to: "/settings/company" });
+          else if (value === "notifications") void navigate({ to: "/settings/notifications" });
           else if (value === "audit") void navigate({ to: "/settings/audit" });
         }}
       >
@@ -70,6 +82,15 @@ function SettingsLayout() {
           </Can>
           <Can I="manage" a="SiteType">
             <SettingsTabTrigger value="site-types" label={tSites("tab")} />
+          </Can>
+          <Can I="manage" a="CompanyProfile">
+            <SettingsTabTrigger value="company" label={tCompany("tab")} />
+          </Can>
+          <Can I="manage" a="Notification">
+            <SettingsTabTrigger
+              value="notifications"
+              label={tNotifications("settings.tab")}
+            />
           </Can>
           <Can I="read" a="AuditLog">
             <SettingsTabTrigger value="audit" label={tAudit("tab")} />

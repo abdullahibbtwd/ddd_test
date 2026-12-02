@@ -5,10 +5,13 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
+import type { CashLedgerResponseDtoOutputEmployeesItemDaysItemEntriesItem } from "./cashLedgerResponseDtoOutputEmployeesItemDaysItemEntriesItem";
 
 export type CashLedgerResponseDtoOutputEmployeesItemDaysItem = {
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   date: string;
   collected: string;
   handedOver: string;
+  reversed?: string;
+  entries?: CashLedgerResponseDtoOutputEmployeesItemDaysItemEntriesItem[];
 };

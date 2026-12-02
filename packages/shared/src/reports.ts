@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { addMonths, monthOf } from "./dates";
+import { addMonths, monthDiff, monthOf } from "./dates";
 import { roundHalfUp } from "./money";
 import { PageQuerySchema } from "./page-query";
-import { agingBuckets, AgingBucketSchema } from "./payments";
+import { agingBucketFor, AgingBucketSchema } from "./payments";
 import { ScheduleStatusSchema } from "./schedule-status";
 
 const QUANTITY_SCALE = 3;
@@ -24,8 +24,14 @@ function addQuantity(a: string, b: string): string {
   return neg ? `-${body}` : body;
 }
 
-/** Safety cap for streamed exports (first-pass count). */
-export const REPORT_EXPORT_ROW_CAP = 200_000;
+/**
+ * Safety cap for exports (first-pass count). Kept at 50k while Excel is built
+ * with writeBuffer in memory; raise when true streaming lands.
+ */
+export const REPORT_EXPORT_ROW_CAP = 50_000;
+
+/** Inclusive max months for SERVICE_COVERAGE from/to (sites × months matrix). */
+export const SERVICE_COVERAGE_MAX_MONTHS = 12;
 
 export const ReportKind = {
   REVENUE: "REVENUE",
@@ -116,9 +122,9 @@ export type CommonFilter = z.infer<typeof commonFilterSchema>;
 
 const uuidOpt = z.uuid().optional();
 
-/** Alias — reuse P8 agingBuckets; do not duplicate. */
+/** Alias — reuse agingBucketFor (includes not_due); do not duplicate. */
 export function agingBucketFromDueDate(dueDate: string, asOf: string) {
-  return agingBuckets(dueDate, asOf);
+  return agingBucketFor(dueDate, asOf);
 }
 
 /**
@@ -203,6 +209,24 @@ function refineFromTo<T extends { from?: string; to?: string }>(
   }
 }
 
+/** SERVICE_COVERAGE only: inclusive month span may not exceed 12. */
+function refineServiceCoverageRange<T extends { from?: string; to?: string }>(
+  v: T,
+  ctx: z.RefinementCtx,
+): void {
+  refineFromTo(v, ctx);
+  if (v.from && v.to && v.from <= v.to) {
+    const months = monthDiff(monthOf(v.to), monthOf(v.from)) + 1;
+    if (months > SERVICE_COVERAGE_MAX_MONTHS) {
+      ctx.addIssue({
+        code: "custom",
+        message: `SERVICE_COVERAGE range may not exceed ${SERVICE_COVERAGE_MAX_MONTHS} months`,
+        path: ["to"],
+      });
+    }
+  }
+}
+
 export const reportFilterRevenue = commonFilterSchema.and(
   z.object({
     areaId: uuidOpt,
@@ -241,15 +265,19 @@ export type ReportRevenueExportQuery = z.infer<
   typeof ReportRevenueExportQuerySchema
 >;
 
-export const reportFilterServiceCoverage = commonFilterSchema.and(
-  z.object({ areaId: uuidOpt }),
-);
+export const reportFilterServiceCoverage = z
+  .object({
+    from: IsoDateString.optional(),
+    to: IsoDateString.optional(),
+    areaId: uuidOpt,
+  })
+  .superRefine(refineServiceCoverageRange);
 
 export const ReportServiceCoverageQuerySchema = PageQuerySchema.extend({
   from: IsoDateString.optional(),
   to: IsoDateString.optional(),
   areaId: uuidOpt,
-}).superRefine(refineFromTo);
+}).superRefine(refineServiceCoverageRange);
 
 export const ReportServiceCoverageExportQuerySchema = z
   .object({
@@ -258,7 +286,7 @@ export const ReportServiceCoverageExportQuerySchema = z
     areaId: uuidOpt,
     format: ReportExportFormatSchema,
   })
-  .superRefine(refineFromTo);
+  .superRefine(refineServiceCoverageRange);
 
 export type ReportServiceCoverageQuery = z.infer<
   typeof ReportServiceCoverageQuerySchema
@@ -505,12 +533,17 @@ export const ReportOutstandingRowSchema = z.object({
   paidSum: moneyString,
   outstanding: moneyString,
   agingBucket: AgingBucketSchema.nullable(),
+  /** D7: debit notes appear as separate rows. */
+  documentType: z.enum(["INVOICE", "CREDIT_NOTE", "DEBIT_NOTE"]).optional(),
+  referencesInvoiceId: z.uuid().nullable().optional(),
 });
 
 export type ReportOutstandingRow = z.infer<typeof ReportOutstandingRowSchema>;
 
 export const ReportOutstandingTotalsSchema = z.object({
   outstanding: moneyString,
+  /** Not yet due (optional for backward compatibility). */
+  not_due: moneyString.optional(),
   "0_30": moneyString,
   "31_60": moneyString,
   "61_90": moneyString,

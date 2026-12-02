@@ -16,7 +16,6 @@ import {
   useClientEmployeesControllerExport,
   useClientEmployeesControllerList,
 } from "@/api/generated/client-employees/client-employees";
-import { useClientsControllerList } from "@/api/generated/clients/clients";
 import { useHealthCertificatesControllerCreate } from "@/api/generated/health-certificates/health-certificates";
 import { useSitesControllerList } from "@/api/generated/sites/sites";
 import { isApiRequestError } from "@/api/mutator";
@@ -56,17 +55,25 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatIsoDate } from "@/lib/format";
 import { translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
+import { ClientSearchFilter } from "./-client-search-filter";
 
 export const Route = createFileRoute("/_shell/certificates")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    siteId: typeof search.siteId === "string" ? search.siteId : undefined,
-    employeeId: typeof search.employeeId === "string" ? search.employeeId : undefined,
-    status: typeof search.status === "string" ? search.status : undefined,
-    expiringWithin:
-      typeof search.expiringWithin === "string"
-        ? Number(search.expiringWithin)
-        : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>) => {
+    const rawExpiring = search.expiringWithin;
+    let expiringWithin: number | undefined;
+    if (typeof rawExpiring === "number" && Number.isFinite(rawExpiring)) {
+      expiringWithin = rawExpiring;
+    } else if (typeof rawExpiring === "string" && rawExpiring.trim() !== "") {
+      const n = Number(rawExpiring);
+      if (Number.isFinite(n)) expiringWithin = n;
+    }
+    return {
+      siteId: typeof search.siteId === "string" ? search.siteId : undefined,
+      employeeId: typeof search.employeeId === "string" ? search.employeeId : undefined,
+      status: typeof search.status === "string" ? search.status : undefined,
+      expiringWithin,
+    };
+  },
   component: CertificatesPage,
 });
 
@@ -101,7 +108,8 @@ function CertificatesPage() {
   const [fullName, setFullName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [clientId, setClientId] = useState("");
-  const [siteId, setSiteId] = useState(search.siteId ?? "");
+  const [clientLabel, setClientLabel] = useState("");
+  const [siteId, setSiteId] = useState("");
   const [notes, setNotes] = useState("");
 
   const [certLast, setCertLast] = useState("");
@@ -111,7 +119,7 @@ function CertificatesPage() {
     () => ({
       page,
       pageSize: PAGE_SIZE,
-      siteId: search.siteId || siteId || undefined,
+      siteId: search.siteId || undefined,
       status:
         statusFilter === "all"
           ? undefined
@@ -119,12 +127,15 @@ function CertificatesPage() {
       expiringWithin: expiringWithin ? Number(expiringWithin) : undefined,
       includeErased: "true" as const,
     }),
-    [page, search.siteId, siteId, statusFilter, expiringWithin],
+    [page, search.siteId, statusFilter, expiringWithin],
   );
 
   const listQuery = useClientEmployeesControllerList(listParams);
-  const clientsQuery = useClientsControllerList({ page: 1, pageSize: 100 });
-  const sitesQuery = useSitesControllerList({ page: 1, pageSize: 100 });
+  // D28: the create form picks a client first; sites are filtered server-side by that client.
+  const sitesQuery = useSitesControllerList(
+    { page: 1, pageSize: 100, clientId: clientId || undefined },
+    { query: { enabled: Boolean(clientId) } },
+  );
   const createMutation = useClientEmployeesControllerCreate();
   const eraseMutation = useClientEmployeesControllerErase();
   const certCreateMutation = useHealthCertificatesControllerCreate();
@@ -138,8 +149,7 @@ function CertificatesPage() {
 
   const items = (listQuery.data?.data.items ?? []) as ClientEmployeeItem[];
   const total = listQuery.data?.data.total ?? 0;
-  const clients = clientsQuery.data?.data.items ?? [];
-  const sites = sitesQuery.data?.data.items ?? [];
+  const sites = clientId ? (sitesQuery.data?.data.items ?? []) : [];
 
   async function handleCreate() {
     try {
@@ -191,13 +201,16 @@ function CertificatesPage() {
       return;
     }
     try {
-      await eraseMutation.mutateAsync({
+      const erased = await eraseMutation.mutateAsync({
         id: selected.id,
         data: { reason: eraseReason.trim() },
       });
       toast.success(t("toast.erased"));
       setEraseOpen(false);
-      setSelected(null);
+      setEraseReason("");
+      // Keep the drawer open on the anonymized row so "[изтрито]" stays visible
+      // even when the list row has sorted onto a later page.
+      setSelected(erased.data as ClientEmployeeItem);
       void queryClient.invalidateQueries({
         queryKey: getClientEmployeesControllerListQueryKey(),
       });
@@ -361,22 +374,26 @@ function CertificatesPage() {
             <Input value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
           </FormField>
           <FormField label={t("fields.client")}>
-            <Select value={clientId} onValueChange={setClientId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ClientSearchFilter
+              data-testid="certificate-client"
+              value={clientId || null}
+              label={clientLabel}
+              placeholder={t("fields.clientPlaceholder")}
+              emptyMessage={t("fields.clientEmpty")}
+              onChange={(id, name) => {
+                setClientId(id ?? "");
+                setClientLabel(name);
+                setSiteId("");
+              }}
+            />
           </FormField>
           <FormField label={t("fields.site")}>
-            <Select value={siteId || "__none"} onValueChange={(v) => setSiteId(v === "__none" ? "" : v)}>
-              <SelectTrigger>
+            <Select
+              value={siteId || "__none"}
+              onValueChange={(v) => setSiteId(v === "__none" ? "" : v)}
+              disabled={!clientId}
+            >
+              <SelectTrigger data-testid="certificate-site">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

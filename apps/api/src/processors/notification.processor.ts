@@ -24,6 +24,8 @@ import {
 export type NotificationSweepJobData = {
   /** Injected clock for tests. The scheduler sends {}. */
   asOf?: string;
+  /** Create notifications but do not enqueue emails (CLI / admin trigger). */
+  noEmail?: boolean;
 };
 
 /**
@@ -65,14 +67,28 @@ export class NotificationProcessor extends WorkerHost {
   }
 
   /** Exposed for the manual sweep script and tests. */
-  async runSweep(job: Job<NotificationSweepJobData>): Promise<{ ok: true; created: number }> {
+  async runSweep(
+    job: Job<NotificationSweepJobData>,
+  ): Promise<{
+    ok: true;
+    created: number;
+    emails: number;
+    byKind: Record<string, number>;
+  }> {
     const asOf =
       job.data.asOf && /^\d{4}-\d{2}-\d{2}$/.test(job.data.asOf)
         ? job.data.asOf
         : todayInSofia(new Date());
     this.logger.log(`Notification sweep asOf=${asOf}`);
-    const result = await this.sweep.run(asOf, (emails) => this.enqueueEmails(emails));
-    return { ok: true, created: result.created };
+    const result = await this.sweep.run(asOf, (emails) => this.enqueueEmails(emails), {
+      noEmail: job.data.noEmail === true,
+    });
+    return {
+      ok: true,
+      created: result.created,
+      emails: result.emails,
+      byKind: result.byKind,
+    };
   }
 
   private async enqueueEmails(emails: PendingNotificationEmail[]): Promise<void> {

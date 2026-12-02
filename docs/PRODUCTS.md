@@ -25,3 +25,14 @@ Editable while the visit’s linked invoice is absent or `DRAFT`. Frozen when th
 Pre-freeze DELETE of a link row is a real DELETE (mistaken add has no lasting audit meaning as a soft status). Contrast with payments (INSERT-only).
 
 Archived products cannot be added (`PRODUCT_ARCHIVED` 409).
+
+## Service report PDF (Task 24 / D11)
+
+Per product line the report includes, in addition to name / quantity / unit / active substances:
+
+- `permit_number` («Разрешение №»)
+- `antidote` («Антидот»)
+- `ventilation_period` («Проветряване»)
+- `exposure_period` («Експозиция»)
+
+These fields already live on the product master — the template was omitting them. No schema change.

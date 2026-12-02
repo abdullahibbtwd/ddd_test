@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Body,
   HttpCode,
   Inject,
   Param,
@@ -21,6 +22,7 @@ import {
   NotificationReadAllResultDto,
   NotificationSummaryDto,
   NotificationSummaryQueryDto,
+  NotificationSweepResultDto,
 } from "./dto/notifications.dto";
 import { NotificationsService } from "./notifications.service";
 
@@ -54,6 +56,29 @@ export class NotificationsController {
   @Get("summary")
   async summary(@Query() query: NotificationSummaryQueryDto): Promise<NotificationSummaryDto> {
     return this.notifications.summary(query);
+  }
+
+  /**
+   * ADMIN only. On-demand notification sweep (same service as the 07:00 Sofia cron).
+   * Returns created counts per kind and emails enqueued.
+   */
+  @Can("manage", "Notification")
+  @HttpCode(200)
+  @ApiQuery({ name: "asOf", required: false, type: String })
+  @ApiQuery({ name: "noEmail", required: false, type: Boolean })
+  @ZodResponse({ type: NotificationSweepResultDto })
+  @Post("sweep")
+  async sweep(
+    @CurrentUser() user: AuthRequestUser,
+    @Query("asOf") asOf?: string,
+    @Query("noEmail") noEmailQuery?: string,
+    @Body() body?: unknown,
+  ): Promise<NotificationSweepResultDto> {
+    // noEmail: optional body `{ noEmail: true }` or `?noEmail=true|1`.
+    const bodyFlag =
+      body !== null && typeof body === "object" && (body as { noEmail?: unknown }).noEmail === true;
+    const queryFlag = noEmailQuery === "true" || noEmailQuery === "1";
+    return this.notifications.triggerSweep(user, asOf, { noEmail: bodyFlag || queryFlag });
   }
 
   @Can("update", "Notification")

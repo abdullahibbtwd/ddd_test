@@ -11,6 +11,8 @@ export type VisitsControllerListParams = {
   treatmentType?: string;
   to?: string;
   from?: string;
+  employeeId?: string;
+  areaId?: string;
   siteId?: string;
   pageSize?: number;
   page?: number;

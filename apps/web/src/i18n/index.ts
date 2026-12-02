@@ -5,6 +5,7 @@ import areasBg from "./locales/bg/areas.json";
 import auditBg from "./locales/bg/audit.json";
 import authBg from "./locales/bg/auth.json";
 import clientsBg from "./locales/bg/clients.json";
+import companyBg from "./locales/bg/company.json";
 import commonBg from "./locales/bg/common.json";
 import dashboardBg from "./locales/bg/dashboard.json";
 import errorsBg from "./locales/bg/errors.json";
@@ -27,6 +28,7 @@ import areasEn from "./locales/en/areas.json";
 import auditEn from "./locales/en/audit.json";
 import authEn from "./locales/en/auth.json";
 import clientsEn from "./locales/en/clients.json";
+import companyEn from "./locales/en/company.json";
 import commonEn from "./locales/en/common.json";
 import dashboardEn from "./locales/en/dashboard.json";
 import errorsEn from "./locales/en/errors.json";
@@ -61,6 +63,7 @@ const namespaces = {
     users: usersBg,
     areas: areasBg,
     clients: clientsBg,
+    company: companyBg,
     dashboard: dashboardBg,
     sites: sitesBg,
     visits: visitsBg,
@@ -84,6 +87,7 @@ const namespaces = {
     users: usersEn,
     areas: areasEn,
     clients: clientsEn,
+    company: companyEn,
     dashboard: dashboardEn,
     sites: sitesEn,
     visits: visitsEn,
@@ -140,6 +144,7 @@ void i18n.use(initReactI18next).init({
     "users",
     "areas",
     "clients",
+    "company",
     "dashboard",
     "sites",
     "visits",

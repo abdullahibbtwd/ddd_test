@@ -1,4 +1,5 @@
 import {
+  AgreementServiceType,
   AgreementStatus,
   AuditSecurityAction,
   CertificateStatus,
@@ -214,7 +215,7 @@ describe("compliance / GDPR (Task 19)", () => {
       payload: {
         clientId,
         siteId,
-        serviceType: ServiceType.INSECT_CONTROL,
+        serviceType: AgreementServiceType.SMS,
         signedAt: "2025-01-01",
         expiresAt: "2026-01-01",
         contractValue: "1200.00",
@@ -341,7 +342,7 @@ describe("compliance / GDPR (Task 19)", () => {
       payload: {
         clientId,
         siteId,
-        serviceType: ServiceType.OTHER,
+        serviceType: AgreementServiceType.OTHER,
         signedAt: "2026-01-01",
         expiresAt: "2027-01-01",
         contractValue: "10.00",

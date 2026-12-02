@@ -1,6 +1,7 @@
 import {
   addCalendarDays,
   addCalendarMonths,
+  agreementDisplayStatus,
   AgreementStatus,
   agreementStatus,
   createId,
@@ -61,6 +62,7 @@ export class AgreementsService {
       expiresAt,
       contractValue: row.contractValue.toFixed(2),
       status: agreementStatus({ expiresAt, storedStatus, asOf }),
+      displayStatus: agreementDisplayStatus({ expiresAt, storedStatus, asOf }),
       storedStatus,
       previousAgreementId: row.previousAgreementId,
       notes: row.notes,
@@ -79,6 +81,7 @@ export class AgreementsService {
     const where: Prisma.AgreementWhereInput = {};
     if (query.clientId) where.clientId = query.clientId;
     if (query.siteId) where.siteId = query.siteId;
+    if (query.serviceType) where.serviceType = query.serviceType;
     if (query.status) {
       // Filter by stored status for TERMINATED/RENEWED; calendar for others handled post-query
       if (
@@ -105,6 +108,8 @@ export class AgreementsService {
         gte: isoDateToDate(asOf),
         lte: isoDateToDate(limit),
       };
+      // D30: only ACTIVE agreements can be "expiring" — RENEWED (and TERMINATED)
+      // are excluded even when their expires_at falls inside the window.
       where.status = AgreementStatus.ACTIVE;
     }
 

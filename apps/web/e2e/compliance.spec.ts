@@ -13,7 +13,7 @@ const E2E_SITE = "E2E Сертификати Обект";
 async function login(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Имейл").fill(email);
-  await page.getByLabel("Парола").fill(password);
+  await page.getByLabel("Парола", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Вход" }).click();
   await page.waitForURL((url: URL) => !url.pathname.includes("/login"));
 }
@@ -54,7 +54,8 @@ test.describe("compliance OFFICE 1440", () => {
     });
 
     const site = await findE2eSite(page);
-    const unique = `E2E P19 ${Date.now()}`;
+    // Prefix AAA so the new row sorts onto page 1 among prior E2E P19 employees.
+    const unique = `AAA E2E P19 ${Date.now()}`;
 
     const createEmp = await page.request.post("/api/client-employees", {
       data: {
@@ -98,18 +99,39 @@ test.describe("compliance OFFICE 1440", () => {
     };
     expect(exportBody.employee.fullName).toBe(unique);
 
-    // Agreements renew via UI when an ACTIVE renew button exists
+    // Fresh ACTIVE agreement near the top of expiresAt sort — avoid seed tips that
+    // were force-reactivated after a prior renew (renew button → API 409).
+    const agreeExpires = new Date();
+    agreeExpires.setUTCDate(agreeExpires.getUTCDate() + 2);
+    const agreeExpiresStr = agreeExpires.toISOString().slice(0, 10);
+    const agreeSigned = new Date(agreeExpires);
+    agreeSigned.setUTCFullYear(agreeSigned.getUTCFullYear() - 1);
+    const createAgree = await page.request.post("/api/agreements", {
+      data: {
+        clientId: site.clientId,
+        siteId: site.id,
+        serviceType: "SMS",
+        signedAt: agreeSigned.toISOString().slice(0, 10),
+        expiresAt: agreeExpiresStr,
+        contractValue: "10.00",
+        notes: `e2e-compliance-renew-${Date.now()}`,
+      },
+    });
+    expect(createAgree.status(), await createAgree.text()).toBe(201);
+    const agree = (await createAgree.json()) as { id: string };
+
     await page.goto("/agreements");
     await expect(page.getByTestId("agreements-page")).toBeVisible();
-    const renewBtn = page.getByTestId("agreements-renew").first();
-    if (await renewBtn.isVisible()) {
-      await renewBtn.click();
-      await expect(page.getByTestId("agreements-renew-dialog")).toBeVisible();
-      await expect(page.getByTestId("renew-signed-at")).toBeVisible();
-      await expect(page.getByTestId("renew-expires-at")).toBeVisible();
-      await page.getByRole("button", { name: "Поднови" }).last().click();
-      await page.waitForTimeout(800);
-    }
+    const agreeRow = page.getByTestId(`agreement-row-${agree.id}`);
+    await expect(agreeRow).toBeVisible({ timeout: 15_000 });
+    await agreeRow.getByTestId("agreements-renew").click();
+    await expect(page.getByTestId("agreements-renew-dialog")).toBeVisible();
+    await expect(page.getByTestId("renew-signed-at")).toBeVisible();
+    await expect(page.getByTestId("renew-expires-at")).toBeVisible();
+    await page.getByRole("button", { name: "Поднови" }).last().click();
+    await expect(page.getByTestId("agreements-renew-dialog")).toBeHidden({
+      timeout: 15_000,
+    });
 
     // Food: create record linked to E2E schedule (trigger advances next_due)
     const schedRes = await page.request.get(
@@ -161,7 +183,11 @@ test.describe("compliance ADMIN erase 1440", () => {
     test.setTimeout(60_000);
     await login(page, ADMIN.email, ADMIN.password);
     const site = await findE2eSite(page);
-    const unique = `E2E Erase ${Date.now()}`;
+    // T23-E2E-CERT-PAGINATION: e2e filters by unique prefix; UI sort unchanged.
+    // The list is ordered by fullName ASC and anonymized "[изтрито]" rows accumulate, so the
+    // row is created with a unique "AAA " prefix (sorts before every other name) and we assert
+    // it is on page 1 of the API list before opening it in the UI.
+    const unique = `AAA E2E Erase ${Date.now()}`;
 
     const createEmp = await page.request.post("/api/client-employees", {
       data: {
@@ -175,6 +201,13 @@ test.describe("compliance ADMIN erase 1440", () => {
       throw new Error(`create employee ${createEmp.status()} ${await createEmp.text()}`);
     }
     const emp = (await createEmp.json()) as { id: string };
+
+    const firstPage = await page.request.get(
+      `/api/client-employees?siteId=${site.id}&includeErased=true&page=1&pageSize=20`,
+    );
+    expect(firstPage.ok()).toBeTruthy();
+    const firstPageBody = (await firstPage.json()) as { items: Array<{ id: string }> };
+    expect(firstPageBody.items.some((item) => item.id === emp.id)).toBeTruthy();
 
     await page.goto(`/certificates?siteId=${site.id}`);
     await expect(page.getByTestId("certificates-page")).toBeVisible();
@@ -197,7 +230,11 @@ test.describe("compliance ADMIN erase 1440", () => {
     const body = (await erased.json()) as { fullName: string; jobTitle: string | null };
     expect(body.fullName).toBe("[изтрито]");
     expect(body.jobTitle).toBe("[изтрито]");
-    await expect(page.getByText("[изтрито]").first()).toBeVisible({ timeout: 15_000 });
+    // Drawer stays open on the anonymized employee (the list row may move to a later
+    // page once renamed to "[изтрито]"; that is expected, so we assert on the drawer).
+    await expect(page.getByRole("dialog").getByText("[изтрито]").first()).toBeVisible({
+      timeout: 15_000,
+    });
   });
 });
 

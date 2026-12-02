@@ -35,6 +35,14 @@
   "creditNoteIssueTitle": "Издаване на кредитно известие?",
   "debitNoteIssueTitle": "Издаване на дебитно известие?",
   "creditNoteIssueDescription": "Оригиналната фактура ще бъде маркирана като анулирана с кредитно известие. Номерът се задава при издаване.",
+  "creditNotePartialTitle": "Издаване на частично кредитно известие?",
+  "creditNotePartialDescription": "Остатъкът по фактурата ще намалее с посочената сума. Оригиналната фактура остава издадена.",
+  "creditNoteFullTitle": "Издаване на кредитно известие?",
+  "creditNoteFullDescription": "Оригиналната фактура ще бъде маркирана като анулирана с кредитно известие. Номерът се задава при издаване.",
+  "creditNotesList": "Кредитни известия",
+  "creditNoteListItem": "{{number}} · {{date}} · {{amount}}",
+  "outstandingRemaining": "Остава за плащане: {{amount}}",
+  "relatedNoteLabel": "↳ {{type}} {{number}}",
   "debitNoteIssueDescription": "Ще бъде създадено дебитно известие. Оригиналната фактура остава издадена.",
   "reason": "Основание",
   "reasonRequired": "Въведете основание (поне 3 символа).",
@@ -65,7 +73,16 @@
     "statusAll": "Всички",
     "statusDraft": "Чернови",
     "statusIssued": "Издадени",
-    "statusOther": "Други (анулирани)"
+    "statusOther": "Други (анулирани)",
+    "client": "Клиент",
+    "clientEmpty": "Няма намерени клиенти.",
+    "type": "Вид документ",
+    "typeAll": "Всички видове",
+    "typeInvoice": "Фактури",
+    "typeCredit": "Кредитни известия",
+    "typeDebit": "Дебитни известия",
+    "from": "От дата",
+    "to": "До дата"
   },
   "columns": {
     "number": "Номер",
@@ -93,10 +110,15 @@
     "quantity": "Количество",
     "unitPrice": "Ед. цена",
     "vatRate": "ДДС %",
+    "vatBasis": "Основание за 0% ДДС",
+    "vatBasisPlaceholder": "Изберете основание",
     "lineTotal": "Сума",
     "net": "Нето",
     "vat": "ДДС",
-    "gross": "Общо"
+    "gross": "Общо",
+    "site": "Обект",
+    "sitePlaceholder": "Без обект",
+    "siteHelp": "По избор. Ако не изберете обект, фактурата няма да се отчита по обект или район."
   },
   "vatRates": {
     "20": "20%",
@@ -114,7 +136,9 @@
     "issuedBy": "Издадена от",
     "lines": "Редове",
     "visits": "Посещения",
-    "email": "Имейл"
+    "email": "Имейл",
+    "showDetails": "Покажи детайли",
+    "hideDetails": "Скрий детайли"
   },
   "validation": {
     "clientRequired": "Изберете клиент.",
@@ -123,5 +147,21 @@
   "emDash": "—",
   "metaSep": " · ",
   "labelSep": ": ",
-  "percentSuffix": "%"
+  "percentSuffix": "%",
+  "batchResult": {
+    "created": "Създадени: {{count}}",
+    "skipped": "Пропуснати: {{count}}",
+    "failed": "Неуспешни: {{count}}",
+    "reasonNOT_DUE": "Месецът не е дължим",
+    "reasonNO_ACTIVE_SUBSCRIPTION": "Няма активен абонамент",
+    "unnamedSite": "Обект без име",
+    "unnamedClient": "Неизвестен клиент",
+    "technical": "Технически данни (ID)",
+    "technicalInvoices": "Фактури",
+    "technicalSites": "Обекти"
+  },
+  "docTag": {
+    "CREDIT_NOTE": "Кредитно",
+    "DEBIT_NOTE": "Дебитно"
+  }
 }

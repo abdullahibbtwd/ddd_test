@@ -2,6 +2,7 @@ import {
   CashLedgerQuerySchema,
   CashLedgerResponseSchema,
   HandoverCreateBodySchema,
+  HandoverReverseBodySchema,
   HandoverCreateResultSchema,
   OutstandingPageSchema,
   OutstandingQuerySchema,
@@ -22,6 +23,7 @@ export class PaymentCreateFieldBodyDto extends createZodDto(
 ) {}
 export class PaymentListDto extends createZodDto(PaymentListSchema) {}
 export class HandoverCreateBodyDto extends createZodDto(HandoverCreateBodySchema) {}
+export class HandoverReverseBodyDto extends createZodDto(HandoverReverseBodySchema) {}
 export class HandoverCreateResultDto extends createZodDto(HandoverCreateResultSchema) {}
 export class OutstandingQueryDto extends createZodDto(OutstandingQuerySchema) {}
 export class OutstandingPageDto extends createZodDto(OutstandingPageSchema) {}
