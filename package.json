@@ -21,6 +21,9 @@
     "db:studio": "pnpm --filter @ddcrm/api db:studio",
     "qa:reset": "pnpm --filter @ddcrm/api exec tsx scripts/reset-qa-environment.ts",
     "notifications:sweep": "pnpm --filter @ddcrm/api exec tsx scripts/notifications-sweep-cli.ts",
+    "import:rambo": "pnpm --filter @ddcrm/api exec tsx scripts/import-rambo.ts",
+    "seed:demo": "pnpm --filter @ddcrm/api exec tsx scripts/seed-demo-data.ts",
+    "docs:build": "pnpm --filter @ddcrm/api exec tsx ../../scripts/docs/build-pdf.ts",
     "openapi": "pnpm --filter @ddcrm/api openapi",
     "api:client": "pnpm openapi && pnpm --filter @ddcrm/web api:generate"
   },

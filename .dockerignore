@@ -30,8 +30,14 @@ tmp
 *.log
 .DS_Store
 
-# Docs are not needed to build app images
-docs
+# Docs are mostly not needed to build images — except markdown under
+# docs/manual (Vite @manual ?raw imports for in-app Help).
+docs/**
+!docs/manual/
+!docs/manual/**
+docs/manual/**/*.pdf
+docs/manual/screenshots/
+docs/manual/cheat-sheets/
 README.md
 
 # Dev-only compose and local tooling

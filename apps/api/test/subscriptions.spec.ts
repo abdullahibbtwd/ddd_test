@@ -498,4 +498,64 @@ describe("subscriptions", () => {
     expect(autoEnd.length).toBeGreaterThan(0);
     expect(autoEnd[autoEnd.length - 1]!.actorUserId).toBe(officeUser!.id);
   });
+
+  it("POST /subscriptions/bulk creates for free sites and skips those with a current subscription", async () => {
+    const siteC = createId();
+    const siteD = createId();
+    await ctx.db.prisma.site.createMany({
+      data: [
+        {
+          id: siteC,
+          clientId,
+          areaId: areaA,
+          siteTypeId,
+          name: "Обект В",
+          address: "ул. В 1",
+          status: SiteStatus.ACTIVE,
+        },
+        {
+          id: siteD,
+          clientId,
+          areaId: areaA,
+          siteTypeId,
+          name: "Обект Г",
+          address: "ул. Г 1",
+          status: SiteStatus.ACTIVE,
+        },
+      ],
+    });
+
+    const existing = await ctx.inject({
+      method: "POST",
+      url: "/api/subscriptions",
+      headers: { cookie: cookieHeader(officeCookies), origin: "http://localhost:5173" },
+      payload: createBody({ siteId: siteInA, startDate: "2020-01-01", endDate: null }),
+    });
+    expect(existing.statusCode).toBe(201);
+
+    const siteIds = [siteInA, siteInB, siteC, siteD];
+    const bulk = await ctx.inject({
+      method: "POST",
+      url: "/api/subscriptions/bulk",
+      headers: { cookie: cookieHeader(officeCookies), origin: "http://localhost:5173" },
+      payload: {
+        siteIds,
+        frequency: SubscriptionFrequency.MONTHLY,
+        rate: 40,
+        startDate: "2026-02-01",
+      },
+    });
+    expect([200, 201]).toContain(bulk.statusCode);
+    const body = bulk.json();
+    expect(body.created).toHaveLength(3);
+    expect(body.skippedSiteIds).toContain(siteInA);
+    expect(body.skippedSiteIds).toHaveLength(1);
+    expect(body.warnings.length).toBeGreaterThan(0);
+    expect(body.warnings.some((w: string) => /already has a subscription/i.test(w))).toBe(
+      true,
+    );
+    expect(body.created.every((item: { services: string[] }) =>
+      item.services.includes(ServiceType.INSECT_CONTROL),
+    )).toBe(true);
+  });
 });

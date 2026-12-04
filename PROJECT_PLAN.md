@@ -55,7 +55,7 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 2 | Clients and sites (search, EIK validation, duplicates, map) | [ ] |
-| 3 | Data migration from AppSheet (RamboBookV2) | [ ] |
+| 3 | Data migration from AppSheet (RamboBookV2) | [~] Phase 1+2 (review queue + bulk subs) |
 | 4 | Subscriptions and scheduling engine ("This Month", unserviced) | [ ] |
 | 5 | Visits and the field mobile experience | [ ] |
 | 6 | Invoicing core (gapless numbering, issue, immutability) | [ ] |
@@ -190,10 +190,11 @@ Every line comes from the requirements document. "Target" is the phase where it 
 
 ### 6. Data migration
 
-- [ ] **R-6.01** Import all clients and sites from RamboBookV2 · P3
+- [x] **R-6.01** Import all clients and sites from RamboBookV2 · P3 (Phase 1 dry-run/commit/UI)
 - [ ] **R-6.02** Remove placeholder entries · P3
-- [ ] **R-6.03** Merge duplicate companies into one client with many sites · P3
-- [ ] **R-6.04** Extract phone numbers from free-text fields · P3
+- [x] **R-6.03** Merge duplicate companies into one client with many sites · P3 (ЕИК dedupe + multi-site)
+- [x] **R-6.04** Extract phone numbers from free-text fields · P3
+- [x] **R-6.04b** Review queue UI + bulk subscription assign · P3 (Phase 2)
 - [ ] **R-6.05** Optional: import treatment history · P3
 - [ ] **R-6.06** Optional: populate chemical product master data · P3, P9
 - [ ] **R-6.07** Client verification and approval before go-live · P13
@@ -318,5 +319,5 @@ Also to confirm with the client's accountant: invoice format and legal wording, 
 - [ ] Restricted database role for the audit table
 - [ ] Monitoring and error tracking in place
 - [ ] API image slimmed down
-- [ ] Bulgarian user guide and short training per role
+- [x] Bulgarian user guide and short training per role (Task 28 — `docs/manual/`, in-app `/help`)
 - [ ] Production runbook (restore, rotate secrets, add users)

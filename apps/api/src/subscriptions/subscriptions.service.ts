@@ -2,8 +2,11 @@ import {
   createId,
   defineAbilityFor,
   ErrorCode,
+  ServiceType,
   SiteStatus,
   todayInSofia,
+  type BulkCreateSubscriptionsBody,
+  type BulkCreateSubscriptionsResponse,
   type CreateSubscriptionBody,
   type SubscriptionItem,
   type SubscriptionListQuery,
@@ -224,6 +227,76 @@ export class SubscriptionsService {
       }
       throw error;
     }
+  }
+
+  async bulkCreate(
+    user: AuthRequestUser,
+    body: BulkCreateSubscriptionsBody,
+  ): Promise<BulkCreateSubscriptionsResponse> {
+    const services = body.services ?? [ServiceType.INSECT_CONTROL];
+    const endDate = body.endDate ?? null;
+    const today = todayInSofia(new Date());
+    const todayDate = isoDateToDate(today);
+
+    const created: SubscriptionItem[] = [];
+    const skippedSiteIds: string[] = [];
+    const warnings: string[] = [];
+
+    for (const siteId of body.siteIds) {
+      const site = await this.prisma.site.findUnique({
+        where: { id: siteId },
+        select: { id: true, name: true, status: true },
+      });
+      if (!site) {
+        skippedSiteIds.push(siteId);
+        warnings.push(`Site ${siteId} not found`);
+        continue;
+      }
+      if (site.status === SiteStatus.TERMINATED) {
+        skippedSiteIds.push(siteId);
+        warnings.push(`Site ${site.name} is terminated`);
+        continue;
+      }
+
+      const current = await this.prisma.subscription.findFirst({
+        where: {
+          siteId,
+          OR: [{ endDate: null }, { endDate: { gte: todayDate } }],
+        },
+        select: { id: true },
+      });
+      if (current) {
+        skippedSiteIds.push(siteId);
+        warnings.push(`Site ${site.name} already has a subscription`);
+        continue;
+      }
+
+      try {
+        const item = await this.create(user, {
+          siteId,
+          services,
+          frequency: body.frequency,
+          rate: body.rate,
+          rateIncludesVat: body.rateIncludesVat,
+          startDate: body.startDate,
+          endDate,
+          notes: body.notes,
+        });
+        created.push(item);
+      } catch (error) {
+        if (
+          error instanceof AppException &&
+          error.body.code === ErrorCode.SUBSCRIPTION_OVERLAP
+        ) {
+          skippedSiteIds.push(siteId);
+          warnings.push(`Site ${site.name} already has a subscription`);
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    return { created, skippedSiteIds, warnings };
   }
 
   async update(

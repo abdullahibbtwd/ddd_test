@@ -36,6 +36,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ /app/
 COPY tsconfig.base.json /app/tsconfig.base.json
+# turbo prune does not include docs/; Help markdown is imported via @manual alias.
+COPY docs/manual /app/docs/manual
 # Same-origin API through Caddy — do not bake a cross-origin API URL.
 ENV NODE_ENV=development \
     VITE_API_URL=

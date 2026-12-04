@@ -68,6 +68,10 @@ export type AppTransactionClient = ActorSettingClient & {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   storedFile: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  importBatch: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  importReviewRow: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   $queryRaw: any;
 };
 

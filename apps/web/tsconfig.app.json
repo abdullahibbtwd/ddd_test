@@ -20,7 +20,8 @@
     "noFallthroughCasesInSwitch": true,
     "strict": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@manual/*": ["../../docs/manual/*"]
     }
   },
   "include": ["src"]

@@ -178,5 +178,18 @@
     "deactivate": "Deactivate",
     "activate": "Activate",
     "nameRequired": "Name is required."
+  },
+  "bulk": {
+    "selectAll": "Select all on this page",
+    "selectRow": "Select site {{name}}",
+    "bar": "Create subscriptions for {{count}} sites",
+    "open": "Create subscriptions",
+    "title": "Bulk subscriptions",
+    "description": "A subscription will be created for the {{count}} selected sites.",
+    "confirm": "Create",
+    "services": "Services",
+    "success": "Subscriptions created: {{count}}.",
+    "skipped": "Sites skipped: {{count}}.",
+    "warnings": "Warnings: {{list}}"
   }
 }

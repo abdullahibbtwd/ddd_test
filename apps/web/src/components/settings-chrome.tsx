@@ -1,4 +1,12 @@
-import { Bell, Building2, ClipboardList, MapPinned, Tags, Users } from "lucide-react";
+import {
+  Bell,
+  Building2,
+  ClipboardList,
+  FileSpreadsheet,
+  MapPinned,
+  Tags,
+  Users,
+} from "lucide-react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +17,7 @@ export const SETTINGS_TAB_ICONS = {
   company: Building2,
   notifications: Bell,
   audit: ClipboardList,
+  import: FileSpreadsheet,
 } as const;
 
 export type SettingsTabId = keyof typeof SETTINGS_TAB_ICONS;

@@ -45,13 +45,15 @@ export default defineConfig({
       workbox: {
         // App shell ONLY: precache built js/css/html/icons (+ latin/cyrillic fonts).
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
-        globIgnores: ["**/*-ext-*.woff2"],
+        // Skip extension fonts and manual PDFs/screenshots from the SW precache.
+        globIgnores: ["**/*-ext-*.woff2", "**/manual/**"],
         // No runtime caching — /api/* and /admin/* must never be cached.
         runtimeCaching: [],
         navigateFallback: "index.html",
         // Never serve the SPA shell for API (incl. Bull Board at /api/admin/queues).
         // Keep /admin/ denylisted so any leftover deep link is not cached as SPA.
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin\//],
+        // Keep /manual/* (PDFs + screenshots) off the SPA navigate fallback.
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/manual\//],
         cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
@@ -63,10 +65,16 @@ export default defineConfig({
       // Workspace package is CommonJS (dist); consume its ESM sources so the bundle tree-shakes
       // and dev/test do not require `pnpm --filter @ddcrm/shared build` first.
       "@ddcrm/shared": path.resolve(import.meta.dirname, "../../packages/shared/src/index.ts"),
+      // Bulgarian user manual Markdown (Task 28) — imported as ?raw in help content.
+      "@manual": path.resolve(import.meta.dirname, "../../docs/manual"),
     },
   },
   server: {
     port: 5173,
+    fs: {
+      // Allow importing docs/manual/*.md outside apps/web.
+      allow: [path.resolve(import.meta.dirname, "../..")],
+    },
     proxy: {
       // Covers API + Bull Board (/api/admin/queues)
       "/api": {

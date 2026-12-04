@@ -10,6 +10,7 @@ export default defineConfig({
       // Workspace package is CommonJS (dist); consume its ESM sources so the bundle tree-shakes
       // and dev/test do not require `pnpm --filter @ddcrm/shared build` first.
       "@ddcrm/shared": path.resolve(import.meta.dirname, "../../packages/shared/src/index.ts"),
+      "@manual": path.resolve(import.meta.dirname, "../../docs/manual"),
     },
   },
   test: {

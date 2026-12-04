@@ -4,6 +4,7 @@ import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import { Logger } from "nestjs-pino";
 import { cleanupOpenApiDoc } from "nestjs-zod";
 import { AppModule } from "./app.module";
@@ -49,6 +50,7 @@ export async function createApp(options?: {
   // (same-origin) is fine; the previous cross-origin CORP exception is removed.
   await app.register(helmet);
   await app.register(cookie);
+  await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024 } });
 
   const fastify = app.getHttpAdapter().getInstance();
   fastify.addHook("onRequest", (request, _reply, done) => {

@@ -28,6 +28,7 @@
     "@ddcrm/shared": "workspace:*",
     "@fastify/cookie": "11.1.5",
     "@fastify/helmet": "13.2.0",
+    "@fastify/multipart": "^10.1.9",
     "@fastify/static": "10.1.10",
     "@nestjs/bullmq": "12.0.1",
     "@nestjs/common": "12.5.0",

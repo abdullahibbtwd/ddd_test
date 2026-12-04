@@ -1,0 +1,83 @@
+{
+  "tab": "Импорт",
+  "description": "Импорт на клиенти и обекти от RamboBook (.xlsx).",
+  "title": "RamboBook импорт",
+  "hint": "Качете .xlsx файл, прегледайте резултата от пробния импорт, изтеглете CSV за ръчна проверка, след което потвърдете.",
+  "fileLabel": "Файл (.xlsx)",
+  "fileChosen": "Избран файл: {{name}}",
+  "fileNone": "Няма избран файл.",
+  "dryRun": "Пробен импорт",
+  "dryRunRunning": "Изпълнява се…",
+  "downloadReview": "Изтегли CSV за преглед",
+  "confirm": "Потвърди импорт",
+  "confirmRunning": "Импортиране…",
+  "rollback": "Отмени импорт",
+  "rollbackRunning": "Отмяна…",
+  "summary": "Ще бъдат създадени {{clients}} клиенти и {{sites}} обекта. Намерени {{manual}} реда за ръчен преглед.",
+  "summaryDetail": "Клиенти: +{{created}} / обновени {{updated}} / пропуснати {{skipped}}. Обекти: +{{sitesCreated}} / обновени {{sitesUpdated}} / пропуснати {{sitesSkipped}}.",
+  "status": {
+    "idle": "Изчакайте качване на файл.",
+    "DRY_RUN": "Пробен импорт готов — прегледайте и потвърдете.",
+    "COMMITTED": "Импортът е записан успешно.",
+    "ROLLED_BACK": "Импортът е отменен."
+  },
+  "committedTitle": "Импортът е завършен",
+  "committedStats": "Създадени клиенти: {{clientsCreated}}, обекти: {{sitesCreated}}. Обновени клиенти: {{clientsUpdated}}, обекти: {{sitesUpdated}}.",
+  "errors": {
+    "noFile": "Изберете .xlsx файл.",
+    "badType": "Файлът трябва да е .xlsx."
+  },
+  "toast": {
+    "dryRunOk": "Пробният импорт приключи.",
+    "commitOk": "Импортът е записан.",
+    "rollbackOk": "Импортът е отменен.",
+    "downloadOk": "CSV файлът е изтеглен."
+  },
+  "manualEntry": "Ръчно въвеждане",
+  "review": {
+    "title": "Неразрешени редове",
+    "hint": "Редове от импорта, които изискват ръчно решение.",
+    "loading": "Зареждане…",
+    "loadFailed": "Неуспешно зареждане на редовете.",
+    "empty": "Няма неразрешени редове. Всичко е обработено.",
+    "count": "Оставащи: {{count}}",
+    "noName": "(без име)",
+    "noEik": "(без ЕИК)",
+    "entity": {
+      "CLIENT": "Клиент",
+      "SITE": "Обект"
+    },
+    "issues": {
+      "MULTIPLE_AREAS": "Няколко района",
+      "MISSING_EIK": "Липсва ЕИК",
+      "INVALID_EIK": "Невалиден ЕИК",
+      "PHONE_EXTRACTED_FROM_NOTES": "Телефон от бележка",
+      "UNMAPPED_SECTOR": "Неразпознат сектор",
+      "MISSING_AREA": "Липсва район",
+      "MISSING_ADDRESS": "Липсва адрес",
+      "CLIENT_NOT_FOUND": "Клиентът не е намерен",
+      "DUPLICATE_EIK_IN_FILE": "Повтарящ се ЕИК във файла",
+      "EXISTING_CLIENT": "Съществуващ клиент",
+      "EXISTING_SITE": "Съществуващ обект"
+    },
+    "clientSection": "Клиент",
+    "pickClient": "Избор на съществуващ клиент",
+    "clientPlaceholder": "Търсене на клиент…",
+    "clientEmpty": "Няма намерени клиенти.",
+    "createClient": "Създай като нов клиент",
+    "cancelCreate": "Отказ",
+    "newName": "Име (по избор)",
+    "newEik": "ЕИК (по избор)",
+    "eikInvalid": "Невалиден ЕИК.",
+    "siteSection": "Обект",
+    "area": "Район",
+    "areaPlaceholder": "Избор на район",
+    "siteType": "Вид обект",
+    "siteTypePlaceholder": "Избор на вид обект",
+    "fromFile": "От файла: {{value}}",
+    "submit": "Запази и разреши",
+    "submitting": "Запис…",
+    "resolved": "Редът е разрешен.",
+    "rowNumber": "Ред {{n}}"
+  }
+}

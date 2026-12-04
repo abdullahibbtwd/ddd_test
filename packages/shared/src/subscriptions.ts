@@ -114,6 +114,48 @@ export const CreateSubscriptionBodySchema = z
 
 export type CreateSubscriptionBody = z.infer<typeof CreateSubscriptionBodySchema>;
 
+export const BulkCreateSubscriptionsBodySchema = z
+  .object({
+    siteIds: z.array(z.uuid()).min(1).max(500),
+    services: servicesSchema.optional(),
+    frequency: SubscriptionFrequencySchema,
+    rate: z.number().nonnegative(),
+    rateIncludesVat: z.boolean().default(true),
+    startDate: dateString,
+    endDate: dateString.nullable().optional(),
+    notes: optionalText(2000),
+  })
+  .superRefine((value, ctx) => {
+    if (new Set(value.siteIds).size !== value.siteIds.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["siteIds"],
+        message: "siteIds must not contain duplicates",
+      });
+    }
+    if (value.endDate != null && value.endDate < value.startDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endDate"],
+        message: "endDate must be on or after startDate",
+      });
+    }
+  });
+
+export type BulkCreateSubscriptionsBody = z.infer<
+  typeof BulkCreateSubscriptionsBodySchema
+>;
+
+export const BulkCreateSubscriptionsResponseSchema = z.object({
+  created: z.array(SubscriptionItemSchema),
+  skippedSiteIds: z.array(z.uuid()),
+  warnings: z.array(z.string()),
+});
+
+export type BulkCreateSubscriptionsResponse = z.infer<
+  typeof BulkCreateSubscriptionsResponseSchema
+>;
+
 export const UpdateSubscriptionBodySchema = z
   .object({
     services: servicesSchema.optional(),

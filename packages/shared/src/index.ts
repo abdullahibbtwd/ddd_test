@@ -603,6 +603,8 @@ export {
   SubscriptionListQuerySchema,
   SubscriptionPageSchema,
   CreateSubscriptionBodySchema,
+  BulkCreateSubscriptionsBodySchema,
+  BulkCreateSubscriptionsResponseSchema,
   UpdateSubscriptionBodySchema,
   SubscriptionOverlapDetailsSchema,
 } from "./subscriptions";
@@ -613,6 +615,8 @@ export type {
   SubscriptionListQuery,
   SubscriptionPage,
   CreateSubscriptionBody,
+  BulkCreateSubscriptionsBody,
+  BulkCreateSubscriptionsResponse,
   UpdateSubscriptionBody,
   SubscriptionOverlapDetails,
 } from "./subscriptions";
@@ -838,3 +842,43 @@ export { QUEUE_NAMES, QUEUE_NAME_LIST, jobId } from "./queues";
 export type { QueueName } from "./queues";
 
 export { createId } from "./id";
+
+export {
+  CANONICAL_SITE_TYPES,
+  ImportBatchStatus,
+  ImportBatchStatusSchema,
+  ImportEntityType,
+  ImportEntityTypeSchema,
+  ImportResolution,
+  ImportResolutionSchema,
+  ImportIssue,
+  ImportStatsSchema,
+  ImportBatchSummarySchema,
+  ImportReviewRowSchema,
+  ImportReviewListResponseSchema,
+  ResolveImportReviewBodySchema,
+  ResolveImportReviewResponseSchema,
+  normalizeImportEik,
+  deriveVatFromRawEik,
+  extractPhoneFromNotes,
+  splitAreas,
+  mapSectorToSiteType,
+  clientDedupeKey,
+  resolveImportPhone,
+  isUsableImportEik,
+} from "./rambo-import";
+export type {
+  CanonicalSiteType,
+  ImportBatchStatus as ImportBatchStatusType,
+  ImportEntityType as ImportEntityTypeType,
+  ImportResolution as ImportResolutionType,
+  ImportIssue as ImportIssueType,
+  ImportStats,
+  ImportBatchSummary,
+  ImportReviewRow,
+  ImportReviewListResponse,
+  ResolveImportReviewBody,
+  ResolveImportReviewResponse,
+  SplitAreasResult,
+  MapSectorResult,
+} from "./rambo-import";

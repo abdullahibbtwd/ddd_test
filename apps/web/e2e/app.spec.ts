@@ -195,8 +195,9 @@ async function createFieldUserWithTwoAreas(
   await drawer.getByRole("combobox").click();
   await page.getByRole("option", { name: "Терен" }).click();
 
-  await drawer.getByRole("checkbox", { name: "Център" }).check();
-  await drawer.getByRole("checkbox", { name: "Изток" }).check();
+  // exact: true — area names can prefix-match (e.g. "Център 2-ри ден" after Rambo import).
+  await drawer.getByRole("checkbox", { name: "Център", exact: true }).check();
+  await drawer.getByRole("checkbox", { name: "Изток", exact: true }).check();
 
   await drawer.getByRole("button", { name: "Запази" }).click();
 

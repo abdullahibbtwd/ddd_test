@@ -1,0 +1,43 @@
+{
+  "title": "DD CRM — Потребителски наръчник",
+  "intro": ["00-intro.md"],
+  "admin": [
+    "admin/01-company-settings.md",
+    "admin/02-users.md",
+    "admin/03-areas.md",
+    "admin/04-review-queue.md"
+  ],
+  "office": [
+    "office/01-clients.md",
+    "office/02-sites.md",
+    "office/03-subscriptions.md",
+    "office/04-invoices.md",
+    "office/05-payments.md",
+    "office/06-reports.md"
+  ],
+  "field": [
+    "field/01-mobile-ui.md",
+    "field/02-visits.md",
+    "field/03-neot-pot.md",
+    "field/04-field-invoices.md"
+  ],
+  "cheatSheets": {
+    "ADMIN": "cheat-sheets/admin.md",
+    "OFFICE": "cheat-sheets/office.md",
+    "FIELD": "cheat-sheets/field.md"
+  },
+  "roleSections": {
+    "ADMIN": ["intro", "admin", "office", "field"],
+    "OFFICE": ["intro", "office"],
+    "FIELD": ["intro", "field"]
+  },
+  "pdfs": {
+    "full": "DDD-CRM-Manual-Full.pdf",
+    "ADMIN": "DDD-CRM-Manual-Admin.pdf",
+    "OFFICE": "DDD-CRM-Manual-Office.pdf",
+    "FIELD": "DDD-CRM-Manual-Field.pdf",
+    "cheatADMIN": "DDD-CRM-CheatSheet-Admin.pdf",
+    "cheatOFFICE": "DDD-CRM-CheatSheet-Office.pdf",
+    "cheatFIELD": "DDD-CRM-CheatSheet-Field.pdf"
+  }
+}

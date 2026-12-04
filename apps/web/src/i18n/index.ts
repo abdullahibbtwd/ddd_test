@@ -18,11 +18,13 @@ import productsBg from "./locales/bg/products.json";
 import certificatesBg from "./locales/bg/certificates.json";
 import agreementsBg from "./locales/bg/agreements.json";
 import foodBg from "./locales/bg/food.json";
+import importBg from "./locales/bg/import.json";
 import notificationsBg from "./locales/bg/notifications.json";
 import reportsBg from "./locales/bg/reports.json";
 import sitesBg from "./locales/bg/sites.json";
 import usersBg from "./locales/bg/users.json";
 import visitsBg from "./locales/bg/visits.json";
+import helpBg from "./locales/bg/help.json";
 
 import areasEn from "./locales/en/areas.json";
 import auditEn from "./locales/en/audit.json";
@@ -41,11 +43,13 @@ import productsEn from "./locales/en/products.json";
 import certificatesEn from "./locales/en/certificates.json";
 import agreementsEn from "./locales/en/agreements.json";
 import foodEn from "./locales/en/food.json";
+import importEn from "./locales/en/import.json";
 import notificationsEn from "./locales/en/notifications.json";
 import reportsEn from "./locales/en/reports.json";
 import sitesEn from "./locales/en/sites.json";
 import usersEn from "./locales/en/users.json";
 import visitsEn from "./locales/en/visits.json";
+import helpEn from "./locales/en/help.json";
 
 export const defaultNS = "common";
 
@@ -75,8 +79,10 @@ const namespaces = {
     certificates: certificatesBg,
     agreements: agreementsBg,
     food: foodBg,
+    import: importBg,
     notifications: notificationsBg,
     reports: reportsBg,
+    help: helpBg,
   },
   en: {
     common: commonEn,
@@ -99,8 +105,10 @@ const namespaces = {
     certificates: certificatesEn,
     agreements: agreementsEn,
     food: foodEn,
+    import: importEn,
     notifications: notificationsEn,
     reports: reportsEn,
+    help: helpEn,
   },
 } as const;
 
@@ -156,8 +164,10 @@ void i18n.use(initReactI18next).init({
     "certificates",
     "agreements",
     "food",
+    "import",
     "notifications",
     "reports",
+    "help",
   ],
   defaultNS,
   interpolation: { escapeValue: false },

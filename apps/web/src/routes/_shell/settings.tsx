@@ -25,6 +25,7 @@ function SettingsLayout() {
   const { t: tSites } = useTranslation("sites");
   const { t: tCompany } = useTranslation("company");
   const { t: tNotifications } = useTranslation("notifications");
+  const { t: tImport } = useTranslation("import");
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -38,7 +39,9 @@ function SettingsLayout() {
           ? "notifications"
           : pathname.includes("/settings/audit")
             ? "audit"
-            : "users";
+            : pathname.includes("/settings/import")
+              ? "import"
+              : "users";
 
   const description =
     tab === "users"
@@ -51,7 +54,9 @@ function SettingsLayout() {
             ? tCompany("description")
             : tab === "notifications"
               ? tNotifications("settings.description")
-              : tAudit("description");
+              : tab === "import"
+                ? tImport("description")
+                : tAudit("description");
 
   return (
     <div className="space-y-5">
@@ -66,6 +71,7 @@ function SettingsLayout() {
           else if (value === "company") void navigate({ to: "/settings/company" });
           else if (value === "notifications") void navigate({ to: "/settings/notifications" });
           else if (value === "audit") void navigate({ to: "/settings/audit" });
+          else if (value === "import") void navigate({ to: "/settings/import" });
         }}
       >
         <TabsList
@@ -94,6 +100,9 @@ function SettingsLayout() {
           </Can>
           <Can I="read" a="AuditLog">
             <SettingsTabTrigger value="audit" label={tAudit("tab")} />
+          </Can>
+          <Can I="manage" a="Setting">
+            <SettingsTabTrigger value="import" label={tImport("tab")} />
           </Can>
         </TabsList>
       </Tabs>

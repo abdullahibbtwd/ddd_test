@@ -15,11 +15,13 @@ import type products from "./locales/bg/products.json";
 import type certificates from "./locales/bg/certificates.json";
 import type agreements from "./locales/bg/agreements.json";
 import type food from "./locales/bg/food.json";
+import type importNs from "./locales/bg/import.json";
 import type notifications from "./locales/bg/notifications.json";
 import type reports from "./locales/bg/reports.json";
 import type sites from "./locales/bg/sites.json";
 import type users from "./locales/bg/users.json";
 import type visits from "./locales/bg/visits.json";
+import type help from "./locales/bg/help.json";
 import type styleguide from "./locales/bg/styleguide.json";
 
 declare module "i18next" {
@@ -46,8 +48,10 @@ declare module "i18next" {
       certificates: typeof certificates;
       agreements: typeof agreements;
       food: typeof food;
+      import: typeof importNs;
       notifications: typeof notifications;
       reports: typeof reports;
+      help: typeof help;
       styleguide: typeof styleguide;
     };
   }

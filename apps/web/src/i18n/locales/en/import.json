@@ -1,0 +1,83 @@
+{
+  "tab": "Import",
+  "description": "Import clients and sites from a RamboBook (.xlsx) file.",
+  "title": "RamboBook import",
+  "hint": "Upload an .xlsx file, review the dry-run summary, download the review CSV, then confirm.",
+  "fileLabel": "File (.xlsx)",
+  "fileChosen": "Selected file: {{name}}",
+  "fileNone": "No file selected.",
+  "dryRun": "Dry-run",
+  "dryRunRunning": "Running…",
+  "downloadReview": "Download Review CSV",
+  "confirm": "Confirm Import",
+  "confirmRunning": "Importing…",
+  "rollback": "Rollback import",
+  "rollbackRunning": "Rolling back…",
+  "summary": "Will create {{clients}} clients and {{sites}} sites. Found {{manual}} rows needing manual review.",
+  "summaryDetail": "Clients: +{{created}} / updated {{updated}} / skipped {{skipped}}. Sites: +{{sitesCreated}} / updated {{sitesUpdated}} / skipped {{sitesSkipped}}.",
+  "status": {
+    "idle": "Waiting for a file upload.",
+    "DRY_RUN": "Dry-run complete — review and confirm.",
+    "COMMITTED": "Import committed successfully.",
+    "ROLLED_BACK": "Import rolled back."
+  },
+  "committedTitle": "Import complete",
+  "committedStats": "Clients created: {{clientsCreated}}, sites: {{sitesCreated}}. Clients updated: {{clientsUpdated}}, sites: {{sitesUpdated}}.",
+  "errors": {
+    "noFile": "Choose an .xlsx file.",
+    "badType": "File must be .xlsx."
+  },
+  "toast": {
+    "dryRunOk": "Dry-run finished.",
+    "commitOk": "Import committed.",
+    "rollbackOk": "Import rolled back.",
+    "downloadOk": "CSV downloaded."
+  },
+  "manualEntry": "Manual entry",
+  "review": {
+    "title": "Unresolved rows",
+    "hint": "Import rows that need a manual decision.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the rows.",
+    "empty": "No unresolved rows. Everything is processed.",
+    "count": "Remaining: {{count}}",
+    "noName": "(no name)",
+    "noEik": "(no EIK)",
+    "entity": {
+      "CLIENT": "Client",
+      "SITE": "Site"
+    },
+    "issues": {
+      "MULTIPLE_AREAS": "Multiple areas",
+      "MISSING_EIK": "Missing EIK",
+      "INVALID_EIK": "Invalid EIK",
+      "PHONE_EXTRACTED_FROM_NOTES": "Phone from notes",
+      "UNMAPPED_SECTOR": "Unmapped sector",
+      "MISSING_AREA": "Missing area",
+      "MISSING_ADDRESS": "Missing address",
+      "CLIENT_NOT_FOUND": "Client not found",
+      "DUPLICATE_EIK_IN_FILE": "Duplicate EIK in file",
+      "EXISTING_CLIENT": "Existing client",
+      "EXISTING_SITE": "Existing site"
+    },
+    "clientSection": "Client",
+    "pickClient": "Pick an existing client",
+    "clientPlaceholder": "Search clients…",
+    "clientEmpty": "No clients found.",
+    "createClient": "Create as new client",
+    "cancelCreate": "Cancel",
+    "newName": "Name (optional)",
+    "newEik": "EIK (optional)",
+    "eikInvalid": "Invalid EIK.",
+    "siteSection": "Site",
+    "area": "Area",
+    "areaPlaceholder": "Choose an area",
+    "siteType": "Site type",
+    "siteTypePlaceholder": "Choose a site type",
+    "fromFile": "From file: {{value}}",
+    "submit": "Save and resolve",
+    "submitting": "Saving…",
+    "resolved": "Row resolved.",
+    "rowNumber": "Row {{n}}"
+  }
+}

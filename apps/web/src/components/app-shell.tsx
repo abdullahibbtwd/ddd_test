@@ -1,6 +1,6 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, useNavigate, useRouteContext, useRouterState } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Menu, Search, X } from "lucide-react";
+import { ArrowRight, ChevronRight, CircleHelp, Menu, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AbilityProvider } from "@/auth/ability";
@@ -267,6 +267,11 @@ export function AppShell({
               </button>
 
               <NotificationBell />
+              <Button asChild variant="ghost" size="icon" aria-label={tn("help")}>
+                <Link to="/help" data-testid="nav-help">
+                  <CircleHelp aria-hidden="true" />
+                </Link>
+              </Button>
               <LanguageSwitcher
                 id="language-switcher-navbar"
                 variant="navbar"

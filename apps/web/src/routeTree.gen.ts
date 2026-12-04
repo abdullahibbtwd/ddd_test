@@ -18,6 +18,7 @@ import { Route as ShellCashRouteImport } from './routes/_shell/cash'
 import { Route as ShellCertificatesRouteImport } from './routes/_shell/certificates'
 import { Route as ShellClientsRouteImport } from './routes/_shell/clients'
 import { Route as ShellFoodRouteImport } from './routes/_shell/food'
+import { Route as ShellHelpRouteImport } from './routes/_shell/help'
 import { Route as ShellInvoicesRouteImport } from './routes/_shell/invoices'
 import { Route as ShellMonthRouteImport } from './routes/_shell/month'
 import { Route as ShellNotificationsRouteImport } from './routes/_shell/notifications'
@@ -34,6 +35,7 @@ import { Route as ShellReportsKindRouteImport } from './routes/_shell/reports_.$
 import { Route as ShellSettingsAreasRouteImport } from './routes/_shell/settings.areas'
 import { Route as ShellSettingsAuditRouteImport } from './routes/_shell/settings.audit'
 import { Route as ShellSettingsCompanyRouteImport } from './routes/_shell/settings.company'
+import { Route as ShellSettingsImportRouteImport } from './routes/_shell/settings.import'
 import { Route as ShellSettingsNotificationsRouteImport } from './routes/_shell/settings.notifications'
 import { Route as ShellSettingsSiteTypesRouteImport } from './routes/_shell/settings.site-types'
 import { Route as ShellSettingsUsersRouteImport } from './routes/_shell/settings.users'
@@ -84,6 +86,11 @@ const ShellClientsRoute = ShellClientsRouteImport.update({
 const ShellFoodRoute = ShellFoodRouteImport.update({
   id: '/food',
   path: '/food',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellHelpRoute = ShellHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellInvoicesRoute = ShellInvoicesRouteImport.update({
@@ -166,6 +173,11 @@ const ShellSettingsCompanyRoute = ShellSettingsCompanyRouteImport.update({
   path: '/company',
   getParentRoute: () => ShellSettingsRoute,
 } as any)
+const ShellSettingsImportRoute = ShellSettingsImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => ShellSettingsRoute,
+} as any)
 const ShellSettingsNotificationsRoute =
   ShellSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -214,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/certificates': typeof ShellCertificatesRoute
   '/clients': typeof ShellClientsRoute
   '/food': typeof ShellFoodRoute
+  '/help': typeof ShellHelpRoute
   '/invoices': typeof ShellInvoicesRoute
   '/month': typeof ShellMonthRoute
   '/notifications': typeof ShellNotificationsRoute
@@ -230,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/settings/areas': typeof ShellSettingsAreasRoute
   '/settings/audit': typeof ShellSettingsAuditRoute
   '/settings/company': typeof ShellSettingsCompanyRoute
+  '/settings/import': typeof ShellSettingsImportRoute
   '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
@@ -246,6 +260,7 @@ export interface FileRoutesByTo {
   '/certificates': typeof ShellCertificatesRoute
   '/clients': typeof ShellClientsRoute
   '/food': typeof ShellFoodRoute
+  '/help': typeof ShellHelpRoute
   '/invoices': typeof ShellInvoicesRoute
   '/month': typeof ShellMonthRoute
   '/notifications': typeof ShellNotificationsRoute
@@ -263,6 +278,7 @@ export interface FileRoutesByTo {
   '/settings/areas': typeof ShellSettingsAreasRoute
   '/settings/audit': typeof ShellSettingsAuditRoute
   '/settings/company': typeof ShellSettingsCompanyRoute
+  '/settings/import': typeof ShellSettingsImportRoute
   '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
@@ -281,6 +297,7 @@ export interface FileRoutesById {
   '/_shell/certificates': typeof ShellCertificatesRoute
   '/_shell/clients': typeof ShellClientsRoute
   '/_shell/food': typeof ShellFoodRoute
+  '/_shell/help': typeof ShellHelpRoute
   '/_shell/invoices': typeof ShellInvoicesRoute
   '/_shell/month': typeof ShellMonthRoute
   '/_shell/notifications': typeof ShellNotificationsRoute
@@ -298,6 +315,7 @@ export interface FileRoutesById {
   '/_shell/settings/areas': typeof ShellSettingsAreasRoute
   '/_shell/settings/audit': typeof ShellSettingsAuditRoute
   '/_shell/settings/company': typeof ShellSettingsCompanyRoute
+  '/_shell/settings/import': typeof ShellSettingsImportRoute
   '/_shell/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/_shell/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/_shell/settings/users': typeof ShellSettingsUsersRoute
@@ -317,6 +335,7 @@ export interface FileRouteTypes {
     | '/certificates'
     | '/clients'
     | '/food'
+    | '/help'
     | '/invoices'
     | '/month'
     | '/notifications'
@@ -333,6 +352,7 @@ export interface FileRouteTypes {
     | '/settings/areas'
     | '/settings/audit'
     | '/settings/company'
+    | '/settings/import'
     | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
@@ -349,6 +369,7 @@ export interface FileRouteTypes {
     | '/certificates'
     | '/clients'
     | '/food'
+    | '/help'
     | '/invoices'
     | '/month'
     | '/notifications'
@@ -366,6 +387,7 @@ export interface FileRouteTypes {
     | '/settings/areas'
     | '/settings/audit'
     | '/settings/company'
+    | '/settings/import'
     | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
@@ -383,6 +405,7 @@ export interface FileRouteTypes {
     | '/_shell/certificates'
     | '/_shell/clients'
     | '/_shell/food'
+    | '/_shell/help'
     | '/_shell/invoices'
     | '/_shell/month'
     | '/_shell/notifications'
@@ -400,6 +423,7 @@ export interface FileRouteTypes {
     | '/_shell/settings/areas'
     | '/_shell/settings/audit'
     | '/_shell/settings/company'
+    | '/_shell/settings/import'
     | '/_shell/settings/notifications'
     | '/_shell/settings/site-types'
     | '/_shell/settings/users'
@@ -478,6 +502,13 @@ declare module '@tanstack/react-router' {
       path: '/food'
       fullPath: '/food'
       preLoaderRoute: typeof ShellFoodRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/help': {
+      id: '/_shell/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof ShellHelpRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/invoices': {
@@ -592,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellSettingsCompanyRouteImport
       parentRoute: typeof ShellSettingsRoute
     }
+    '/_shell/settings/import': {
+      id: '/_shell/settings/import'
+      path: '/import'
+      fullPath: '/settings/import'
+      preLoaderRoute: typeof ShellSettingsImportRouteImport
+      parentRoute: typeof ShellSettingsRoute
+    }
     '/_shell/settings/notifications': {
       id: '/_shell/settings/notifications'
       path: '/notifications'
@@ -648,6 +686,7 @@ interface ShellSettingsRouteChildren {
   ShellSettingsAreasRoute: typeof ShellSettingsAreasRoute
   ShellSettingsAuditRoute: typeof ShellSettingsAuditRoute
   ShellSettingsCompanyRoute: typeof ShellSettingsCompanyRoute
+  ShellSettingsImportRoute: typeof ShellSettingsImportRoute
   ShellSettingsNotificationsRoute: typeof ShellSettingsNotificationsRoute
   ShellSettingsSiteTypesRoute: typeof ShellSettingsSiteTypesRoute
   ShellSettingsUsersRoute: typeof ShellSettingsUsersRoute
@@ -657,6 +696,7 @@ const ShellSettingsRouteChildren: ShellSettingsRouteChildren = {
   ShellSettingsAreasRoute: ShellSettingsAreasRoute,
   ShellSettingsAuditRoute: ShellSettingsAuditRoute,
   ShellSettingsCompanyRoute: ShellSettingsCompanyRoute,
+  ShellSettingsImportRoute: ShellSettingsImportRoute,
   ShellSettingsNotificationsRoute: ShellSettingsNotificationsRoute,
   ShellSettingsSiteTypesRoute: ShellSettingsSiteTypesRoute,
   ShellSettingsUsersRoute: ShellSettingsUsersRoute,
@@ -672,6 +712,7 @@ interface ShellRouteChildren {
   ShellCertificatesRoute: typeof ShellCertificatesRoute
   ShellClientsRoute: typeof ShellClientsRoute
   ShellFoodRoute: typeof ShellFoodRoute
+  ShellHelpRoute: typeof ShellHelpRoute
   ShellInvoicesRoute: typeof ShellInvoicesRoute
   ShellMonthRoute: typeof ShellMonthRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
@@ -698,6 +739,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellCertificatesRoute: ShellCertificatesRoute,
   ShellClientsRoute: ShellClientsRoute,
   ShellFoodRoute: ShellFoodRoute,
+  ShellHelpRoute: ShellHelpRoute,
   ShellInvoicesRoute: ShellInvoicesRoute,
   ShellMonthRoute: ShellMonthRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,

@@ -1,0 +1,12 @@
+{
+  "title": "Help",
+  "description": "Manual for role “{{role}}”. You only see features you can access.",
+  "downloadFull": "Download full manual (PDF)",
+  "downloadCheat": "Download quick reference (PDF)",
+  "navLabel": "Help",
+  "role": {
+    "ADMIN": "Administrator",
+    "OFFICE": "Office",
+    "FIELD": "Field"
+  }
+}

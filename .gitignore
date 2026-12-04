@@ -16,6 +16,21 @@ apps/api/src/generated
 
 # Task screenshots / evidence dumps — docs only, not runtime
 docs/evidence/
+# Keep Task 26 office review CSV tracked
+!docs/evidence/task-26/
+!docs/evidence/task-26/**
+# Keep Task 28 help evidence tracked
+!docs/evidence/task-28/
+!docs/evidence/task-28/**
+
+# Local import dry-run artifacts under apps/api/
+apps/api/import-review-*.csv
+
+# Local real-data import workbook (repo uses fixtures / scripts/docs mocks)
+/RamboBook*.xlsx
+
+# Accidental local package copy — not a workspace package
+/vite/
 
 # Test/tool caches
 **/.vitest/

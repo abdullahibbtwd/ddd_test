@@ -5,6 +5,8 @@ import type { AuthRequestUser } from "../auth/auth.types";
 import { Can } from "../auth/decorators/can.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import {
+  BulkCreateSubscriptionsBodyDto,
+  BulkCreateSubscriptionsResponseDto,
   CreateSubscriptionBodyDto,
   SubscriptionItemDto,
   SubscriptionListQueryDto,
@@ -33,6 +35,17 @@ export class SubscriptionsController {
     @Query() query: SubscriptionListQueryDto,
   ): Promise<SubscriptionPageDto> {
     return this.subscriptionsService.findPage(user, query);
+  }
+
+  @Can("manage", "Subscription")
+  @ApiBody({ type: BulkCreateSubscriptionsBodyDto })
+  @ZodResponse({ type: BulkCreateSubscriptionsResponseDto })
+  @Post("bulk")
+  async bulkCreate(
+    @CurrentUser() user: AuthRequestUser,
+    @Body() body: BulkCreateSubscriptionsBodyDto,
+  ): Promise<BulkCreateSubscriptionsResponseDto> {
+    return this.subscriptionsService.bulkCreate(user, body);
   }
 
   @Can("read", "Subscription")

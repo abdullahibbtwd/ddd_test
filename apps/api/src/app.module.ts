@@ -16,6 +16,7 @@ import { AppConfigModule } from "./config/config.module";
 import { AppConfigService } from "./config/config.service";
 import { DevModule } from "./dev/dev.module";
 import { HealthModule } from "./health/health.module";
+import { ImportModule } from "./import/import.module";
 import { MailModule } from "./mail/mail.module";
 import { PdfModule } from "./pdf/pdf.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -116,6 +117,7 @@ export const LOGGER_REDACT_PATHS = [
     PdfModule,
     MailModule,
     HealthModule,
+    ImportModule,
     DevModule,
   ],
   providers: [

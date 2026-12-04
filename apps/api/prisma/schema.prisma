@@ -37,6 +37,12 @@ enum SiteStatus {
   TERMINATED
 }
 
+enum ImportBatchStatus {
+  DRY_RUN
+  COMMITTED
+  ROLLED_BACK
+}
+
 enum SubscriptionFrequency {
   MONTHLY
   EVERY_2_MONTHS
@@ -284,9 +290,12 @@ model Client {
   /// Agreement-expiry email to this client. Off unless the office turns it on.
   notifyByEmail           Boolean         @default(false) @map("notify_by_email")
   isActive                Boolean         @default(true) @map("is_active")
+  /// Set when created/updated by a RamboBook import batch (rollback key).
+  importBatchId           String?         @map("import_batch_id") @db.Uuid
   createdAt               DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
+  importBatch      ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
   sites            Site[]
   invoices         Invoice[]
   clientEmployees  ClientEmployee[]
@@ -294,6 +303,7 @@ model Client {
   notificationsReceived Notification[] @relation("NotificationClient")
 
   @@index([isActive, name], map: "clients_is_active_name_idx")
+  @@index([importBatchId], map: "clients_import_batch_id_idx")
   @@map("clients")
 }
 
@@ -326,12 +336,15 @@ model Site {
   notes                  String?
   status                 SiteStatus @default(ACTIVE)
   terminatedAt           DateTime?  @map("terminated_at") @db.Timestamptz
+  /// Set when created/updated by a RamboBook import batch (rollback key).
+  importBatchId          String?    @map("import_batch_id") @db.Uuid
   createdAt              DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 
   client         Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
   area           Area           @relation(fields: [areaId], references: [id], onDelete: Restrict)
   siteType       SiteType       @relation(fields: [siteTypeId], references: [id], onDelete: Restrict)
+  importBatch    ImportBatch?   @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
   subscriptions     Subscription[]
   visits            Visit[]
   invoices          Invoice[]
@@ -344,6 +357,7 @@ model Site {
   @@index([areaId, status], map: "sites_area_id_status_idx")
   @@index([clientId], map: "sites_client_id_idx")
   @@index([siteTypeId], map: "sites_site_type_id_idx")
+  @@index([importBatchId], map: "sites_import_batch_id_idx")
   @@map("sites")
 }
 
@@ -891,9 +905,45 @@ model AuditLog {
   meta          Json?
   requestId     String?     @map("request_id")
   ip            String?
+  /// Optional correlation with a RamboBook import batch (no FK — audit is append-only).
+  importBatchId String?     @map("import_batch_id") @db.Uuid
 
   @@index([entityType, entityId, occurredAt(sort: Desc)])
   @@index([actorUserId, occurredAt(sort: Desc)])
   @@index([occurredAt(sort: Desc)])
+  @@index([importBatchId], map: "audit_log_import_batch_id_idx")
   @@map("audit_log")
+}
+
+/// One RamboBook / AppSheet import run (dry-run → commit → optional rollback).
+model ImportBatch {
+  id        String            @id @db.Uuid
+  filename  String
+  status    ImportBatchStatus
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  /// Counts: created / updated / skipped / reviewRows / manualReviewRows.
+  stats     Json
+  /// Full dry-run plan used by commit (clients + sites payloads).
+  plan      Json?
+
+  reviewRows ImportReviewRow[]
+  clients    Client[]
+  sites      Site[]
+
+  @@map("import_batches")
+}
+
+model ImportReviewRow {
+  id         String   @id @db.Uuid
+  batchId    String   @map("batch_id") @db.Uuid
+  rowNumber  Int      @map("row_number")
+  entityType String   @map("entity_type")
+  rawData    Json     @map("raw_data")
+  issue      String
+  resolution String
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, entityType], map: "import_review_rows_batch_entity_idx")
+  @@map("import_review_rows")
 }

@@ -57,6 +57,7 @@ import { SearchSelect, type SearchSelectOption } from "@/components/search-selec
 import { SiteLocationPicker, SitesMap } from "@/components/sites-map";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -77,6 +78,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { buildDuplicateUiState } from "./-clients-duplicates";
+import { SitesBulkSubscriptionDialog } from "./-sites-bulk-subscription-dialog";
 import { SitesSubscriptionPanel } from "./-sites-subscription-panel";
 import { SitesVisitsPanel } from "./-sites-visits-panel";
 import { normalizePointsInput, parsePointsInput } from "@/lib/points-input";
@@ -97,6 +99,8 @@ export function SitesPage() {
   const queryClient = useQueryClient();
   const isField = user.role === Role.FIELD;
   const canManage = user.role === Role.ADMIN || user.role === Role.OFFICE;
+  // Bulk subscription tooling is ADMIN-only (subscription management).
+  const canBulkSubscribe = user.role === Role.ADMIN;
 
   const [view, setView] = useState<"list" | "map">("list");
   const [page, setPage] = useState(1);
@@ -107,6 +111,8 @@ export function SitesPage() {
 
   const [drawerTarget, setDrawerTarget] = useState<DrawerTarget | null>(null);
   const [statusConfirm, setStatusConfirm] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<"data" | "visits" | "subscription">("data");
 
   // Form state
@@ -177,6 +183,16 @@ export function SitesPage() {
   const items = (data?.data.items ?? []) as SiteListItem[];
   const total = data?.data.total ?? 0;
   const mapItems = (mapData?.data.items ?? []) as SiteMapItem[];
+  const pageAllSelected = items.length > 0 && items.every((r) => selectedIds.has(r.id));
+  const pageSomeSelected = !pageAllSelected && items.some((r) => selectedIds.has(r.id));
+  const toggleSite = useCallback((id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const mapTruncated = mapData?.data.truncated ?? false;
   const siteTypes = useMemo(() => typesData?.data.items ?? [], [typesData?.data.items]);
   const areas = useMemo(() => areasData?.data.items ?? [], [areasData?.data.items]);
@@ -606,6 +622,25 @@ export function SitesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {canBulkSubscribe ? (
+                    <TableHead className="w-10 pr-0">
+                      <Checkbox
+                        aria-label={t("bulk.selectAll")}
+                        checked={pageAllSelected ? true : pageSomeSelected ? "indeterminate" : false}
+                        onCheckedChange={(state) => {
+                          setSelectedIds((prev) => {
+                            const next = new Set(prev);
+                            for (const r of items) {
+                              if (state === true) next.add(r.id);
+                              else next.delete(r.id);
+                            }
+                            return next;
+                          });
+                        }}
+                        data-testid="sites-select-all"
+                      />
+                    </TableHead>
+                  ) : null}
                   <TableHead>{t("columns.site")}</TableHead>
                   <TableHead>{t("columns.address")}</TableHead>
                   <TableHead>{t("columns.area")}</TableHead>
@@ -631,6 +666,21 @@ export function SitesPage() {
                       }
                     }}
                   >
+                    {canBulkSubscribe ? (
+                      <TableCell
+                        className="w-10 pr-0"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          aria-label={t("bulk.selectRow", { name: row.name })}
+                          checked={selectedIds.has(row.id)}
+                          onCheckedChange={(state) => toggleSite(row.id, state === true)}
+                          onClick={(e) => e.stopPropagation()}
+                          data-testid="sites-select-row"
+                        />
+                      </TableCell>
+                    ) : null}
                     <TableCell>
                       <div className="font-medium text-ink">{row.name}</div>
                       <div className="text-xs text-ink-muted">{row.client.name}</div>
@@ -1083,6 +1133,38 @@ export function SitesPage() {
           ) : null}
         </div>
       </Drawer>
+
+      {canBulkSubscribe && view === "list" && selectedIds.size > 0 ? (
+        <div
+          className="fixed inset-x-4 bottom-4 z-30 mx-auto flex w-fit max-w-full items-center gap-3 rounded-panel border border-border bg-surface px-4 py-3 shadow-overlay"
+          data-testid="sites-bulk-sub-bar"
+        >
+          <span className="text-sm font-medium text-ink">
+            {t("bulk.bar", { count: selectedIds.size })}
+          </span>
+          <Button size="sm" onClick={() => setBulkOpen(true)} data-testid="sites-bulk-sub-open">
+            {t("bulk.open")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
+            {tc("actions.cancel")}
+          </Button>
+        </div>
+      ) : null}
+
+      {canBulkSubscribe ? (
+        <SitesBulkSubscriptionDialog
+          open={bulkOpen}
+          onOpenChange={setBulkOpen}
+          siteIds={[...selectedIds]}
+          onCreated={async () => {
+            setSelectedIds(new Set());
+            await queryClient.invalidateQueries({ queryKey: getSitesControllerListQueryKey() });
+            await queryClient.invalidateQueries({
+              queryKey: getSubscriptionsControllerListQueryKey(),
+            });
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={statusConfirm}
