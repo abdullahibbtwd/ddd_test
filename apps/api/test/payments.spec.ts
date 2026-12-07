@@ -317,7 +317,7 @@ describe("payments (Task 17)", () => {
     void otherCookies;
   });
 
-  it("cash handover allows over-handover (negative outstanding); FIELD ledger is self-only", async () => {
+  it("cash handover rejects an amount above the cash balance; FIELD ledger is self-only", async () => {
     const visit = await createFieldVisit(fieldId);
     await issueInvoice(visit);
     const today = todayInSofia(new Date());
@@ -329,7 +329,7 @@ describe("payments (Task 17)", () => {
       payload: { amount: "50.00", paidAt: today },
     });
 
-    const handover = await ctx.inject({
+    const over = await ctx.inject({
       method: "POST",
       url: "/api/cash-handovers",
       headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
@@ -340,9 +340,25 @@ describe("payments (Task 17)", () => {
         receivedByUserId: officeId,
       },
     });
+    expect(over.statusCode).toBe(422);
+    expect((over.json() as { code: string }).code).toBe(
+      ErrorCode.CASH_HANDOVER_EXCEEDS_BALANCE,
+    );
+
+    const handover = await ctx.inject({
+      method: "POST",
+      url: "/api/cash-handovers",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: {
+        employeeId: fieldId,
+        amount: "50.00",
+        handedOverAt: today,
+        receivedByUserId: officeId,
+      },
+    });
     expect(handover.statusCode).toBe(201);
     const hBody = handover.json() as { outstanding: string };
-    expect(hBody.outstanding).toBe("-30.00");
+    expect(hBody.outstanding).toBe("0.00");
 
     const ledger = await ctx.inject({
       method: "GET",

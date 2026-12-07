@@ -1,0 +1,26 @@
+{
+  "batchId": "01a24006-7c9f-7021-ba93-65ac37d30969",
+  "status": "COMMITTED",
+  "committedStats": {
+    "clientsCreated": 508,
+    "clientsUpdated": 0,
+    "clientsSkipped": 0,
+    "sitesCreated": 568,
+    "sitesUpdated": 0,
+    "sitesSkipped": 10,
+    "reviewRows": 324,
+    "manualReviewRows": 204
+  },
+  "db": {
+    "clientsWithBatch": 508,
+    "sitesWithBatch": 568,
+    "totalClients": 508,
+    "totalSites": 568,
+    "totalInvoices": 0,
+    "manualRequiredRows": 204
+  },
+  "reviewCsv": {
+    "path": "/Users/mac/Documents/ddcrm/docs/evidence/task-26/review-required.csv",
+    "rows": 204
+  }
+}

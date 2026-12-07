@@ -19,6 +19,9 @@
     "employees": "Служители",
     "amount": "Сума",
     "rateIncludesVat": "Сумата включва ДДС",
+    "amountCollected": "Събрана сума",
+    "paymentMethod": "Начин на плащане",
+    "paymentMethodNone": "Без плащане",
     "notes": "Бележки"
   },
   "sections": {
@@ -52,11 +55,18 @@
     "LEAD": "Водещ",
     "ASSIST": "Асистент"
   },
+  "methods": {
+    "CASH": "В брой",
+    "BANK_TRANSFER": "Банков превод",
+    "CARD": "Карта"
+  },
   "validation": {
     "amountRequired": "Въведете сума за еднократно посещение.",
     "amountInvalid": "Въведете валидна сума.",
     "dateRequired": "Датата е задължителна.",
     "leadRequired": "Трябва да има точно един водещ служител.",
+    "collectionPair": "Попълнете и сумата, и начина на плащане.",
+    "amountCollectedInvalid": "Събраната сума трябва да е по-голяма от 0.",
     "employeesRequired": "Изберете поне един служител."
   },
   "fromSubscription": "Копирана от текущия абонамент",

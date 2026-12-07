@@ -16,7 +16,7 @@ Business model for office readers. Technical details: [DATABASE.md](./DATABASE.m
 
 - Separate `cash_handovers` table — not a flag on payments.
 - Employee outstanding cash = Σ CASH payments collected by them − Σ handovers.
-- A handover **may exceed** current outstanding (over-handed). Negative outstanding is valid and shown as «Надпредадено» in the ledger. There is no `HANDOVER_EXCEEDS_AVAILABLE` error.
+- A handover **cannot exceed** the employee's cash balance. The API rejects it with 422 `CASH_HANDOVER_EXCEEDS_BALANCE`.
 
 ## Due date and overdue
 

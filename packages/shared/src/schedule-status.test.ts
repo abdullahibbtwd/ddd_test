@@ -221,6 +221,53 @@ describe("computeScheduleStatus", () => {
     expect(r.nextDueMonth).toBeNull();
   });
 
+  it("past viewed month: due with no visit is OVERDUE, not UPCOMING", () => {
+    const closed = status({
+      frequency: SubscriptionFrequency.MONTHLY,
+      startDate: "2026-01-15",
+      endDate: null,
+      doneVisitDates: [],
+      asOf: "2026-01-31",
+      today: "2026-12-07",
+    });
+    expect(closed.status).toBe(ScheduleStatus.OVERDUE);
+    expect(closed.monthsOverdue).toBe(1);
+    expect(closed.nextDueMonth).toBe("2026-01");
+
+    const open = status({
+      frequency: SubscriptionFrequency.MONTHLY,
+      startDate: "2026-01-15",
+      endDate: null,
+      doneVisitDates: [],
+      asOf: "2026-01-20",
+    });
+    expect(open.status).toBe(ScheduleStatus.UPCOMING);
+  });
+
+  it("current month stays UPCOMING when today is inside it", () => {
+    const r = status({
+      frequency: SubscriptionFrequency.MONTHLY,
+      startDate: "2026-12-01",
+      endDate: null,
+      doneVisitDates: [],
+      asOf: "2026-12-07",
+      today: "2026-12-07",
+    });
+    expect(r.status).toBe(ScheduleStatus.UPCOMING);
+  });
+
+  it("a visit in a closed month stays SERVICED", () => {
+    const r = status({
+      frequency: SubscriptionFrequency.MONTHLY,
+      startDate: "2026-01-01",
+      endDate: null,
+      doneVisitDates: ["2026-01-20"],
+      asOf: "2026-01-31",
+      today: "2026-12-07",
+    });
+    expect(r.status).toBe(ScheduleStatus.SERVICED);
+  });
+
   it("ON_DEMAND still returns lastVisitDate", () => {
     const r = status({
       frequency: SubscriptionFrequency.ON_DEMAND,

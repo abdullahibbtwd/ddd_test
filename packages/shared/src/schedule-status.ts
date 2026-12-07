@@ -39,6 +39,13 @@ export type ComputeScheduleStatusInput = {
   endDate: string | null;
   doneVisitDates: string[];
   asOf: string;
+  /**
+   * Sofia calendar day used as "today". When the month of `asOf` is strictly
+   * before this day, a subscription that is due in the viewed month and has
+   * no visit there is OVERDUE — the month has closed. Omit it when `asOf`
+   * itself is "now" (unit tests and the current month).
+   */
+  today?: string;
 };
 
 export type ComputeScheduleStatusResult = {
@@ -127,6 +134,17 @@ export function computeScheduleStatus(
     };
   }
   if (nextDue === M) {
+    const viewedMonthClosed =
+      input.today !== undefined && M < monthOf(input.today);
+    if (viewedMonthClosed) {
+      return {
+        status: ScheduleStatus.OVERDUE,
+        lastVisitDate,
+        nextDueMonth: nextDue,
+        // The due month itself elapsed with no visit.
+        monthsOverdue: 1,
+      };
+    }
     return {
       status: ScheduleStatus.UPCOMING,
       lastVisitDate,

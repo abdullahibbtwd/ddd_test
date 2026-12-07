@@ -78,6 +78,42 @@ function isoDateFromTimestamp(iso: string | null | undefined): string {
   return iso.slice(0, 10);
 }
 
+type DisplayStatus =
+  | "DRAFT"
+  | "ISSUED"
+  | "CANCELLED_BY_CREDIT_NOTE"
+  | "PAID"
+  | "PARTIALLY_PAID";
+
+function moneyCents(value: string): number {
+  const [whole = "0", frac = ""] = value.split(".");
+  const sign = whole.startsWith("-") ? -1 : 1;
+  const digits = whole.replace("-", "");
+  return sign * (Number(digits) * 100 + Number((frac + "00").slice(0, 2)));
+}
+
+/** DB status stays ISSUED. PAID / PARTIALLY_PAID are display-only. */
+function invoiceDisplayStatus(row: {
+  status: string;
+  grossAmount: string;
+  outstanding?: string | null;
+}): DisplayStatus {
+  if (row.status !== "ISSUED" || row.outstanding == null || row.outstanding === "") {
+    return row.status as DisplayStatus;
+  }
+  const outstanding = moneyCents(row.outstanding);
+  const gross = moneyCents(row.grossAmount);
+  if (outstanding <= 0) return "PAID";
+  if (outstanding < gross) return "PARTIALLY_PAID";
+  return "ISSUED";
+}
+
+function invoiceStatusVariant(display: DisplayStatus): "ok" | "warn" | "neutral" {
+  if (display === "PAID" || display === "ISSUED") return "ok";
+  if (display === "PARTIALLY_PAID" || display === "CANCELLED_BY_CREDIT_NOTE") return "warn";
+  return "neutral";
+}
+
 function statusQueryParam(filter: StatusFilter): string | undefined {
   if (filter === "all") return undefined;
   if (filter === "other") return InvoiceStatus.CANCELLED_BY_CREDIT_NOTE;
@@ -248,12 +284,8 @@ function InvoicesPage() {
                   row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
                     ? isoDateFromTimestamp(row.issuedAt)
                     : isoDateFromTimestamp(row.createdAt);
-                const statusVariant =
-                  row.status === InvoiceStatus.ISSUED
-                    ? "ok"
-                    : row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
-                      ? "warn"
-                      : "neutral";
+                const display = invoiceDisplayStatus(row);
+                const statusVariant = invoiceStatusVariant(display);
                 return (
                   <Fragment key={row.id}>
                   <TableRow
@@ -269,8 +301,8 @@ function InvoicesPage() {
                       {dateIso ? formatIsoDate(dateIso) : t("emDash")}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge variant={statusVariant}>
-                        {t(`status.${row.status}`)}
+                      <StatusBadge variant={statusVariant} data-testid={`invoice-status-${row.id}`}>
+                        {t(`status.${display}`)}
                       </StatusBadge>
                     </TableCell>
                     <TableCell numeric className="num font-semibold text-ink">
@@ -325,12 +357,8 @@ function InvoicesPage() {
                     row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
                       ? isoDateFromTimestamp(row.issuedAt)
                       : isoDateFromTimestamp(row.createdAt);
-                  const statusVariant =
-                    row.status === InvoiceStatus.ISSUED
-                      ? "ok"
-                      : row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
-                        ? "warn"
-                        : "neutral";
+                  const display = invoiceDisplayStatus(row);
+                  const statusVariant = invoiceStatusVariant(display);
                   return (
                     <li key={row.id}>
                       <MobileListCard
@@ -344,7 +372,7 @@ function InvoicesPage() {
                             {docTag(row.documentType)}
                           </p>
                           <StatusBadge variant={statusVariant}>
-                            {t(`status.${row.status}`)}
+                            {t(`status.${display}`)}
                           </StatusBadge>
                         </div>
                         <p className="mt-1.5 truncate text-sm text-[#475569]">{row.clientName}</p>

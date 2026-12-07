@@ -1,10 +1,12 @@
 import {
   addCalendarDays,
   EmployeeRoleOnVisit,
+  PaymentRecordMethod,
   Role,
   ServiceType,
   todayInSofia,
   VisitStatus,
+  type PaymentRecordMethod as PaymentRecordMethodT,
   type ServiceType as ServiceTypeT,
   type VisitItem,
 } from "@ddcrm/shared";
@@ -124,6 +126,12 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     return false;
   });
   const [notes, setNotes] = useState(visit?.notes ?? "");
+  const [amountCollected, setAmountCollected] = useState(
+    visit?.amountCollected != null ? String(visit.amountCollected) : "",
+  );
+  const [paymentMethod, setPaymentMethod] = useState<"" | PaymentRecordMethodT>(
+    visit?.paymentMethod ?? "",
+  );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -177,6 +185,19 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     if (canListUsers && !leadId) {
       next.employees = t("validation.leadRequired");
     }
+    if (mode === "create") {
+      const collected = amountCollected.trim();
+      const hasCollected = collected !== "";
+      const hasMethod = paymentMethod !== "";
+      if (hasCollected !== hasMethod) {
+        next.amountCollected = t("validation.collectionPair");
+      } else if (
+        hasCollected &&
+        (Number.isNaN(Number(collected)) || Number(collected) <= 0)
+      ) {
+        next.amountCollected = t("validation.amountCollectedInvalid");
+      }
+    }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -206,6 +227,12 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
             employees: buildEmployees(),
             notes: notes.trim() || null,
             clientMutationId: clientMutationId.current,
+            ...(amountCollected.trim() !== "" && paymentMethod
+              ? {
+                  amountCollected: Number(amountCollected),
+                  paymentMethod,
+                }
+              : {}),
           },
         });
       } else if (visit) {
@@ -477,6 +504,49 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
                   data-testid="visit-amount"
                 />
               </FormField>
+
+              {mode === "create" || visit?.amountCollected != null ? (
+                <>
+                  <FormField
+                    label={t("fields.amountCollected")}
+                    error={fieldErrors.amountCollected}
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0.01"
+                      value={amountCollected}
+                      onChange={(e) => setAmountCollected(e.target.value)}
+                      className="num"
+                      readOnly={mode !== "create" || readOnly}
+                      disabled={mode !== "create" || readOnly}
+                      data-testid="visit-amount-collected"
+                    />
+                  </FormField>
+                  <FormField label={t("fields.paymentMethod")}>
+                    <Select
+                      value={paymentMethod || "none"}
+                      onValueChange={(v) =>
+                        setPaymentMethod(v === "none" ? "" : (v as PaymentRecordMethodT))
+                      }
+                      disabled={mode !== "create" || readOnly}
+                    >
+                      <SelectTrigger data-testid="visit-payment-method">
+                        <SelectValue placeholder={t("fields.paymentMethodNone")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("fields.paymentMethodNone")}</SelectItem>
+                        {Object.values(PaymentRecordMethod).map((method) => (
+                          <SelectItem key={method} value={method}>
+                            {t(`methods.${method}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                </>
+              ) : null}
 
               <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface-muted px-3 py-2.5">
                 <Checkbox

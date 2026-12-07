@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EmployeeRoleOnVisitSchema } from "./employee-role-on-visit";
 import { PageQuerySchema } from "./page-query";
+import { PaymentRecordMethodSchema } from "./payments";
 import { ServiceTypeSchema } from "./service-type";
 import { VisitStatusSchema } from "./visit-status";
 
@@ -89,6 +90,11 @@ export const VisitItemSchema = z.object({
   canEmailServiceReport: z.boolean().optional(),
   /** Client billing email — used to prefill service-report email (GET only). */
   clientEmail: z.string().nullable().optional(),
+  /** Cash/card/transfer collected on the visit. Null when nothing was collected. */
+  amountCollected: z.number().positive().nullable().optional(),
+  paymentMethod: PaymentRecordMethodSchema.nullable().optional(),
+  /** Payment row created with the visit, when amountCollected was set. */
+  paymentId: z.uuid().nullable().optional(),
 });
 
 export type VisitItem = z.infer<typeof VisitItemSchema>;
@@ -186,10 +192,26 @@ export const CreateVisitBodySchema = z
     employees: z.array(VisitEmployeeInputSchema).min(1).optional(),
     notes: optionalText(2000),
     clientMutationId: z.uuid(),
+    /**
+     * Optional collection recorded on the visit. When both are set, the API
+     * creates a payment linked to the visit (invoice_id stays null until a
+     * later settlement). Must be sent together.
+     */
+    amountCollected: z.number().positive().optional(),
+    paymentMethod: PaymentRecordMethodSchema.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.employees) {
       exactlyOneLead(value.employees, ctx, ["employees"]);
+    }
+    const hasAmount = value.amountCollected !== undefined;
+    const hasMethod = value.paymentMethod !== undefined;
+    if (hasAmount !== hasMethod) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["amountCollected"],
+        message: "amountCollected and paymentMethod must be provided together",
+      });
     }
   });
 

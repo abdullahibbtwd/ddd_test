@@ -24,6 +24,7 @@ import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
 import type { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { normalizeVatBasis } from "../invoices/invoice-line-vat-basis";
+import { supplierSnapshotData } from "../invoices/supplier-snapshot";
 import {
   lockInvoiceCounterForUpdate,
   lockInvoiceForUpdate,
@@ -277,6 +278,7 @@ export class VisitInvoiceService {
           const dueDate = isoDateToDate(
             defaultDueDateFromIssued(todayInSofia(issuedAt)),
           );
+          const supplier = await supplierSnapshotData(tx);
 
           await tx.invoice.update({
             where: { id: invoiceId },
@@ -294,6 +296,7 @@ export class VisitInvoiceService {
               clientLegalRepresentative: client.legalRepresentative ?? "",
               clientEmail: client.email,
               clientPhone: client.phone,
+              ...supplier,
             },
           });
 

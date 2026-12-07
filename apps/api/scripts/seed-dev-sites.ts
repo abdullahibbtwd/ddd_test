@@ -920,7 +920,7 @@ async function main(): Promise<void> {
             },
           });
         }
-        // Cash handover (may leave negative outstanding — legal)
+        // Cash handover up to the collected balance (over-handover is rejected).
         const cashCollected = await prisma.payment.aggregate({
           where: { method: "CASH", collectedByUserId: field.id },
           _sum: { amount: true },
@@ -931,7 +931,7 @@ async function main(): Promise<void> {
             data: {
               id: createId(),
               employeeId: field.id,
-              amount: (cashSum + 10).toFixed(2),
+              amount: cashSum.toFixed(2),
               handedOverAt: new Date(),
               receivedByUserId: actor.id,
               notes: PAY_TAG,
@@ -957,7 +957,7 @@ async function main(): Promise<void> {
             data: {
               id: createId(),
               employeeId: field.id,
-              amount: "20.00",
+              amount: "15.00",
               handedOverAt: new Date(),
               receivedByUserId: actor.id,
               notes: PAY_TAG,

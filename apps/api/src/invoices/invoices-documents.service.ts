@@ -51,6 +51,7 @@ import {
 } from "../prisma/lock-invoice";
 import { PrismaService } from "../prisma/prisma.service";
 import { normalizeVatBasis } from "./invoice-line-vat-basis";
+import { supplierSnapshotData } from "./supplier-snapshot";
 import { assertValidVatRates } from "./invoice-vat-rate";
 import { InvoicePdfService } from "./invoice-pdf.service";
 import { InvoicesService } from "./invoices.service";
@@ -312,6 +313,7 @@ export class InvoicesDocumentsService {
           );
         }
         const number = await this.nextNumber(tx);
+        const supplier = await supplierSnapshotData(tx);
         await tx.invoice.create({
           data: {
             id: noteId,
@@ -328,6 +330,7 @@ export class InvoicesDocumentsService {
             clientLegalRepresentative: original.clientLegalRepresentative,
             clientEmail: original.clientEmail,
             clientPhone: original.clientPhone,
+            ...supplier,
             currency: original.currency,
             netAmount: totals.net,
             vatAmount: totals.vat,
@@ -394,6 +397,7 @@ export class InvoicesDocumentsService {
         );
       }
       const number = await this.nextNumber(tx);
+      const supplier = await supplierSnapshotData(tx);
       await tx.invoice.create({
         data: {
           id: noteId,
@@ -410,6 +414,7 @@ export class InvoicesDocumentsService {
           clientLegalRepresentative: original.clientLegalRepresentative,
           clientEmail: original.clientEmail,
           clientPhone: original.clientPhone,
+          ...supplier,
           currency: original.currency,
           netAmount: totals.net,
           vatAmount: totals.vat,

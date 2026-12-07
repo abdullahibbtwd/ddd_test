@@ -216,6 +216,11 @@ export const InvoiceListItemSchema = z.object({
   clientName: z.string(),
   currency: z.string(),
   grossAmount: z.string(),
+  /**
+   * Outstanding for issued invoices (gross − payments − credits + debits).
+   * The list UI derives PAID / PARTIALLY_PAID from this; the DB status stays ISSUED.
+   */
+  outstanding: z.string().optional(),
   issuedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   /** Child credit/debit notes under a parent invoice (list indentation). */

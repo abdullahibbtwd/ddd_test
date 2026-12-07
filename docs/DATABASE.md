@@ -206,9 +206,9 @@ Append-style delivery log; `UNIQUE (job_id)`; `audit_attach('email_events', …)
 
 API also `SELECT … FOR UPDATE` the invoice before insert so concurrent payments serialize.
 
-### Handover immutability (no balance check)
+### Handover immutability
 
-`cash_handovers` reject UPDATE/DELETE (`23P02` → `HANDOVER_IMMUTABLE`). There is **no** balance check — over-handover is intentional.
+`cash_handovers` reject UPDATE/DELETE (`23P02` → `HANDOVER_IMMUTABLE`). The API rejects a handover above the employee's cash balance with 422 `CASH_HANDOVER_EXCEEDS_BALANCE`.
 
 ### `due_date` vs operational columns
 

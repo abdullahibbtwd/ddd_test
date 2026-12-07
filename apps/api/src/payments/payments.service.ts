@@ -130,7 +130,7 @@ export class PaymentsService {
 
   private toPaymentItem(row: {
     id: string;
-    invoiceId: string;
+    invoiceId: string | null;
     amount: { toString(): string };
     method: PrismaPaymentMethod;
     paidAt: Date;
@@ -140,6 +140,9 @@ export class PaymentsService {
     createdAt: Date;
     collectedBy?: { name: string } | null;
   }): PaymentItem {
+    if (row.invoiceId == null) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Payment is not linked to an invoice");
+    }
     return {
       id: row.id,
       invoiceId: row.invoiceId,
@@ -405,6 +408,20 @@ export class PaymentsService {
     body: HandoverCreateBody,
   ): Promise<HandoverCreateResult> {
     this.assertCan(user, "create", "CashHandover");
+
+    const cashBefore = await this.employeeCashTotals(body.employeeId);
+    if (compareMoney(body.amount, cashBefore.outstanding) > 0) {
+      throw new AppException(
+        ErrorCode.CASH_HANDOVER_EXCEEDS_BALANCE,
+        "Сумата за предаване надвишава наличната каса.",
+        {
+          collected: cashBefore.collected,
+          handedOver: cashBefore.handedOver,
+          outstanding: cashBefore.outstanding,
+          amount: body.amount,
+        },
+      );
+    }
 
     try {
       const handover = await this.prisma.cashHandover.create({

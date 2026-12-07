@@ -95,6 +95,8 @@
   "status": {
     "DRAFT": "Чернова",
     "ISSUED": "Издадена",
+    "PAID": "Платена",
+    "PARTIALLY_PAID": "Частично платена",
     "CANCELLED_BY_CREDIT_NOTE": "Анулирана (КИ)"
   },
   "documentType": {

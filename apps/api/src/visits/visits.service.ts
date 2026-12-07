@@ -3,6 +3,7 @@ import {
   defineAbilityFor,
   EmployeeRoleOnVisit,
   ErrorCode,
+  PaymentRecordMethod,
   isFieldWindowErrorForDate,
   isFieldWindowErrorForEdit,
   Role,
@@ -58,6 +59,9 @@ type VisitRow = {
   createdAt: Date;
   updatedAt: Date;
   clientMutationId: string;
+  amountCollected: Decimal | null;
+  paymentMethod: string | null;
+  payments?: Array<{ id: string }>;
   site: {
     id: string;
     name: string;
@@ -79,6 +83,12 @@ type VisitRow = {
 
 function moneyEqual(a: Decimal | number | string, b: number): boolean {
   return Number(a).toFixed(2) === Number(b).toFixed(2);
+}
+
+function moneyOrNullEqual(a: Decimal | null | undefined, b: number | undefined): boolean {
+  if (a == null) return b === undefined;
+  if (b === undefined) return false;
+  return moneyEqual(a, b);
 }
 
 function notesEqual(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -130,6 +140,11 @@ export class VisitsService {
         invoiceId: true,
         invoice: { select: { id: true, number: true, issuedAt: true } },
       },
+      take: 1,
+    },
+    payments: {
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
       take: 1,
     },
   };
@@ -186,6 +201,15 @@ export class VisitsService {
         ? { canEmailServiceReport: caps.canEmailServiceReport }
         : {}),
       ...(caps?.clientEmail !== undefined ? { clientEmail: caps.clientEmail } : {}),
+      amountCollected:
+        row.amountCollected == null ? null : Number(row.amountCollected),
+      paymentMethod:
+        row.paymentMethod === PaymentRecordMethod.CASH ||
+        row.paymentMethod === PaymentRecordMethod.BANK_TRANSFER ||
+        row.paymentMethod === PaymentRecordMethod.CARD
+          ? row.paymentMethod
+          : null,
+      paymentId: row.payments?.[0]?.id ?? null,
     };
   }
 
@@ -314,6 +338,8 @@ export class VisitsService {
     if (existing.rateIncludesVat !== rateIncludesVat) return false;
     if ((existing.subscriptionId ?? null) !== (subscriptionId ?? null)) return false;
     if (!notesEqual(existing.notes, body.notes ?? null)) return false;
+    if (!moneyOrNullEqual(existing.amountCollected, body.amountCollected)) return false;
+    if ((existing.paymentMethod ?? null) !== (body.paymentMethod ?? null)) return false;
     const existingSet = employeeSetKey(
       existing.employees.map((e) => ({ userId: e.userId, role: e.roleOnVisit })),
     );
@@ -498,8 +524,30 @@ export class VisitsService {
             status: VisitStatus.ACTIVE,
             createdById: user.id,
             clientMutationId: body.clientMutationId,
+            amountCollected:
+              body.amountCollected !== undefined ? body.amountCollected.toFixed(2) : null,
+            paymentMethod: body.paymentMethod ?? null,
           },
         });
+        if (body.amountCollected !== undefined && body.paymentMethod) {
+          const collectorId =
+            resolvedEmployees.find((e) => e.role === EmployeeRoleOnVisit.LEAD)?.userId ??
+            user.id;
+          await tx.payment.create({
+            data: {
+              id: createId(),
+              invoiceId: null,
+              visitId,
+              amount: body.amountCollected.toFixed(2),
+              method: body.paymentMethod,
+              paidAt: isoDateToDate(body.visitDate),
+              collectedByUserId:
+                body.paymentMethod === PaymentRecordMethod.CASH ? collectorId : null,
+              notes: null,
+              createdById: user.id,
+            },
+          });
+        }
         await tx.visitEmployee.createMany({
           data: resolvedEmployees.map((e) => ({
             id: createId(),

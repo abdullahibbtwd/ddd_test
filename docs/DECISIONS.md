@@ -173,7 +173,7 @@ One line of reasoning each. Newest themes last.
 ## Payments (Task 17)
 
 - **Payments are additive rows; balance is computed** — no stored outstanding column; overpay rejected by DB trigger (`23P03` → `PAYMENT_EXCEEDS_OUTSTANDING`).
-- **Cash handovers are a separate table** — employee cash outstanding may be negative (over-handed is legal and visible).
+- **Cash handovers are a separate table** — a handover above the cash balance is rejected (`CASH_HANDOVER_EXCEEDS_BALANCE`). Negative balances are not a feature.
 - **Paid is not an InvoiceStatus** — outstanding == 0 on ISSUED; keeps issued financial immutability intact.
 - **Reminders are queued emails** (`payment-reminder`), not the Phase 11 notification bell.
 - **Payments are INSERT-only in P8** — no reversals/refunds; future reversal row referencing the original payment (P13).

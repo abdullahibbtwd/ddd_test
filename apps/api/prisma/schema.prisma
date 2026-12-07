@@ -401,6 +401,9 @@ model Visit {
   clientMutationId       String      @map("client_mutation_id") @db.Uuid
   /// Snapshot of visit_products fields at invoice issue (null until frozen).
   visitProductsSnapshot  Json?       @map("visit_products_snapshot")
+  /// Optional collection recorded on the visit (H6). Both null, or both set.
+  amountCollected        Decimal?       @map("amount_collected") @db.Decimal(12, 2)
+  paymentMethod          PaymentMethod? @map("payment_method")
 
   site         Site            @relation(fields: [siteId], references: [id], onDelete: Restrict)
   subscription Subscription?   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
@@ -411,6 +414,7 @@ model Visit {
   visitProducts VisitProduct[]
   pointChecks  MonitoringPointCheck[]
   emailEvents  EmailEvent[]
+  payments     Payment[]
 
   @@unique([createdById, clientMutationId], map: "visits_created_by_client_mutation_id_key")
   @@index([siteId, visitDate(sort: Desc)], map: "visits_site_id_visit_date_idx")
@@ -457,6 +461,12 @@ model Invoice {
   clientLegalRepresentative String?        @map("client_legal_representative")
   clientEmail               String?        @map("client_email")
   clientPhone               String?        @map("client_phone")
+  /// Supplier identity frozen at issue (H3). PDF reads these, not company_profile.
+  supplierName              String?        @map("supplier_name")
+  supplierEik               String?        @map("supplier_eik")
+  supplierVat               String?        @map("supplier_vat")
+  supplierAddress           String?        @map("supplier_address")
+  supplierIban              String?        @map("supplier_iban")
   currency                  String         @default("EUR")
   netAmount                 Decimal        @default(0) @map("net_amount") @db.Decimal(12, 2)
   vatAmount                 Decimal        @default(0) @map("vat_amount") @db.Decimal(12, 2)
@@ -525,9 +535,12 @@ model EmailEvent {
 
 /// Additive payment rows. Outstanding = invoice.gross_amount − Σ payments.
 /// INSERT-only (UPDATE/DELETE rejected by trigger). No reversals in Phase 8.
+/// invoice_id is null only for a visit collection (H6) that is not yet settled
+/// against an issued invoice. Cash ledger still counts those CASH rows.
 model Payment {
   id                String        @id @db.Uuid
-  invoiceId         String        @map("invoice_id") @db.Uuid
+  invoiceId         String?       @map("invoice_id") @db.Uuid
+  visitId           String?       @map("visit_id") @db.Uuid
   amount            Decimal       @db.Decimal(12, 2)
   method            PaymentMethod
   paidAt            DateTime      @map("paid_at") @db.Date
@@ -536,17 +549,19 @@ model Payment {
   createdById       String        @map("created_by") @db.Uuid
   createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
-  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  collectedBy User?   @relation("PaymentCollectedBy", fields: [collectedByUserId], references: [id], onDelete: Restrict)
-  createdBy   User    @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  visit       Visit?   @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  collectedBy User?    @relation("PaymentCollectedBy", fields: [collectedByUserId], references: [id], onDelete: Restrict)
+  createdBy   User     @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([invoiceId], map: "payments_invoice_id_idx")
+  @@index([visitId], map: "payments_visit_id_idx")
   @@index([collectedByUserId, paidAt], map: "payments_collected_by_paid_at_idx")
   @@index([paidAt], map: "payments_paid_at_idx")
   @@map("payments")
 }
 
-/// Cash handover reconciliation rows. Over-handover is legal (negative outstanding).
+/// Cash handover reconciliation rows. Amount cannot exceed the employee's cash balance.
 /// INSERT-only (UPDATE/DELETE rejected by trigger).
 model CashHandover {
   id               String   @id @db.Uuid

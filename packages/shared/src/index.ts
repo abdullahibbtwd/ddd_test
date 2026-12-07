@@ -484,6 +484,8 @@ export type {
   ComputeScheduleStatusResult,
 } from "./schedule-status";
 
+export { amountInWordsBg, cityFromAddress, integerInWordsBg } from "./bg-invoice";
+
 export {
   REPORT_EXPORT_ROW_CAP,
   SERVICE_COVERAGE_MAX_MONTHS,

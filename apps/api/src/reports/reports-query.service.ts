@@ -346,6 +346,7 @@ export class ReportsQueryService {
             endDate: sub.endDate ? dateToIsoDate(sub.endDate) : null,
             doneVisitDates: site.visits.map((v) => dateToIsoDate(v.visitDate)),
             asOf: monthAsOf,
+            today: asOf,
           });
           status = computed.status;
         }

@@ -382,7 +382,7 @@ describe("Task 24 defect reproduction (API)", () => {
       dumps.d12 = { dueDate: aging.dueDate, expected: bg(aging.dueDate), textSample: text.slice(0, 700) };
     }, 60_000);
 
-    it("omits «Начин на плащане» when the client has no preferred method; due date = issued + 30", async () => {
+    it("defaults «Начин на плащане» to Банков превод when the client has no preferred method; due date = issued + 30", async () => {
       const issued = await createIssued([line("100.00")]);
       const res = await ctx.inject({
         method: "GET",
@@ -394,7 +394,7 @@ describe("Task 24 defect reproduction (API)", () => {
       const due = plusDays(todayInSofia(new Date(issued.issuedAt!)), 30);
       expect(issued.dueDate).toBe(due);
       expect(text).toContain(`Дата на падеж: ${bg(due)}`);
-      expect(text).not.toContain("Начин на плащане");
+      expect(text).toContain("Начин на плащане: Банков превод");
       expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     }, 60_000);
   });

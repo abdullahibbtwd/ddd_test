@@ -46,8 +46,8 @@ from a fixed calendar grid.
 | ENDED | End date is before the first day of the “as of” month (a subscription ending *inside* the month is still scheduled for that month) |
 | ON_DEMAND | Frequency is on demand |
 | SERVICED | There is a considered done visit in the “as of” month |
-| UPCOMING | Next due month equals the “as of” month |
-| OVERDUE | Next due month is before the “as of” month (`monthsOverdue` = difference) |
+| UPCOMING | Next due month equals the “as of” month, and that month is still open (today is inside it, or `today` was not supplied) |
+| OVERDUE | Next due month is before the “as of” month (`monthsOverdue` = difference), or the viewed month has closed and the subscription was due then with no visit (`monthsOverdue` = 1) |
 | NOT_DUE | Next due month is after the “as of” month |
 
 ## «Този месец» views (one endpoint family)
@@ -102,7 +102,8 @@ site drawer).
 
 | Setup | asOf | Expected |
 |---|---|---|
-| Monthly, start 2026-01-15, no visits | 2026-01-20 | UPCOMING |
+| Monthly, start 2026-01-15, no visits | 2026-01-20 (today not later) | UPCOMING |
+| Monthly, start 2026-01-15, no visits, month closed (`today` after January) | 2026-01-31 | OVERDUE (1) |
 | Monthly, start 2026-01-15, no visits | 2026-02-01 | OVERDUE (1) |
 | Monthly, visit 2026-01-25 | 2026-01-31 | SERVICED (next 2026-02) |
 | Monthly, visit 2026-01-25 | 2026-02-10 | UPCOMING |

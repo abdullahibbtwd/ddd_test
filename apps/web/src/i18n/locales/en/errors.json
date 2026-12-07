@@ -77,6 +77,7 @@
   "INVALID_VAT_RATE": "Invalid VAT rate. Allowed values: 0, 9 or 20%.",
   "SITE_ALREADY_INVOICED_FOR_MONTH": "This site already has an invoice for the selected month.",
   "HANDOVER_ALREADY_REVERSED": "This handover has already been reversed.",
+  "CASH_HANDOVER_EXCEEDS_BALANCE": "The handover amount exceeds the cash on hand.",
   "FIELD_INVOICE_FORBIDDEN": "Field users cannot use general invoice operations.",
   "VISIT_NOT_OWNED": "You can only issue an invoice or email a report for your own visits.",
   "NO_RECIPIENT_EMAIL": "The client has no email and no recipient override was provided.",

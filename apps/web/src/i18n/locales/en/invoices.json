@@ -95,6 +95,8 @@
   "status": {
     "DRAFT": "Draft",
     "ISSUED": "Issued",
+    "PAID": "Paid",
+    "PARTIALLY_PAID": "Partially paid",
     "CANCELLED_BY_CREDIT_NOTE": "Cancelled (CN)"
   },
   "documentType": {

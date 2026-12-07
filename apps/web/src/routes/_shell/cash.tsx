@@ -84,7 +84,6 @@ function CashLedgerPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {employees.map((emp) => {
-            const negative = Number(emp.outstanding) < 0;
             return (
               <button
                 key={emp.employeeId}
@@ -108,11 +107,9 @@ function CashLedgerPage() {
                     <dd className="num">{formatMoney(Number(emp.handedOver))}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-ink-muted">
-                      {negative ? t("overHanded") : t("outstanding")}
-                    </dt>
+                    <dt className="text-ink-muted">{t("outstanding")}</dt>
                     <dd
-                      className={`num ${negative ? "text-status-bad" : ""}`}
+                      className="num"
                       data-testid={`cash-outstanding-${emp.employeeId}`}
                     >
                       {formatMoney(Number(emp.outstanding))}
@@ -282,6 +279,12 @@ function HandoverDrawer({
       onOpenChange(false);
       onDone();
     } catch (error) {
+      if (
+        isApiRequestError(error) &&
+        (error.status === 400 || error.status === 422)
+      ) {
+        return;
+      }
       toast.error(
         isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
       );

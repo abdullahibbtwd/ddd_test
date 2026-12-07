@@ -14,14 +14,17 @@ apps/api/src/generated
 # Local package cache — not needed to run the app (pnpm install recreates deps)
 .pnpm-store/
 
-# Task screenshots / evidence dumps — docs only, not runtime
-docs/evidence/
+# Task screenshots / evidence dumps — docs only, not runtime.
+# Ignore contents, not the directory, so the exceptions below can be tracked.
+docs/evidence/*
 # Keep Task 26 office review CSV tracked
 !docs/evidence/task-26/
 !docs/evidence/task-26/**
 # Keep Task 28 help evidence tracked
 !docs/evidence/task-28/
 !docs/evidence/task-28/**
+!docs/evidence/task-29/
+!docs/evidence/task-29/**
 
 # Local import dry-run artifacts under apps/api/
 apps/api/import-review-*.csv

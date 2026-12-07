@@ -19,6 +19,9 @@
     "employees": "Employees",
     "amount": "Amount",
     "rateIncludesVat": "Amount includes VAT",
+    "amountCollected": "Amount collected",
+    "paymentMethod": "Payment method",
+    "paymentMethodNone": "No payment",
     "notes": "Notes"
   },
   "sections": {
@@ -52,11 +55,18 @@
     "LEAD": "Lead",
     "ASSIST": "Assistant"
   },
+  "methods": {
+    "CASH": "Cash",
+    "BANK_TRANSFER": "Bank transfer",
+    "CARD": "Card"
+  },
   "validation": {
     "amountRequired": "Enter an amount for a one-time visit.",
     "amountInvalid": "Enter a valid amount.",
     "dateRequired": "Date is required.",
     "leadRequired": "There must be exactly one lead employee.",
+    "collectionPair": "Enter both the amount and the payment method.",
+    "amountCollectedInvalid": "The collected amount must be greater than 0.",
     "employeesRequired": "Select at least one employee."
   },
   "fromSubscription": "Copied from the current subscription",

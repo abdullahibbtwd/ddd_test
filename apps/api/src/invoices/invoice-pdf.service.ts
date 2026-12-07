@@ -1,5 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  amountInWordsBg,
+  cityFromAddress,
   DocumentType,
   ErrorCode,
   InvoiceStatus,
@@ -46,6 +48,11 @@ type PdfInvoiceRow = {
   clientLegalRepresentative: string | null;
   clientEmail: string | null;
   clientPhone: string | null;
+  supplierName?: string | null;
+  supplierEik?: string | null;
+  supplierVat?: string | null;
+  supplierAddress?: string | null;
+  supplierIban?: string | null;
   currency: string;
   netAmount: { toString(): string };
   vatAmount: { toString(): string };
@@ -145,9 +152,16 @@ export class InvoicePdfService {
     paymentMethod: string | null,
   ): string {
     const dueDateText = this.formatDateOnly(row.dueDate);
-    const paymentMethodText = paymentMethod
-      ? (PAYMENT_METHOD_LABELS_BG[paymentMethod] ?? paymentMethod)
-      : null;
+    const paymentMethodText =
+      (paymentMethod ? PAYMENT_METHOD_LABELS_BG[paymentMethod] : null) ?? "Банков превод";
+    const supplierName = row.supplierName ?? "";
+    const supplierEik = row.supplierEik ?? "";
+    const supplierVat = row.supplierVat ?? "";
+    const supplierAddress = row.supplierAddress ?? "";
+    const supplierIban = row.supplierIban ?? "";
+    const placeOfIssue = supplierAddress ? cityFromAddress(supplierAddress) : "";
+    const amountWords = amountInWordsBg(this.formatMoney(row.grossAmount));
+    const taxEventDate = this.formatDate(row.issuedAt);
     const lines = row.lines;
     const pages: typeof lines[] = [];
     if (lines.length === 0) {
@@ -194,6 +208,7 @@ export class InvoicePdfService {
             <tr><td>ДДС</td><td class="amount">${this.formatMoney(row.vatAmount)} ${row.currency}</td></tr>
             <tr><td><strong>Общо</strong></td><td class="amount"><strong>${this.formatMoney(row.grossAmount)} ${row.currency}</strong></td></tr>
           </table>
+          <p><strong>Словом:</strong> ${escapeHtml(amountWords)}</p>
           <h3>Разбивка по ДДС</h3>
           <table>
             <thead><tr><th>Ставка</th><th class="amount">Нето</th><th class="amount">ДДС</th></tr></thead>
@@ -223,14 +238,16 @@ export class InvoicePdfService {
             <div>
               <h1>${escapeHtml(title)} № <span class="mono">${escapeHtml(row.number ?? "")}</span></h1>
               <p class="muted">Дата: ${this.formatDate(row.issuedAt)}</p>
+              <p class="muted">Дата на данъчното събитие: ${escapeHtml(taxEventDate)}</p>
               ${
                 dueDateText
                   ? `<p class="muted">Дата на падеж: ${escapeHtml(dueDateText)}</p>`
                   : ""
               }
+              <p class="muted">Начин на плащане: ${escapeHtml(paymentMethodText)}</p>
               ${
-                paymentMethodText
-                  ? `<p class="muted">Начин на плащане: ${escapeHtml(paymentMethodText)}</p>`
+                placeOfIssue
+                  ? `<p class="muted">Място на издаване: ${escapeHtml(placeOfIssue)}</p>`
                   : ""
               }
               ${
@@ -247,16 +264,16 @@ export class InvoicePdfService {
           <div style="display:flex;gap:32px;margin-top:16px;">
             <div style="flex:1;">
               <h3>Доставчик</h3>
-              <p><strong>${escapeHtml(profile.legalName)}</strong></p>
-              <p>ЕИК: <span class="mono">${escapeHtml(profile.eik)}</span></p>
+              <p><strong>${escapeHtml(supplierName)}</strong></p>
+              <p>ЕИК: <span class="mono">${escapeHtml(supplierEik)}</span></p>
               ${
-                profile.vatNumber
-                  ? `<p>ДДС №: <span class="mono">${escapeHtml(profile.vatNumber)}</span></p>`
+                supplierVat
+                  ? `<p>ДДС №: <span class="mono">${escapeHtml(supplierVat)}</span></p>`
                   : ""
               }
-              <p>${escapeHtml(profile.registeredAddress)}</p>
+              <p>${escapeHtml(supplierAddress)}</p>
               <p>МОЛ: ${escapeHtml(profile.mol)}</p>
-              <p>IBAN: <span class="mono">${escapeHtml(profile.iban)}</span></p>
+              <p>IBAN: <span class="mono">${escapeHtml(supplierIban)}</span></p>
               <p>Банка: ${escapeHtml(profile.bankName)}</p>
             </div>
             <div style="flex:1;">

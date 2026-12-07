@@ -40,6 +40,7 @@ import {
 } from "../prisma/lock-invoice";
 import { PrismaService } from "../prisma/prisma.service";
 import { assertCompanyProfileReady } from "../company-profile/company-profile.service";
+import { supplierSnapshotData } from "./supplier-snapshot";
 import { normalizeVatBasis } from "./invoice-line-vat-basis";
 import { assertValidVatRates } from "./invoice-vat-rate";
 
@@ -163,6 +164,11 @@ export class InvoicesService {
     }
   }
 
+  /**
+   * Invoice ↔ payment ↔ visit relations make `Prisma.InvoiceInclude`
+   * recursive past TypeScript's depth limit, so call sites pass this
+   * with `as never` through {@link loadInvoice}.
+   */
   private include: Prisma.InvoiceInclude = {
     client: {
       select: {
@@ -206,6 +212,27 @@ export class InvoicesService {
       orderBy: { createdAt: "asc" },
     },
   };
+
+  /** Loads the full invoice graph without expanding the recursive include type. */
+  private findInvoice(
+    db: Pick<PrismaService, "invoice"> | Prisma.TransactionClient,
+    id: string,
+  ): Promise<InvoiceRow | null> {
+    return db.invoice.findUnique({
+      where: { id },
+      include: this.include,
+    } as never) as Promise<InvoiceRow | null>;
+  }
+
+  private findInvoiceOrThrow(
+    db: Pick<PrismaService, "invoice"> | Prisma.TransactionClient,
+    id: string,
+  ): Promise<InvoiceRow> {
+    return db.invoice.findUniqueOrThrow({
+      where: { id },
+      include: this.include,
+    } as never) as Promise<InvoiceRow>;
+  }
 
   /**
    * Maps a loaded invoice row. `paymentsTotal` is the Σ payments for the row
@@ -608,6 +635,27 @@ export class InvoicesService {
       notesByParent.set(key, list);
     }
 
+    const issuedIds = rows
+      .filter(
+        (row) =>
+          row.documentType === DocumentType.INVOICE &&
+          row.status !== InvoiceStatus.DRAFT,
+      )
+      .map((row) => row.id);
+    const paymentGroups =
+      issuedIds.length > 0
+        ? await this.prisma.payment.groupBy({
+            by: ["invoiceId"],
+            where: { invoiceId: { in: issuedIds } },
+            _sum: { amount: true },
+          })
+        : [];
+    const paidByInvoice = new Map<string, string>();
+    for (const group of paymentGroups) {
+      if (!group.invoiceId) continue;
+      paidByInvoice.set(group.invoiceId, moneyString(group._sum.amount ?? 0));
+    }
+
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -622,6 +670,21 @@ export class InvoicesService {
             : row.client.name,
         currency: row.currency,
         grossAmount: moneyString(row.grossAmount),
+        ...(row.documentType === DocumentType.INVOICE &&
+        row.status !== InvoiceStatus.DRAFT
+          ? {
+              outstanding: computeOutstandingV2({
+                gross: moneyString(row.grossAmount),
+                paymentsTotal: paidByInvoice.get(row.id) ?? "0.00",
+                creditNotesTotal: (notesByParent.get(row.id) ?? [])
+                  .filter((note) => note.documentType === DocumentType.CREDIT_NOTE)
+                  .reduce((acc, note) => addMoney(acc, moneyString(note.grossAmount)), "0.00"),
+                debitNotesTotal: (notesByParent.get(row.id) ?? [])
+                  .filter((note) => note.documentType === DocumentType.DEBIT_NOTE)
+                  .reduce((acc, note) => addMoney(acc, moneyString(note.grossAmount)), "0.00"),
+              }),
+            }
+          : {}),
         issuedAt: row.issuedAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
         relatedNotes:
@@ -643,10 +706,7 @@ export class InvoicesService {
 
   async findOne(user: AuthRequestUser, id: string): Promise<InvoiceItem> {
     this.assertCan(user, "read");
-    const row = await this.prisma.invoice.findUnique({
-      where: { id },
-      include: this.include,
-    });
+    const row = await this.findInvoice(this.prisma, id);
     if (!row) {
       throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
     }
@@ -748,10 +808,7 @@ export class InvoicesService {
           });
         }
 
-        return tx.invoice.findUniqueOrThrow({
-          where: { id: invoiceId },
-          include: this.include,
-        });
+        return this.findInvoiceOrThrow(tx, invoiceId);
       });
       return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
@@ -866,10 +923,7 @@ export class InvoicesService {
           }
         }
 
-        return tx.invoice.findUniqueOrThrow({
-          where: { id },
-          include: this.include,
-        });
+        return this.findInvoiceOrThrow(tx, id);
       });
       return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
@@ -979,6 +1033,7 @@ export class InvoicesService {
           const dueDate = isoDateToDate(
             defaultDueDateFromIssued(todayInSofia(issuedAt)),
           );
+          const supplier = await supplierSnapshotData(tx);
 
           // Snapshot area_id from site if site is set and area still null (D29).
           let areaId = invoice.areaId;
@@ -1006,13 +1061,11 @@ export class InvoicesService {
               clientLegalRepresentative: client.legalRepresentative ?? "",
               clientEmail: client.email,
               clientPhone: client.phone,
+              ...supplier,
             },
           });
 
-          return tx.invoice.findUniqueOrThrow({
-            where: { id },
-            include: this.include,
-          });
+          return this.findInvoiceOrThrow(tx, id);
         },
         // 50 parallel issuers serialize on the counter row; need a long maxWait
         // so pool acquisition does not time out while earlier txs hold the lock.

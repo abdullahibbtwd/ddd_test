@@ -304,6 +304,7 @@ export class SchedulingService {
         endDate: sub.endDate ? dateToIsoDate(sub.endDate) : null,
         doneVisitDates: activeVisitDates,
         asOf,
+        today: todayInSofia(now),
       });
 
       const employees = employeesThisMonth(site.visits, first, last);

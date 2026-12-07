@@ -1,4 +1,5 @@
 import { ApiErrorSchema, ErrorCode, type ApiError } from "@ddcrm/shared";
+import { toast } from "sonner";
 import { queryClient } from "@/lib/query-client";
 
 /**
@@ -169,13 +170,24 @@ async function apiFetchInternal<T>(
   const data = await readBody(response);
 
   if (!response.ok) {
-    throw mapErrorResponse(response.status, data);
+    const error = mapErrorResponse(response.status, data);
+    notifyClientError(error.status, error.message);
+    throw error;
   }
 
   return { data, status: response.status, headers: response.headers } as T;
 }
 
 export default apiFetch;
+
+/** Red toast for validation failures the forms used to swallow. */
+function notifyClientError(status: number, message: string): void {
+  if (status !== 400 && status !== 422) return;
+  if (typeof document === "undefined") return;
+  const text = message.trim();
+  if (!text) return;
+  toast.error(text, { id: "api-error", duration: 8000 });
+}
 
 export type ErrorType<_Error> = ApiRequestError;
 export type BodyType<BodyData> = BodyData;

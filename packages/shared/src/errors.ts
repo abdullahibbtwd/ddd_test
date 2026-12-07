@@ -42,6 +42,8 @@ export const ErrorCode = {
   HANDOVER_IMMUTABLE: "HANDOVER_IMMUTABLE",
   /** 409 — handover already fully reversed (D27 second reversal). */
   HANDOVER_ALREADY_REVERSED: "HANDOVER_ALREADY_REVERSED",
+  /** 422 — handover amount is greater than the employee's cash balance. */
+  CASH_HANDOVER_EXCEEDS_BALANCE: "CASH_HANDOVER_EXCEEDS_BALANCE",
   /** 422 — line VAT rate is not one of 0 / 9 / 20. */
   INVALID_VAT_RATE: "INVALID_VAT_RATE",
   /** 409 — site already has a non-cancelled invoice for the billing month. */
@@ -153,6 +155,7 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.INVOICE_NOT_ISSUED,
   ErrorCode.HANDOVER_IMMUTABLE,
   ErrorCode.HANDOVER_ALREADY_REVERSED,
+  ErrorCode.CASH_HANDOVER_EXCEEDS_BALANCE,
   ErrorCode.INVALID_VAT_RATE,
   ErrorCode.SITE_ALREADY_INVOICED_FOR_MONTH,
   ErrorCode.REMINDER_INVOICE_NOT_OVERDUE,
