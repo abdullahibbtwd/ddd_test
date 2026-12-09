@@ -3,6 +3,7 @@ import {
   BatchCreateResultSchema,
   BatchIssueBodySchema,
   BatchIssueResultSchema,
+  CancelInvoiceBodySchema,
   CreateInvoiceBodySchema,
   CreditNoteCreateBodySchema,
   DebitNoteCreateBodySchema,
@@ -20,6 +21,7 @@ export class InvoiceListQueryDto extends createZodDto(InvoiceListQuerySchema) {}
 export class InvoiceItemDto extends createZodDto(InvoiceItemSchema) {}
 export class InvoicePageDto extends createZodDto(InvoicePageSchema) {}
 export class CreateInvoiceBodyDto extends createZodDto(CreateInvoiceBodySchema) {}
+export class CancelInvoiceBodyDto extends createZodDto(CancelInvoiceBodySchema) {}
 export class UpdateInvoiceDraftBodyDto extends createZodDto(
   UpdateInvoiceDraftBodySchema,
 ) {}

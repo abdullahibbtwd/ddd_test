@@ -1,7 +1,32 @@
 import { z } from "zod";
-import { normalizeClientName } from "./clients";
+import { collapseClientDisplayName, normalizeClientName } from "./clients";
 import { validateEik, validateVatNumber } from "./eik";
 import { normalizePhone } from "./phone";
+
+/**
+ * Clean messy client names from RamboBook imports by stripping trailing site
+ * counters and punctuation such as ". (18)", " (2)", " 11", " - 2022", etc.
+ */
+export function cleanClientName(raw: string): string {
+  const collapsed = collapseClientDisplayName(raw);
+  if (!collapsed) return "";
+  let cleaned = collapsed;
+  for (;;) {
+    const next = cleaned
+      // Trailing parenthesized counter e.g. ". (18)", " (2)", "(34)."
+      .replace(/[\s.,;:\-–—]*\(\s*\d+\s*\)[\s.,;:\-–—]*$/u, "")
+      // Trailing separator + digits e.g. " - 2022", "- 11", ", 5", ". 3"
+      .replace(/\s*[-–—,.;:]\s*\d+\s*$/u, "")
+      // Trailing standalone digits after whitespace e.g. " 11"
+      .replace(/\s+\d+\s*$/u, "")
+      // Trailing stray punctuation left behind
+      .replace(/[\s.,;:\-–—]+$/u, "")
+      .trim();
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  return cleaned.length > 0 ? cleaned : collapsed;
+}
 
 /** Seeded / canonical site type names used as mapping targets. */
 export const CANONICAL_SITE_TYPES = [

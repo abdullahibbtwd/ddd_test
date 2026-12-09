@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.0.0
  */
 import type { UpdateVisitBodyDtoEmployeesItem } from "./updateVisitBodyDtoEmployeesItem";
+import type { UpdateVisitBodyDtoPaymentMethod } from "./updateVisitBodyDtoPaymentMethod";
 import type { UpdateVisitBodyDtoTreatmentType } from "./updateVisitBodyDtoTreatmentType";
 
 export interface UpdateVisitBodyDto {
@@ -27,4 +28,7 @@ export interface UpdateVisitBodyDto {
    * @nullable
    */
   notes?: string | null;
+  /** @minimum 0.01 */
+  amountCollected?: number;
+  paymentMethod?: UpdateVisitBodyDtoPaymentMethod;
 }

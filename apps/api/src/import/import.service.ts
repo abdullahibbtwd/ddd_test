@@ -5,6 +5,7 @@ import {
   ImportResolution,
   ImportStatsSchema,
   SiteStatus,
+  cleanClientName,
   collapseClientDisplayName,
   collapseSiteDisplayName,
   createId,
@@ -336,7 +337,7 @@ export class ImportService {
           }
 
           const id = createId();
-          const displayName = collapseClientDisplayName(client.name);
+          const displayName = cleanClientName(client.name);
           await tx.client.create({
             data: {
               id,
@@ -427,6 +428,15 @@ export class ImportService {
             stats,
           },
         });
+
+        // Remove stale review rows from prior DRY_RUN batches so the review
+        // queue only reflects the committed batch (N1).
+        await tx.importReviewRow.deleteMany({
+          where: {
+            batchId: { not: batchId },
+            batch: { status: ImportBatchStatus.DRY_RUN },
+          },
+        });
       },
       { timeout: 120_000 },
     );
@@ -464,7 +474,16 @@ export class ImportService {
   }
 
   async listReview(): Promise<ImportReviewListResponse> {
-    const where = { resolution: ImportResolution.MANUAL_REQUIRED };
+    const hasCommitted =
+      (await this.prisma.importBatch.count({
+        where: { status: ImportBatchStatus.COMMITTED },
+      })) > 0;
+    const where: Prisma.ImportReviewRowWhereInput = {
+      resolution: ImportResolution.MANUAL_REQUIRED,
+      ...(hasCommitted
+        ? { batch: { status: ImportBatchStatus.COMMITTED } }
+        : { batch: { status: { not: ImportBatchStatus.ROLLED_BACK } } }),
+    };
     const [total, rows] = await Promise.all([
       this.prisma.importReviewRow.count({ where }),
       this.prisma.importReviewRow.findMany({
@@ -534,7 +553,7 @@ export class ImportService {
         if (existingByEik) {
           clientId = existingByEik.id;
         } else {
-          const displayName = collapseClientDisplayName(nameRaw);
+          const displayName = cleanClientName(nameRaw);
           const phoneResult = resolveImportPhone(
             rawString(raw, "phones", "phone"),
             rawString(raw, "notes"),

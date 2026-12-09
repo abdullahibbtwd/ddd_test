@@ -50,6 +50,14 @@
   "originalSummary": "Оригинална фактура",
   "linesExceedOriginal": "Сумата на ред не може да надвишава оригиналния ред.",
   "cancelledBanner": "Анулирана с кредитно известие № {{number}} от {{date}}.",
+  "cancel": "Анулирай",
+  "cancelTitle": "Анулиране на фактура?",
+  "cancelDescription": "Фактурата ще бъде маркирана като анулирана. Посочете причина за анулирането.",
+  "cancelConfirm": "Анулирай",
+  "cancelReasonLabel": "Причина за анулиране",
+  "cancelReasonRequired": "Въведете причина (поне 3 символа).",
+  "cancelledSuccess": "Фактурата е анулирана.",
+  "cancelledDirectBanner": "Анулирана: {{reason}}",
   "emailHistory": "История на имейлите",
   "emailHistoryEmpty": "Няма записи за имейли.",
   "emailPending": "В опашка",
@@ -97,6 +105,7 @@
     "ISSUED": "Издадена",
     "PAID": "Платена",
     "PARTIALLY_PAID": "Частично платена",
+    "CANCELLED": "Анулирана",
     "CANCELLED_BY_CREDIT_NOTE": "Анулирана (КИ)"
   },
   "documentType": {

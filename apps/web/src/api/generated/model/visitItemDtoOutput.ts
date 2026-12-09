@@ -7,6 +7,7 @@
  */
 import type { VisitItemDtoOutputEmployeesItem } from "./visitItemDtoOutputEmployeesItem";
 import type { VisitItemDtoOutputInvoice } from "./visitItemDtoOutputInvoice";
+import type { VisitItemDtoOutputPaymentMethod } from "./visitItemDtoOutputPaymentMethod";
 import type { VisitItemDtoOutputSite } from "./visitItemDtoOutputSite";
 import type { VisitItemDtoOutputStatus } from "./visitItemDtoOutputStatus";
 import type { VisitItemDtoOutputTreatmentType } from "./visitItemDtoOutputTreatmentType";
@@ -64,4 +65,16 @@ export interface VisitItemDtoOutput {
   canEmailServiceReport?: boolean;
   /** @nullable */
   clientEmail?: string | null;
+  /**
+   * @minimum 0.01
+   * @nullable
+   */
+  amountCollected?: number | null;
+  /** @nullable */
+  paymentMethod?: VisitItemDtoOutputPaymentMethod;
+  /**
+   * @nullable
+   * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+   */
+  paymentId?: string | null;
 }

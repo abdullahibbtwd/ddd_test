@@ -2,6 +2,7 @@ import {
   ImportEntityType,
   ImportIssue,
   ImportResolution,
+  cleanClientName,
   clientDedupeKey,
   collapseClientDisplayName,
   deriveVatFromRawEik,
@@ -159,7 +160,7 @@ export function buildImportPlan(
 
   // Pass 1 — unique firms → clients
   for (const row of firmsRows) {
-    const name = collapseClientDisplayName(row.firmName);
+    const name = cleanClientName(row.firmName);
     const eik = normalizeImportEik(row.eikRaw);
     const { usable, validChecksum } = isUsableImportEik(eik);
 
@@ -343,7 +344,7 @@ export function buildImportPlan(
     sites.push({
       clientKey,
       clientEik: eik,
-      name: collapseClientDisplayName(row.firmName),
+      name: cleanClientName(row.firmName),
       address,
       areaName,
       siteTypeName: sector.siteTypeName,

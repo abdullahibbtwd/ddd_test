@@ -23,6 +23,7 @@ import {
   BatchCreateResultDto,
   BatchIssueBodyDto,
   BatchIssueResultDto,
+  CancelInvoiceBodyDto,
   CreateInvoiceBodyDto,
   CreditNoteCreateBodyDto,
   DebitNoteCreateBodyDto,
@@ -208,5 +209,19 @@ export class InvoicesController {
     @Param("id", ParseUUIDPipe) id: string,
   ): Promise<InvoiceItemDto> {
     return this.invoicesService.issue(user, id);
+  }
+
+  @Can("update", "Invoice")
+  @HttpCode(200)
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @ApiBody({ type: CancelInvoiceBodyDto })
+  @ZodResponse({ type: InvoiceItemDto })
+  @Post(":id/cancel")
+  async cancel(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: CancelInvoiceBodyDto,
+  ): Promise<InvoiceItemDto> {
+    return this.invoicesService.cancel(user, id, body);
   }
 }

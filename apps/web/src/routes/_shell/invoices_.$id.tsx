@@ -1,12 +1,13 @@
-import { InvoiceStatus } from "@ddcrm/shared";
+import { computeInvoiceDisplayStatus, InvoiceStatus, Role } from "@ddcrm/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   getInvoicesControllerGetOneQueryKey,
   getInvoicesControllerListQueryKey,
+  useInvoicesControllerCancel,
   useInvoicesControllerGetOne,
   useInvoicesControllerIssue,
   useInvoicesControllerUpdate,
@@ -28,6 +29,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -48,10 +50,15 @@ export const Route = createFileRoute("/_shell/invoices_/$id")({
 
 function InvoiceDetailPage() {
   const { id } = Route.useParams();
+  const { user } = useRouteContext({ from: "/_shell" });
+  const canCancelInvoice = user?.role === Role.ADMIN || user?.role === Role.OFFICE;
   const { t } = useTranslation("invoices");
   const { t: te } = useTranslation("errors");
   const queryClient = useQueryClient();
   const [issueOpen, setIssueOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailTo, setEmailTo] = useState("");
   // D20: below 1000px only description + amount are shown; this reveals qty / unit / VAT.
@@ -69,11 +76,13 @@ function InvoiceDetailPage() {
   const invoice = detailQuery.data?.data;
   const updateMutation = useInvoicesControllerUpdate();
   const issueMutation = useInvoicesControllerIssue();
+  const cancelMutation = useInvoicesControllerCancel();
   const reminderMutation = useInvoicePaymentsControllerSendReminder();
 
   const issuedLike =
     !!invoice &&
     (invoice.status === InvoiceStatus.ISSUED ||
+      invoice.status === InvoiceStatus.CANCELLED ||
       invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE);
 
   const emailEventsQuery = useQuery({
@@ -156,6 +165,28 @@ function InvoiceDetailPage() {
     }
   }
 
+  async function handleCancelInvoice() {
+    const trimmed = cancelReason.trim();
+    if (trimmed.length < 3) {
+      setCancelError(t("cancelReasonRequired"));
+      return;
+    }
+    setCancelError(null);
+    try {
+      await cancelMutation.mutateAsync({ id, data: { reason: trimmed } });
+      setCancelOpen(false);
+      setCancelReason("");
+      await invalidate();
+      toast.success(t("cancelledSuccess"));
+    } catch (err) {
+      if (isApiRequestError(err)) {
+        toast.error(translateApiError(te, err.code));
+      } else {
+        toast.error(te("unknown"));
+      }
+    }
+  }
+
   async function handleSendEmail() {
     setEmailSending(true);
     try {
@@ -193,13 +224,23 @@ function InvoiceDetailPage() {
 
   const isLegalDocument =
     invoice.status === InvoiceStatus.ISSUED ||
+    invoice.status === InvoiceStatus.CANCELLED ||
     invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE;
 
   if (isLegalDocument) {
     const snapshot = invoice.snapshot;
     const issuedDate = invoice.issuedAt ? formatIsoDate(invoice.issuedAt.slice(0, 10)) : t("emDash");
+    const displayStatus = computeInvoiceDisplayStatus({
+      status: invoice.status,
+      grossAmount: invoice.grossAmount,
+      outstanding: invoice.outstanding ?? paymentsQuery.data?.data.outstanding,
+    });
     const statusVariant =
-      invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE ? "warn" : "ok";
+      displayStatus === "CANCELLED"
+        ? "bad"
+        : displayStatus === "CANCELLED_BY_CREDIT_NOTE" || displayStatus === "PARTIALLY_PAID"
+          ? "warn"
+          : "ok";
     const detailCell = showLineDetails ? "" : "max-[999px]:hidden";
 
     return (
@@ -208,12 +249,12 @@ function InvoiceDetailPage() {
           className="max-[999px]:flex-col max-[999px]:items-stretch [&>div:last-child]:max-[999px]:w-full"
           title={
             <span className="font-mono text-3xl tracking-tight">
-              {invoice.number ?? t("emDash")}
+              {invoice.number ?? t("draftLabel")}
             </span>
           }
           description={
-            <StatusBadge variant={statusVariant}>
-              {t(`status.${invoice.status}`)}
+            <StatusBadge variant={statusVariant} data-testid="invoice-detail-status">
+              {t(`status.${displayStatus}`)}
             </StatusBadge>
           }
           actions={
@@ -266,6 +307,21 @@ function InvoiceDetailPage() {
                       {t("debitNote")}
                     </Link>
                   </Button>
+                  {canCancelInvoice ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="text-bad-ink hover:bg-bad-bg hover:text-bad-ink"
+                      data-testid="invoice-cancel-open"
+                      onClick={() => {
+                        setCancelReason("");
+                        setCancelError(null);
+                        setCancelOpen(true);
+                      }}
+                    >
+                      {t("cancel")}
+                    </Button>
+                  ) : null}
                 </>
               ) : null}
               <Button asChild variant="secondary">
@@ -285,6 +341,15 @@ function InvoiceDetailPage() {
               date: formatIsoDate(invoice.creditNote.issuedAt.slice(0, 10)),
             })}
           </p>
+        ) : null}
+
+        {invoice.status === InvoiceStatus.CANCELLED ? (
+          <div
+            className="mb-4 rounded-lg border border-bad-ink/30 bg-bad-bg px-4 py-3 text-sm text-bad-ink"
+            data-testid="invoice-cancelled-direct-banner"
+          >
+            {t("cancelledDirectBanner", { reason: invoice.cancelReason ?? t("emDash") })}
+          </div>
         ) : null}
 
         {(issuedBanner || emailQueuedJob) && (
@@ -595,6 +660,37 @@ function InvoiceDetailPage() {
             {tp("reminderForce")}
           </label>
         </ConfirmDialog>
+
+        <ConfirmDialog
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
+          title={t("cancelTitle")}
+          description={t("cancelDescription")}
+          confirmLabel={t("cancelConfirm")}
+          destructive
+          loading={cancelMutation.isPending}
+          onConfirm={() => void handleCancelInvoice()}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="invoice-cancel-reason">{t("cancelReasonLabel")}</Label>
+            <Textarea
+              id="invoice-cancel-reason"
+              rows={3}
+              value={cancelReason}
+              aria-invalid={cancelError ? true : undefined}
+              onChange={(e) => {
+                setCancelReason(e.target.value);
+                if (cancelError) setCancelError(null);
+              }}
+              data-testid="invoice-cancel-reason"
+            />
+            {cancelError ? (
+              <p role="alert" className="text-xs text-bad-ink">
+                {cancelError}
+              </p>
+            ) : null}
+          </div>
+        </ConfirmDialog>
       </div>
     );
   }
@@ -635,15 +731,32 @@ function InvoiceDetailPage() {
         primaryLabel={t("saveDraft")}
         onSubmit={handleSave}
         secondaryAction={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setIssueOpen(true)}
-            disabled={issueMutation.isPending || invoice.lines.length === 0}
-            data-testid="invoice-issue-open"
-          >
-            {t("issue")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setIssueOpen(true)}
+              disabled={issueMutation.isPending || invoice.lines.length === 0}
+              data-testid="invoice-issue-open"
+            >
+              {t("issue")}
+            </Button>
+            {canCancelInvoice ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="text-bad-ink hover:bg-bad-bg hover:text-bad-ink"
+                data-testid="invoice-cancel-open"
+                onClick={() => {
+                  setCancelReason("");
+                  setCancelError(null);
+                  setCancelOpen(true);
+                }}
+              >
+                {t("cancel")}
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -656,6 +769,37 @@ function InvoiceDetailPage() {
         onConfirm={() => void handleIssue()}
         loading={issueMutation.isPending}
       />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={t("cancelTitle")}
+        description={t("cancelDescription")}
+        confirmLabel={t("cancelConfirm")}
+        destructive
+        loading={cancelMutation.isPending}
+        onConfirm={() => void handleCancelInvoice()}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="invoice-cancel-reason">{t("cancelReasonLabel")}</Label>
+          <Textarea
+            id="invoice-cancel-reason"
+            rows={3}
+            value={cancelReason}
+            aria-invalid={cancelError ? true : undefined}
+            onChange={(e) => {
+              setCancelReason(e.target.value);
+              if (cancelError) setCancelError(null);
+            }}
+            data-testid="invoice-cancel-reason"
+          />
+          {cancelError ? (
+            <p role="alert" className="text-xs text-bad-ink">
+              {cancelError}
+            </p>
+          ) : null}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

@@ -1,4 +1,9 @@
-import { DocumentType, InvoiceStatus } from "@ddcrm/shared";
+import {
+  computeInvoiceDisplayStatus,
+  DocumentType,
+  InvoiceStatus,
+  type InvoiceDisplayStatus,
+} from "@ddcrm/shared";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
@@ -78,38 +83,9 @@ function isoDateFromTimestamp(iso: string | null | undefined): string {
   return iso.slice(0, 10);
 }
 
-type DisplayStatus =
-  | "DRAFT"
-  | "ISSUED"
-  | "CANCELLED_BY_CREDIT_NOTE"
-  | "PAID"
-  | "PARTIALLY_PAID";
-
-function moneyCents(value: string): number {
-  const [whole = "0", frac = ""] = value.split(".");
-  const sign = whole.startsWith("-") ? -1 : 1;
-  const digits = whole.replace("-", "");
-  return sign * (Number(digits) * 100 + Number((frac + "00").slice(0, 2)));
-}
-
-/** DB status stays ISSUED. PAID / PARTIALLY_PAID are display-only. */
-function invoiceDisplayStatus(row: {
-  status: string;
-  grossAmount: string;
-  outstanding?: string | null;
-}): DisplayStatus {
-  if (row.status !== "ISSUED" || row.outstanding == null || row.outstanding === "") {
-    return row.status as DisplayStatus;
-  }
-  const outstanding = moneyCents(row.outstanding);
-  const gross = moneyCents(row.grossAmount);
-  if (outstanding <= 0) return "PAID";
-  if (outstanding < gross) return "PARTIALLY_PAID";
-  return "ISSUED";
-}
-
-function invoiceStatusVariant(display: DisplayStatus): "ok" | "warn" | "neutral" {
+function invoiceStatusVariant(display: InvoiceDisplayStatus): "ok" | "warn" | "bad" | "neutral" {
   if (display === "PAID" || display === "ISSUED") return "ok";
+  if (display === "CANCELLED") return "bad";
   if (display === "PARTIALLY_PAID" || display === "CANCELLED_BY_CREDIT_NOTE") return "warn";
   return "neutral";
 }
@@ -280,11 +256,10 @@ function InvoicesPage() {
             <TableBody>
               {items.map((row) => {
                 const dateIso =
-                  row.status === InvoiceStatus.ISSUED ||
-                  row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+                  row.issuedAt
                     ? isoDateFromTimestamp(row.issuedAt)
                     : isoDateFromTimestamp(row.createdAt);
-                const display = invoiceDisplayStatus(row);
+                const display = computeInvoiceDisplayStatus(row);
                 const statusVariant = invoiceStatusVariant(display);
                 return (
                   <Fragment key={row.id}>
@@ -353,11 +328,10 @@ function InvoicesPage() {
               <ul className="space-y-3">
                 {items.map((row) => {
                   const dateIso =
-                    row.status === InvoiceStatus.ISSUED ||
-                    row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+                    row.issuedAt
                       ? isoDateFromTimestamp(row.issuedAt)
                       : isoDateFromTimestamp(row.createdAt);
-                  const display = invoiceDisplayStatus(row);
+                  const display = computeInvoiceDisplayStatus(row);
                   const statusVariant = invoiceStatusVariant(display);
                   return (
                     <li key={row.id}>

@@ -51,7 +51,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { translateApiError } from "@/lib/error-message";
+import { extractValidationFieldErrors, translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
 import { assistCandidates, buildVisitEmployees, leadCandidates } from "@/lib/visit-team";
 import { VisitInvoiceActions } from "./-visit-invoice-actions";
@@ -150,6 +150,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
 
   const cancelled = visit?.status === VisitStatus.CANCELLED;
   const readOnly = cancelled;
+  const collectionLocked = readOnly || (mode === "edit" && visit?.amountCollected != null);
 
   const leadOptions = useMemo(
     () => leadCandidates(teamUsers, initialLegacyLeadId),
@@ -185,7 +186,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     if (canListUsers && !leadId) {
       next.employees = t("validation.leadRequired");
     }
-    if (mode === "create") {
+    if (!collectionLocked) {
       const collected = amountCollected.trim();
       const hasCollected = collected !== "";
       const hasMethod = paymentMethod !== "";
@@ -249,12 +250,22 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
                 }),
             employees: buildEmployees(),
             notes: notes.trim() || null,
+            ...(!collectionLocked && amountCollected.trim() !== "" && paymentMethod
+              ? {
+                  amountCollected: Number(amountCollected),
+                  paymentMethod,
+                }
+              : {}),
           },
         });
       }
       await invalidate();
       goBackToVisitsTab();
     } catch (err) {
+      const apiFieldErrors = extractValidationFieldErrors(err);
+      if (Object.keys(apiFieldErrors).length > 0) {
+        setFieldErrors((prev) => ({ ...prev, ...apiFieldErrors }));
+      }
       if (isApiRequestError(err)) {
         toast.error(translateApiError(te, err.code));
       } else {
@@ -505,48 +516,44 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
                 />
               </FormField>
 
-              {mode === "create" || visit?.amountCollected != null ? (
-                <>
-                  <FormField
-                    label={t("fields.amountCollected")}
-                    error={fieldErrors.amountCollected}
-                  >
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0.01"
-                      value={amountCollected}
-                      onChange={(e) => setAmountCollected(e.target.value)}
-                      className="num"
-                      readOnly={mode !== "create" || readOnly}
-                      disabled={mode !== "create" || readOnly}
-                      data-testid="visit-amount-collected"
-                    />
-                  </FormField>
-                  <FormField label={t("fields.paymentMethod")}>
-                    <Select
-                      value={paymentMethod || "none"}
-                      onValueChange={(v) =>
-                        setPaymentMethod(v === "none" ? "" : (v as PaymentRecordMethodT))
-                      }
-                      disabled={mode !== "create" || readOnly}
-                    >
-                      <SelectTrigger data-testid="visit-payment-method">
-                        <SelectValue placeholder={t("fields.paymentMethodNone")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t("fields.paymentMethodNone")}</SelectItem>
-                        {Object.values(PaymentRecordMethod).map((method) => (
-                          <SelectItem key={method} value={method}>
-                            {t(`methods.${method}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                </>
-              ) : null}
+              <FormField
+                label={t("fields.amountCollected")}
+                error={fieldErrors.amountCollected}
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  value={amountCollected}
+                  onChange={(e) => setAmountCollected(e.target.value)}
+                  className="num"
+                  readOnly={collectionLocked}
+                  disabled={collectionLocked}
+                  data-testid="visit-amount-collected"
+                />
+              </FormField>
+              <FormField label={t("fields.paymentMethod")} error={fieldErrors.paymentMethod}>
+                <Select
+                  value={paymentMethod || "none"}
+                  onValueChange={(v) =>
+                    setPaymentMethod(v === "none" ? "" : (v as PaymentRecordMethodT))
+                  }
+                  disabled={collectionLocked}
+                >
+                  <SelectTrigger data-testid="visit-payment-method">
+                    <SelectValue placeholder={t("fields.paymentMethodNone")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("fields.paymentMethodNone")}</SelectItem>
+                    {Object.values(PaymentRecordMethod).map((method) => (
+                      <SelectItem key={method} value={method}>
+                        {t(`methods.${method}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
 
               <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-surface-muted px-3 py-2.5">
                 <Checkbox

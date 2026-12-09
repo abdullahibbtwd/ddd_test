@@ -186,6 +186,7 @@ export class VisitInvoiceService {
         siteId,
         billingMonth,
         documentType: DocumentType.INVOICE,
+        status: { not: InvoiceStatus.CANCELLED },
       },
       select: { id: true },
     });

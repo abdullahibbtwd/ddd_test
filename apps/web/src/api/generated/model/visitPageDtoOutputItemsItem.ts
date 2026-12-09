@@ -7,6 +7,7 @@
  */
 import type { VisitPageDtoOutputItemsItemEmployeesItem } from "./visitPageDtoOutputItemsItemEmployeesItem";
 import type { VisitPageDtoOutputItemsItemInvoice } from "./visitPageDtoOutputItemsItemInvoice";
+import type { VisitPageDtoOutputItemsItemPaymentMethod } from "./visitPageDtoOutputItemsItemPaymentMethod";
 import type { VisitPageDtoOutputItemsItemSite } from "./visitPageDtoOutputItemsItemSite";
 import type { VisitPageDtoOutputItemsItemStatus } from "./visitPageDtoOutputItemsItemStatus";
 import type { VisitPageDtoOutputItemsItemTreatmentType } from "./visitPageDtoOutputItemsItemTreatmentType";
@@ -64,4 +65,16 @@ export type VisitPageDtoOutputItemsItem = {
   canEmailServiceReport?: boolean;
   /** @nullable */
   clientEmail?: string | null;
+  /**
+   * @minimum 0.01
+   * @nullable
+   */
+  amountCollected?: number | null;
+  /** @nullable */
+  paymentMethod?: VisitPageDtoOutputItemsItemPaymentMethod;
+  /**
+   * @nullable
+   * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+   */
+  paymentId?: string | null;
 };

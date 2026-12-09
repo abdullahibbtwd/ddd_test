@@ -15,17 +15,19 @@ import { runWithActorContextAsync } from "../src/audit/actor-context";
 import { loadEnvFiles } from "../src/config/load-env";
 import { parseEnv } from "../src/config/env.schema";
 import { ImportService } from "../src/import/import.service";
+import { geocodeMissingSites } from "../src/import/nominatim-geocoder";
 import { createAppPrisma } from "../src/prisma/create-prisma";
 import type { PrismaService } from "../src/prisma/prisma.service";
 
-type Mode = "dry-run" | "commit" | "rollback";
+type Mode = "dry-run" | "commit" | "rollback" | "geocode";
 
 function usage(): never {
   console.error(
     "Usage:\n" +
-      "  import-rambo --file <path.xlsx> --mode dry-run|commit\n" +
-      "  import-rambo --mode commit|rollback --batch <uuid>\n" +
-      "  import-rambo --file <path.xlsx> --mode commit   # dry-run then commit",
+      "  import-rambo --file <path.xlsx> --mode dry-run|commit [--skip-geocode]\n" +
+      "  import-rambo --mode commit|rollback --batch <uuid> [--skip-geocode]\n" +
+      "  import-rambo --mode geocode [--batch <uuid>]\n" +
+      "  import-rambo --file <path.xlsx> --mode commit   # dry-run then commit + geocode",
   );
   process.exit(1);
 }
@@ -34,10 +36,12 @@ function parseArgs(argv: string[]): {
   file: string | null;
   mode: Mode;
   batch: string | null;
+  skipGeocode: boolean;
 } {
   let file: string | null = null;
   let mode: Mode | null = null;
   let batch: string | null = null;
+  let skipGeocode = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -45,13 +49,20 @@ function parseArgs(argv: string[]): {
       file = argv[++i] ?? null;
     } else if (arg === "--mode") {
       const next = argv[++i];
-      if (next === "dry-run" || next === "commit" || next === "rollback") {
+      if (
+        next === "dry-run" ||
+        next === "commit" ||
+        next === "rollback" ||
+        next === "geocode"
+      ) {
         mode = next;
       } else {
         usage();
       }
     } else if (arg === "--batch") {
       batch = argv[++i] ?? null;
+    } else if (arg === "--skip-geocode") {
+      skipGeocode = true;
     } else if (arg === "--help" || arg === "-h") {
       usage();
     }
@@ -62,13 +73,13 @@ function parseArgs(argv: string[]): {
   if (mode === "rollback" && !batch) usage();
   if (mode === "commit" && !batch && !file) usage();
 
-  return { file, mode, batch };
+  return { file, mode, batch, skipGeocode };
 }
 
 async function main(): Promise<void> {
   loadEnvFiles();
   const env = parseEnv();
-  const { file, mode, batch } = parseArgs(process.argv.slice(2));
+  const { file, mode, batch, skipGeocode } = parseArgs(process.argv.slice(2));
 
   const prisma = createAppPrisma(env.DATABASE_URL);
   const imports = new ImportService(prisma as unknown as PrismaService);
@@ -101,6 +112,14 @@ async function main(): Promise<void> {
           return;
         }
 
+        if (mode === "geocode") {
+          const geo = await geocodeMissingSites(prisma, {
+            batchId: batch ?? undefined,
+          });
+          console.log("Geocode:", JSON.stringify(geo, null, 2));
+          return;
+        }
+
         // commit
         let batchId = batch;
         if (!batchId) {
@@ -117,6 +136,11 @@ async function main(): Promise<void> {
 
         const summary = await imports.commit(batchId);
         console.log(JSON.stringify(summary, null, 2));
+
+        if (!skipGeocode) {
+          const geo = await geocodeMissingSites(prisma, { batchId });
+          console.log("Geocode:", JSON.stringify(geo, null, 2));
+        }
       },
     );
   } finally {

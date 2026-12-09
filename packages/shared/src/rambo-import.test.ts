@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanClientName,
   clientDedupeKey,
   deriveVatFromRawEik,
   extractPhoneFromNotes,
@@ -122,5 +123,29 @@ describe("clientDedupeKey", () => {
     expect(clientDedupeKey(null, "Адолин ЕООД")).toBe(
       clientDedupeKey(null, "адолин оод"),
     );
+  });
+});
+
+describe("cleanClientName (N2)", () => {
+  it("strips parenthesized site counters and trailing punctuation", () => {
+    expect(cleanClientName("ДГ 146 Звездица. (2)")).toBe("ДГ 146 Звездица");
+    expect(cleanClientName("Кафе клуб Нели. (19)")).toBe("Кафе клуб Нели");
+    expect(cleanClientName("Домко ООД (34)")).toBe("Домко ООД");
+    expect(cleanClientName("Фирма. (18)")).toBe("Фирма");
+  });
+
+  it("strips trailing standalone numbers and dash-year suffixes", () => {
+    expect(cleanClientName("Ресторант Роза 11")).toBe("Ресторант Роза");
+    expect(cleanClientName("АБВ Кетъринг - 2022")).toBe("АБВ Кетъринг");
+    expect(cleanClientName("Магазин Надежда - 5")).toBe("Магазин Надежда");
+    expect(cleanClientName("ЕТ Персим - 62 Анатоли Младенов. (5)")).toBe(
+      "ЕТ Персим - 62 Анатоли Младенов",
+    );
+  });
+
+  it("preserves clean names and numbers in the middle or start of names", () => {
+    expect(cleanClientName("101 училище. (21)")).toBe("101 училище");
+    expect(cleanClientName("Фирма 2000 ЕООД")).toBe("Фирма 2000 ЕООД");
+    expect(cleanClientName("123")).toBe("123");
   });
 });

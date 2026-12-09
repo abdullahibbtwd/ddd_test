@@ -81,6 +81,7 @@ import { buildDuplicateUiState } from "./-clients-duplicates";
 import { SitesBulkSubscriptionDialog } from "./-sites-bulk-subscription-dialog";
 import { SitesSubscriptionPanel } from "./-sites-subscription-panel";
 import { SitesVisitsPanel } from "./-sites-visits-panel";
+import { extractValidationFieldErrors } from "@/lib/error-message";
 import { normalizePointsInput, parsePointsInput } from "@/lib/points-input";
 import { cn } from "@/lib/utils";
 
@@ -378,6 +379,10 @@ export function SitesPage() {
         setEikNoDetails(false);
         return;
       }
+      const apiFieldErrors = extractValidationFieldErrors(err);
+      if (Object.keys(apiFieldErrors).length > 0) {
+        setFieldErrors((prev) => ({ ...prev, ...apiFieldErrors }));
+      }
       toast.error(te(err.code, { defaultValue: err.message }));
       return;
     }
@@ -390,6 +395,12 @@ export function SitesPage() {
     if (!address.trim()) errors.address = t("validation.addressRequired");
     if (!formAreaId) errors.areaId = t("validation.areaRequired");
     if (!formTypeId) errors.typeId = t("validation.typeRequired");
+    if (floorArea.trim() !== "") {
+      const parsedFloor = Number(floorArea.replace(",", "."));
+      if (!Number.isFinite(parsedFloor) || parsedFloor < 0) {
+        errors.floorAreaM2 = t("validation.floorAreaInvalid");
+      }
+    }
     if (isCreate) {
       if (clientTab === "existing" && !clientId) errors.client = t("validation.clientRequired");
       if (clientTab === "new") {
@@ -1067,19 +1078,29 @@ export function SitesPage() {
                 disabled={readOnly}
               />
             </FormField>
-            <FormField label={t("drawer.contactPhone")}>
+            <FormField label={t("drawer.contactPhone")} error={fieldErrors.contactPhone}>
               <Input
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 disabled={readOnly}
               />
             </FormField>
-            <FormField label={t("drawer.floorArea")}>
+            <FormField label={t("drawer.floorArea")} error={fieldErrors.floorAreaM2}>
               <Input
                 value={floorArea}
-                onChange={(e) => setFloorArea(e.target.value)}
+                onChange={(e) => {
+                  setFloorArea(e.target.value);
+                  if (fieldErrors.floorAreaM2) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.floorAreaM2;
+                      return next;
+                    });
+                  }
+                }}
                 className="num"
                 disabled={readOnly}
+                data-testid="site-floor-area"
               />
             </FormField>
             {canManage ? (

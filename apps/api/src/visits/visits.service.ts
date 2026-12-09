@@ -655,6 +655,11 @@ export class VisitsService {
     const nextSubId =
       body.subscriptionId !== undefined ? body.subscriptionId : existing.subscriptionId;
 
+    const canRecordCollection =
+      body.amountCollected !== undefined &&
+      body.paymentMethod !== undefined &&
+      existing.amountCollected == null;
+
     try {
       const row = await this.prisma.transaction(async (tx) => {
         await tx.visit.update({
@@ -676,8 +681,36 @@ export class VisitsService {
               ? { subscriptionId: body.subscriptionId }
               : {}),
             ...(body.notes !== undefined ? { notes: body.notes } : {}),
+            ...(canRecordCollection
+              ? {
+                  amountCollected: body.amountCollected!.toFixed(2),
+                  paymentMethod: body.paymentMethod!,
+                }
+              : {}),
           },
         });
+
+        if (canRecordCollection) {
+          const leadSource = body.employees
+            ? body.employees.find((e) => e.role === EmployeeRoleOnVisit.LEAD)?.userId
+            : existing.employees.find((e) => e.roleOnVisit === EmployeeRoleOnVisit.LEAD)
+                ?.userId;
+          const collectorId = leadSource ?? user.id;
+          await tx.payment.create({
+            data: {
+              id: createId(),
+              invoiceId: null,
+              visitId: id,
+              amount: body.amountCollected!.toFixed(2),
+              method: body.paymentMethod!,
+              paidAt: isoDateToDate(nextDate),
+              collectedByUserId:
+                body.paymentMethod === PaymentRecordMethod.CASH ? collectorId : null,
+              notes: null,
+              createdById: user.id,
+            },
+          });
+        }
 
         if (body.employees) {
           await tx.visitEmployee.deleteMany({ where: { visitId: id } });

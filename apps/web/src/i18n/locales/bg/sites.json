@@ -100,7 +100,8 @@
     "clientRequired": "Изберете или създайте клиент.",
     "eikRequired": "ЕИК е задължителен за фирми.",
     "eikInvalid": "Невалиден ЕИК.",
-    "phoneInvalid": "Невалиден телефон."
+    "phoneInvalid": "Невалиден телефон.",
+    "floorAreaInvalid": "Квадратурата трябва да е положително число."
   },
   "confirm": {
     "terminateTitle": "Прекратяване на обект?",

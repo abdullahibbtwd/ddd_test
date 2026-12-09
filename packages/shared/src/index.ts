@@ -136,9 +136,11 @@ export {
   DocumentTypeSchema,
   canTransitionInvoiceStatus,
   assertInvoiceStatusTransition,
+  computeInvoiceDisplayStatus,
 } from "./invoice-status";
 export type {
   InvoiceStatus as InvoiceStatusType,
+  InvoiceDisplayStatus,
   DocumentType as DocumentTypeType,
   InvoiceStatusTransitionOpts,
 } from "./invoice-status";
@@ -241,6 +243,7 @@ export {
   CreateInvoiceBodySchema,
   UpdateInvoiceDraftBodySchema,
   IssueInvoiceBodySchema,
+  CancelInvoiceBodySchema,
   CreditNoteCreateBodySchema,
   DebitNoteCreateBodySchema,
   EmailSendBodySchema,
@@ -273,6 +276,7 @@ export type {
   CreateInvoiceBody,
   UpdateInvoiceDraftBody,
   IssueInvoiceBody,
+  CancelInvoiceBody,
   CreditNoteCreateBody,
   DebitNoteCreateBody,
   EmailSendBody,
@@ -861,6 +865,7 @@ export {
   ResolveImportReviewBodySchema,
   ResolveImportReviewResponseSchema,
   normalizeImportEik,
+  cleanClientName,
   deriveVatFromRawEik,
   extractPhoneFromNotes,
   splitAreas,

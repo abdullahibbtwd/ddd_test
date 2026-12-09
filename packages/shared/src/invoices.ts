@@ -151,6 +151,9 @@ export const InvoiceItemSchema = z.object({
   visits: z.array(InvoiceVisitSummarySchema),
   referencesInvoiceId: z.uuid().nullable().optional(),
   creditNoteReason: z.string().nullable().optional(),
+  cancelReason: z.string().nullable().optional(),
+  cancelledAt: z.string().datetime().nullable().optional(),
+  cancelledBy: z.uuid().nullable().optional(),
   billingMonth: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -311,6 +314,13 @@ const reasonOptional = z
   .transform((value) => (value === "" ? null : value))
   .nullable()
   .optional();
+
+/** Direct invoice cancellation (M6): requires a reason (>= 3 chars). */
+export const CancelInvoiceBodySchema = z.object({
+  reason: reasonRequired,
+});
+
+export type CancelInvoiceBody = z.infer<typeof CancelInvoiceBodySchema>;
 
 /**
  * Credit note: references an issued invoice; reason required (≥ 3 chars).

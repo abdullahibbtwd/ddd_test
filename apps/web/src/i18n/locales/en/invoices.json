@@ -50,6 +50,14 @@
   "originalSummary": "Original invoice",
   "linesExceedOriginal": "The line amount cannot exceed the original line.",
   "cancelledBanner": "Cancelled by credit note No. {{number}} dated {{date}}.",
+  "cancel": "Cancel",
+  "cancelTitle": "Cancel invoice?",
+  "cancelDescription": "The invoice will be marked as cancelled. Provide a reason for cancellation.",
+  "cancelConfirm": "Cancel invoice",
+  "cancelReasonLabel": "Cancellation reason",
+  "cancelReasonRequired": "Enter a reason (at least 3 characters).",
+  "cancelledSuccess": "Invoice cancelled.",
+  "cancelledDirectBanner": "Cancelled: {{reason}}",
   "emailHistory": "Email history",
   "emailHistoryEmpty": "No email records.",
   "emailPending": "Queued",
@@ -97,6 +105,7 @@
     "ISSUED": "Issued",
     "PAID": "Paid",
     "PARTIALLY_PAID": "Partially paid",
+    "CANCELLED": "Cancelled",
     "CANCELLED_BY_CREDIT_NOTE": "Cancelled (CN)"
   },
   "documentType": {

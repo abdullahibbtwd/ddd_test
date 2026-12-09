@@ -72,6 +72,7 @@ enum VisitStatus {
 enum InvoiceStatus {
   DRAFT
   ISSUED
+  CANCELLED
   CANCELLED_BY_CREDIT_NOTE
 }
 
@@ -178,6 +179,7 @@ model User {
   visitEmployees     VisitEmployee[]
   invoicesCreated    Invoice[]         @relation("InvoiceCreatedBy")
   invoicesIssued     Invoice[]         @relation("InvoiceIssuedBy")
+  invoicesCancelled  Invoice[]         @relation("InvoiceCancelledBy")
   paymentsCollected  Payment[]         @relation("PaymentCollectedBy")
   paymentsCreated    Payment[]         @relation("PaymentCreatedBy")
   handoversEmployee  CashHandover[]    @relation("HandoverEmployee")
@@ -474,6 +476,9 @@ model Invoice {
   notes                     String?
   referencesInvoiceId       String?        @map("references_invoice_id") @db.Uuid
   creditNoteReason          String?        @map("credit_note_reason")
+  cancelReason              String?        @map("cancel_reason")
+  cancelledAt               DateTime?      @map("cancelled_at") @db.Timestamptz
+  cancelledById             String?        @map("cancelled_by") @db.Uuid
   billingMonth              DateTime?      @map("billing_month") @db.Date
   siteId                    String?        @map("site_id") @db.Uuid
   /// Snapshot of site.area_id at create/issue (D29); not updated on site move.
@@ -489,6 +494,7 @@ model Invoice {
   client             Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   createdBy          User          @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   issuedBy           User?         @relation("InvoiceIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  cancelledBy        User?         @relation("InvoiceCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
   site               Site?         @relation(fields: [siteId], references: [id], onDelete: Restrict)
   area               Area?         @relation(fields: [areaId], references: [id], onDelete: Restrict)
   referencesInvoice  Invoice?      @relation("InvoiceCreditDebitRefs", fields: [referencesInvoiceId], references: [id], onDelete: Restrict)

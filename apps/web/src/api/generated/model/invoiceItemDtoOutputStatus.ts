@@ -12,5 +12,6 @@ export type InvoiceItemDtoOutputStatus =
 export const InvoiceItemDtoOutputStatus = {
   DRAFT: "DRAFT",
   ISSUED: "ISSUED",
+  CANCELLED: "CANCELLED",
   CANCELLED_BY_CREDIT_NOTE: "CANCELLED_BY_CREDIT_NOTE",
 } as const;

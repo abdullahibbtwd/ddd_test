@@ -21,7 +21,6 @@ export type InvoicePageDtoOutputItemsItem = {
   clientName: string;
   currency: string;
   grossAmount: string;
-  /** Outstanding for issued invoices. Display status is derived from this. */
   outstanding?: string;
   /**
    * @nullable

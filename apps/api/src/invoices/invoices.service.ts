@@ -15,6 +15,7 @@ import {
   issueDataComplete,
   monthOf,
   todayInSofia,
+  type CancelInvoiceBody,
   type CreateInvoiceBody,
   type InvoiceItem,
   type InvoiceLineInput,
@@ -97,6 +98,9 @@ type InvoiceRow = {
   notes: string | null;
   referencesInvoiceId: string | null;
   creditNoteReason: string | null;
+  cancelReason: string | null;
+  cancelledAt: Date | null;
+  cancelledById: string | null;
   billingMonth: Date | null;
   siteId: string | null;
   areaId: string | null;
@@ -133,7 +137,8 @@ type VisitForLine = {
   id: string;
   treatmentType: PrismaServiceType;
   chargedAmount: Decimal;
-  site: { name: string };
+  siteId: string;
+  site: { name: string; areaId: string };
 };
 
 function moneyString(value: Decimal | number | string, scale: 2 | 3 = 2): string {
@@ -218,20 +223,26 @@ export class InvoicesService {
     db: Pick<PrismaService, "invoice"> | Prisma.TransactionClient,
     id: string,
   ): Promise<InvoiceRow | null> {
-    return db.invoice.findUnique({
+    const delegate = db.invoice as unknown as {
+      findUnique: (args: { where: { id: string }; include: unknown }) => Promise<InvoiceRow | null>;
+    };
+    return delegate.findUnique({
       where: { id },
       include: this.include,
-    } as never) as Promise<InvoiceRow | null>;
+    });
   }
 
   private findInvoiceOrThrow(
     db: Pick<PrismaService, "invoice"> | Prisma.TransactionClient,
     id: string,
   ): Promise<InvoiceRow> {
-    return db.invoice.findUniqueOrThrow({
+    const delegate = db.invoice as unknown as {
+      findUniqueOrThrow: (args: { where: { id: string }; include: unknown }) => Promise<InvoiceRow>;
+    };
+    return delegate.findUniqueOrThrow({
       where: { id },
       include: this.include,
-    } as never) as Promise<InvoiceRow>;
+    });
   }
 
   /**
@@ -241,7 +252,8 @@ export class InvoicesService {
   private toItem(row: InvoiceRow, paymentsTotal = "0.00"): InvoiceItem {
     const hasSnapshot =
       row.status === InvoiceStatus.ISSUED ||
-      row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE;
+      row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE ||
+      (row.status === InvoiceStatus.CANCELLED && row.number !== null);
     const credits = (row.referencedBy ?? []).filter(
       (r) => r.documentType === DocumentType.CREDIT_NOTE,
     );
@@ -262,7 +274,11 @@ export class InvoicesService {
           ) ?? credits[0])
         : undefined;
     let outstanding: string | undefined;
-    if (hasSnapshot && row.documentType === DocumentType.INVOICE) {
+    if (
+      hasSnapshot &&
+      row.documentType === DocumentType.INVOICE &&
+      row.status !== InvoiceStatus.CANCELLED
+    ) {
       const creditsTotal = credits.reduce(
         (acc, r) => addMoney(acc, moneyString(r.grossAmount)),
         "0.00",
@@ -338,6 +354,9 @@ export class InvoicesService {
       })),
       referencesInvoiceId: row.referencesInvoiceId,
       creditNoteReason: row.creditNoteReason,
+      cancelReason: row.cancelReason,
+      cancelledAt: row.cancelledAt?.toISOString() ?? null,
+      cancelledBy: row.cancelledById,
       billingMonth: row.billingMonth ? dateToIsoDate(row.billingMonth) : null,
       siteId: row.siteId,
       areaId: row.areaId,
@@ -512,7 +531,8 @@ export class InvoicesService {
         status: true,
         treatmentType: true,
         chargedAmount: true,
-        site: { select: { name: true, clientId: true } },
+        siteId: true,
+        site: { select: { name: true, clientId: true, areaId: true } },
         invoiceLinks: {
           where: excludeInvoiceId ? { invoiceId: { not: excludeInvoiceId } } : undefined,
           select: { invoiceId: true },
@@ -549,7 +569,8 @@ export class InvoicesService {
         id: v.id,
         treatmentType: v.treatmentType,
         chargedAmount: v.chargedAmount,
-        site: { name: v.site.name },
+        siteId: v.siteId,
+        site: { name: v.site.name, areaId: v.site.areaId },
       };
     });
   }
@@ -665,13 +686,15 @@ export class InvoicesService {
         clientId: row.clientId,
         clientName:
           row.status === InvoiceStatus.ISSUED ||
-          row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+          row.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE ||
+          (row.status === InvoiceStatus.CANCELLED && row.number !== null)
             ? (row.clientLegalName ?? row.client.name)
             : row.client.name,
         currency: row.currency,
         grossAmount: moneyString(row.grossAmount),
         ...(row.documentType === DocumentType.INVOICE &&
-        row.status !== InvoiceStatus.DRAFT
+        row.status !== InvoiceStatus.DRAFT &&
+        row.status !== InvoiceStatus.CANCELLED
           ? {
               outstanding: computeOutstandingV2({
                 gross: moneyString(row.grossAmount),
@@ -766,6 +789,7 @@ export class InvoicesService {
           siteId,
           billingMonth,
           documentType: DocumentType.INVOICE,
+          status: { not: InvoiceStatus.CANCELLED },
         },
         select: { id: true, number: true, status: true },
       });
@@ -882,12 +906,23 @@ export class InvoicesService {
     }
 
     try {
+      const derivedVisitSite =
+        replaceVisits && !existing.siteId && visitsForWrite && visitsForWrite.length > 0
+          ? visitsForWrite[0]!
+          : null;
+
       const row = await this.prisma.transaction(async (tx) => {
         await tx.invoice.update({
           where: { id },
           data: {
             ...(body.clientId ? { clientId: body.clientId } : {}),
             ...(body.notes !== undefined ? { notes: body.notes } : {}),
+            ...(derivedVisitSite
+              ? {
+                  siteId: derivedVisitSite.siteId,
+                  areaId: derivedVisitSite.site.areaId,
+                }
+              : {}),
           },
         });
 
@@ -1011,6 +1046,17 @@ export class InvoicesService {
                   phone: true,
                 },
               },
+              visits: {
+                take: 1,
+                include: {
+                  visit: {
+                    select: {
+                      siteId: true,
+                      site: { select: { areaId: true } },
+                    },
+                  },
+                },
+              },
             },
           });
 
@@ -1035,11 +1081,17 @@ export class InvoicesService {
           );
           const supplier = await supplierSnapshotData(tx);
 
-          // Snapshot area_id from site if site is set and area still null (D29).
+          // Populate site_id + area_id from linked visit if still null (N4 / D29).
+          let siteId = invoice.siteId;
           let areaId = invoice.areaId;
-          if (invoice.siteId && !areaId) {
+          if (!siteId && invoice.visits.length > 0) {
+            const firstVisit = invoice.visits[0]!.visit;
+            siteId = firstVisit.siteId;
+            areaId = areaId ?? firstVisit.site.areaId;
+          }
+          if (siteId && !areaId) {
             const site = await tx.site.findUnique({
-              where: { id: invoice.siteId },
+              where: { id: siteId },
               select: { areaId: true },
             });
             areaId = site?.areaId ?? null;
@@ -1053,6 +1105,7 @@ export class InvoicesService {
               issuedAt,
               issuedById: user.id,
               dueDate,
+              siteId,
               areaId,
               clientLegalName: client.name,
               clientEik: client.eik ?? "",
@@ -1071,6 +1124,60 @@ export class InvoicesService {
         // so pool acquisition does not time out while earlier txs hold the lock.
         { timeout: 120_000, maxWait: 120_000 },
       );
+      return this.toItemWithOutstanding(row as unknown as InvoiceRow);
+    } catch (error) {
+      this.mapWriteError(error);
+    }
+  }
+
+  /**
+   * Direct invoice cancellation (M6): ADMIN/OFFICE only, requires a reason.
+   * Transitions DRAFT or ISSUED → CANCELLED and records reason / timestamp / actor.
+   */
+  async cancel(
+    user: AuthRequestUser,
+    id: string,
+    body: CancelInvoiceBody,
+  ): Promise<InvoiceItem> {
+    this.assertCan(user, "update");
+
+    const reason = body.reason.trim();
+    if (reason.length < 3) {
+      throw new AppException(
+        ErrorCode.VALIDATION_FAILED,
+        "Cancellation reason must be at least 3 characters",
+        [{ path: "reason", message: "Cancellation reason must be at least 3 characters" }],
+      );
+    }
+
+    try {
+      const row = await this.prisma.transaction(async (tx) => {
+        const locked = await lockInvoiceForUpdate(tx, id);
+        if (!locked) {
+          throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
+        }
+        if (
+          locked.status === InvoiceStatus.CANCELLED ||
+          locked.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+        ) {
+          throw new AppException(
+            ErrorCode.CONFLICT,
+            "Invoice is already cancelled",
+          );
+        }
+
+        await tx.invoice.update({
+          where: { id },
+          data: {
+            status: InvoiceStatus.CANCELLED,
+            cancelReason: reason,
+            cancelledAt: new Date(),
+            cancelledById: user.id,
+          },
+        });
+
+        return this.findInvoiceOrThrow(tx, id);
+      });
       return this.toItemWithOutstanding(row as unknown as InvoiceRow);
     } catch (error) {
       this.mapWriteError(error);

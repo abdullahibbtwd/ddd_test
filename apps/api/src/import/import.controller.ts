@@ -8,7 +8,7 @@ import {
   Req,
   Res,
 } from "@nestjs/common";
-import { ApiConsumes, ApiTags } from "@nestjs/swagger";
+import { ApiConsumes, ApiParam, ApiTags } from "@nestjs/swagger";
 import { ErrorCode } from "@ddcrm/shared";
 import "@fastify/multipart";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -58,6 +58,7 @@ export class ImportController {
   }
 
   @Can("manage", "Setting")
+  @ApiParam({ name: "batchId", type: String, format: "uuid" })
   @ZodResponse({ type: ImportBatchSummaryDto })
   @Get(":batchId")
   async getSummary(@Param("batchId") batchId: string): Promise<ImportBatchSummaryDto> {
@@ -65,6 +66,7 @@ export class ImportController {
   }
 
   @Can("manage", "Setting")
+  @ApiParam({ name: "batchId", type: String, format: "uuid" })
   @Get(":batchId/review.csv")
   @Header("Content-Type", "text/csv; charset=utf-8")
   async reviewCsv(
@@ -82,6 +84,7 @@ export class ImportController {
   }
 
   @Can("manage", "Setting")
+  @ApiParam({ name: "batchId", type: String, format: "uuid" })
   @ZodResponse({ type: ImportBatchSummaryDto })
   @Post(":batchId/commit")
   async commit(@Param("batchId") batchId: string): Promise<ImportBatchSummaryDto> {
@@ -89,6 +92,7 @@ export class ImportController {
   }
 
   @Can("manage", "Setting")
+  @ApiParam({ name: "batchId", type: String, format: "uuid" })
   @ZodResponse({ type: ImportBatchSummaryDto })
   @Post(":batchId/rollback")
   async rollback(@Param("batchId") batchId: string): Promise<ImportBatchSummaryDto> {

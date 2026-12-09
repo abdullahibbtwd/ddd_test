@@ -152,9 +152,11 @@ async function apiFetchInternal<T>(
     });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
+    const message = cause instanceof Error ? cause.message : "Network error";
+    notifyClientError(0, message);
     throw new ApiRequestError(0, {
       code: ErrorCode.INTERNAL,
-      message: cause instanceof Error ? cause.message : "Network error",
+      message,
     });
   }
 
@@ -180,12 +182,11 @@ async function apiFetchInternal<T>(
 
 export default apiFetch;
 
-/** Red toast for validation failures the forms used to swallow. */
+/** Red toast for all API and network failures (M1). */
 function notifyClientError(status: number, message: string): void {
-  if (status !== 400 && status !== 422) return;
+  if (status === 401) return;
   if (typeof document === "undefined") return;
-  const text = message.trim();
-  if (!text) return;
+  const text = message.trim() || (status > 0 ? `HTTP ${status}` : "Network error");
   toast.error(text, { id: "api-error", duration: 8000 });
 }
 

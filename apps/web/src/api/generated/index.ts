@@ -10,6 +10,7 @@ export * from "./food-records/food-records";
 export * from "./food-schedules/food-schedules";
 export * from "./health/health";
 export * from "./health-certificates/health-certificates";
+export * from "./import/import";
 export * from "./invoices/invoices";
 export * from "./monitoring/monitoring";
 export * from "./notifications/notifications";

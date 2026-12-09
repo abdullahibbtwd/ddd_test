@@ -100,7 +100,8 @@
     "clientRequired": "Select or create a client.",
     "eikRequired": "Company ID is required for companies.",
     "eikInvalid": "Invalid company ID.",
-    "phoneInvalid": "Invalid phone number."
+    "phoneInvalid": "Invalid phone number.",
+    "floorAreaInvalid": "Floor area must be a non-negative number."
   },
   "confirm": {
     "terminateTitle": "Terminate site?",
