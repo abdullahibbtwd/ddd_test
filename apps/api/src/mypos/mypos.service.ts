@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   compareMoney,
   createId,
@@ -25,6 +26,12 @@ import { PayTokenService } from "./pay-token.service";
 const WEBHOOK_ACTOR_LABEL = "webhook:mypos";
 /** myPOS caps OrderID at 80 characters. */
 const ORDER_ID_MAX = 80;
+const ORDER_SUFFIX_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** 8 unambiguous characters (~40 bits): unique enough per checkout attempt. */
+function newOrderSuffix(): string {
+  return Array.from(randomBytes(8), (b) => ORDER_SUFFIX_ALPHABET[b % 32]).join("");
+}
 
 function money(value: { toString(): string } | number | string): string {
   return Number(value).toFixed(2);
@@ -171,14 +178,12 @@ export class MyposService {
         throw new AppException(ErrorCode.INVOICE_ALREADY_PAID, "Invoice is already paid");
       }
 
-      // myPOS rejects an OrderID that was already paid. The first link uses the
-      // plain invoice number; if an earlier link was paid (partial payment) and a
-      // balance remains, later links get a "-<n>" suffix so they stay payable.
-      const paidLinks = await tx.paymentLink.count({
-        where: { invoiceId, paidAt: { not: null } },
-      });
-      const orderId =
-        paidLinks === 0 ? invoice.number : `${invoice.number}-${paidLinks + 1}`;
+      // myPOS rejects an OrderID it has seen before (E_INVALID_PARAMS: order_id,
+      // duplicate value). The sandbox store is shared by every developer and a
+      // customer can retry or pay in several parts, so every checkout attempt
+      // gets its own OrderID: "<invoice number>-<random>". The webhook finds the
+      // invoice through payment_links.order_id.
+      const orderId = `${invoice.number}-${newOrderSuffix()}`;
       if (orderId.length > ORDER_ID_MAX) {
         throw new AppException(
           ErrorCode.CONFLICT,

@@ -36,7 +36,7 @@ Key facts:
 - **Payment receipt.** When the webhook records a payment, the client gets a «Плащането е получено» e-mail (amount, date, myPOS reference, and either «платена изцяло» or the remaining balance), sent to the invoice's client e-mail. It is queued after the payment is committed with job id `payment-receipt-<IPC_Trnref>`, so myPOS retries never send it twice. It is best effort: a missing client e-mail or a dead queue is only logged and never changes the `200 OK` answer. It is not listed in the invoice's e-mail history.
 - **Public endpoints** (not in OpenAPI, rate limited, no origin check on the return routes because myPOS returns the browser with a cross-site `POST`): `GET /api/pay/:token`, `POST /api/pay/:token/checkout`, `POST|GET /api/pay/:token/return/:result`.
 - **Amount** = outstanding balance = gross − payments − credit notes + debit notes, computed under an invoice row lock.
-- **OrderID** = the invoice number. myPOS rejects an OrderID that was already **paid**. So if a link was paid (e.g. partially) and a balance remains, the next link uses `<number>-2`, `-3`, … The webhook resolves orders through `payment_links.order_id`, so suffixed ids work. Regenerating an _unpaid_ link keeps the same OrderID.
+- **OrderID** = `<invoice number>-<8 random characters>`, new for **every** checkout attempt (e.g. `0000000007-K3F9QZ2M`). myPOS rejects an OrderID it has already seen (`E_INVALID_PARAMS: order_id: Duplicate value`), and the public sandbox store is shared by every developer, so a plain invoice number collides across environments and retries. The webhook resolves the invoice through `payment_links.order_id`; whichever unpaid link the customer pays is the one that is recorded.
 - **Payment** is a normal `payments` row: `method = CARD`, `created_by` = the user who generated the link, `notes` = `myPOS online payment (order …, ref <IPC_Trnref>)`. It follows all existing rules (insert-only, no overpay, outstanding recomputed).
 - **Idempotency:** `payment_links.mypos_trnref` (`IPC_Trnref`) is unique. myPOS retries answer `200 OK` without a second payment.
 - **Audit:** webhook writes are recorded as `source=api`, `actor_label=webhook:mypos` (no user).
@@ -108,7 +108,7 @@ MYPOS_NOTIFY_URL=https://<your-tunnel>.ngrok.app/api/mypos/webhook
 Rules that bite:
 
 - **The webhook must be public HTTPS, no port.** `localhost` can't receive it: start a tunnel (`ngrok http 3000`, or your deployed preview) and set `MYPOS_NOTIFY_URL`. Without a working notify URL the payment succeeds at myPOS but is rolled back / never recorded.
-- Each test needs a **fresh invoice** (OrderID = invoice number; a paid OrderID can't be reused). Issue a new invoice per attempt.
+- Each test needs a **fresh invoice** (any invoice works: every attempt uses a new OrderID).
 - 3D Secure is **not** performed in the sandbox; it is in production.
 - Use myPOS test cards (Test Cards page). Some real cards are declined by the sandbox.
 - A sandbox run proves the signed form is accepted and the notification arrives; the exact notification field set is myPOS's, so do one real sandbox payment before going live.
@@ -122,7 +122,7 @@ CI never calls myPOS.
 | Test | What it covers |
 |---|---|
 | `apps/api/test/mypos.spec.ts` | SDK **mocked**: not-configured / bad pack → 503, URL override, sandbox flag, webhook field order, rollback / status ignore, missing ref. No DB. |
-| `apps/api/test/mypos-db.spec.ts` | Real Postgres (Testcontainers) + the real SDK **offline** with a throw-away RSA pair standing in for myPOS: pay-page token / public checkout / return redirects, e-mail button on/off, signed form verifies, roles, draft 409, paid 422, webhook 200/idempotent/400/404/409/422, partial payments + OrderID suffix, audit actor. |
+| `apps/api/test/mypos-db.spec.ts` | Real Postgres (Testcontainers) + the real SDK **offline** with a throw-away RSA pair standing in for myPOS: pay-page token / public checkout / return redirects, e-mail button on/off, signed form verifies, roles, draft 409, paid 422, webhook 200/idempotent/400/404/409/422, partial payments + a fresh OrderID per attempt, audit actor. |
 | `apps/api/test/env.spec.ts` | optional / empty `MYPOS_*`. |
 | `apps/web/src/routes/_shell/__tests__/invoice-payment-link.test.tsx` | dialog shows amount + client e-mail, pay-link panel (copy / open), errors, paid transition announced once. |
 | `apps/web/src/routes/__tests__/pay-page.test.tsx` | public pay page: amount, checkout form submit, paid / unavailable / processing / cancelled / invalid link. |

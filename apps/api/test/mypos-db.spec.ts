@@ -63,6 +63,8 @@ function verifyFormSignature(fields: Record<string, string>): boolean {
   return verifier.verify(publicKey, Signature!, "base64");
 }
 
+const orderIdPattern = (number: string) => new RegExp(`^${number}-[A-Z2-9]{8}$`);
+
 function notifyBody(
   orderId: string,
   amount: string,
@@ -201,6 +203,15 @@ describe("myPOS payment links (Task 32)", () => {
     return { id: body.id, number: body.number as string | null };
   }
 
+  /** OrderID of the newest checkout generated for an invoice. */
+  async function orderOf(invoiceId: string): Promise<string> {
+    const row = await ctx.db.prisma.paymentLink.findFirstOrThrow({
+      where: { invoiceId },
+      orderBy: { createdAt: "desc" },
+      select: { orderId: true },
+    });
+    return row.orderId;
+  }
   const link = (id: string, headers: Record<string, string> = asOffice()) =>
     ctx.inject({
       method: "POST",
@@ -231,7 +242,7 @@ describe("myPOS payment links (Task 32)", () => {
     });
   }
 
-  it("generates a signed form for the outstanding balance (OrderID = invoice number)", async () => {
+  it("generates a signed form for the outstanding balance (OrderID = invoice number + unique suffix)", async () => {
     const inv = await createInvoice();
     const res = await link(inv.id);
     expect(res.statusCode).toBe(201);
@@ -244,7 +255,7 @@ describe("myPOS payment links (Task 32)", () => {
     expect(body.checkoutUrl).toBe(CHECKOUT_URL);
     expect(body.amount).toBe("120.00");
     expect(body.invoiceNumber).toBe(inv.number);
-    expect(body.fields.OrderID).toBe(inv.number);
+    expect(body.fields.OrderID).toMatch(orderIdPattern(inv.number!));
     expect(body.fields.IPCmethod).toBe("IPCPurchase");
     expect(body.fields.SID).toBe("000000000000010");
     expect(Number(body.fields.Amount)).toBe(120);
@@ -523,7 +534,8 @@ describe("myPOS payment links (Task 32)", () => {
     const paid = await createInvoice();
     await link(paid.id);
     expect(
-      (await webhook(notifyBody(paid.number!, "120.00", "TRN-MAIL-1"))).statusCode,
+      (await webhook(notifyBody(await orderOf(paid.id), "120.00", "TRN-MAIL-1")))
+        .statusCode,
     ).toBe(200);
     const m2 = await sendInvoiceEmail(paid.id, true);
     expect(m2.html).not.toContain("Плати онлайн");
@@ -581,7 +593,7 @@ describe("myPOS payment links (Task 32)", () => {
     const inv = await createInvoice();
     await link(inv.id);
 
-    const body = notifyBody(inv.number!, "120.00", "TRN-0001");
+    const body = notifyBody(await orderOf(inv.id), "120.00", "TRN-0001");
     const res = await webhook(body);
     expect(res.statusCode).toBe(200);
     expect(res.body).toBe("OK");
@@ -629,7 +641,7 @@ describe("myPOS payment links (Task 32)", () => {
     try {
       const inv = await createInvoice();
       await link(inv.id);
-      const body = notifyBody(inv.number!, "120.00", "TRN-RECEIPT");
+      const body = notifyBody(await orderOf(inv.id), "120.00", "TRN-RECEIPT");
       expect((await webhook(body)).statusCode).toBe(200);
 
       expect(enqueue).toHaveBeenCalledTimes(1);
@@ -649,7 +661,9 @@ describe("myPOS payment links (Task 32)", () => {
       enqueue.mockRejectedValue(new Error("redis down"));
       const inv2 = await createInvoice();
       await link(inv2.id);
-      const res = await webhook(notifyBody(inv2.number!, "120.00", "TRN-RECEIPT-2"));
+      const res = await webhook(
+        notifyBody(await orderOf(inv2.id), "120.00", "TRN-RECEIPT-2"),
+      );
       expect(res.statusCode).toBe(200);
       expect(res.body).toBe("OK");
       expect(await paymentsOf(inv2.id)).toHaveLength(1);
@@ -662,7 +676,7 @@ describe("myPOS payment links (Task 32)", () => {
     const inv = await createInvoice();
     await link(inv.id);
 
-    const good = notifyBody(inv.number!, "120.00", "TRN-X");
+    const good = notifyBody(await orderOf(inv.id), "120.00", "TRN-X");
     const tampered = good.replace("Amount=120.00", "Amount=1.00");
     for (const body of [
       tampered,
@@ -692,7 +706,9 @@ describe("myPOS payment links (Task 32)", () => {
     const inv = await createInvoice();
     await link(inv.id);
     const res = await webhook(
-      notifyBody(inv.number!, "120.00", "TRN-RB", { IPCmethod: "IPCPurchaseRollback" }),
+      notifyBody(await orderOf(inv.id), "120.00", "TRN-RB", {
+        IPCmethod: "IPCPurchaseRollback",
+      }),
     );
     expect(res.statusCode).toBe(200);
     expect(await paymentsOf(inv.id)).toHaveLength(0);
@@ -710,7 +726,7 @@ describe("myPOS payment links (Task 32)", () => {
     });
     expect(manual.statusCode).toBe(201);
 
-    const res = await webhook(notifyBody(inv.number!, "120.00", "TRN-OVER"));
+    const res = await webhook(notifyBody(await orderOf(inv.id), "120.00", "TRN-OVER"));
     expect(res.statusCode).toBe(422);
     expect(res.json().code).toBe(ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING);
     expect(await paymentsOf(inv.id)).toHaveLength(1);
@@ -729,12 +745,12 @@ describe("myPOS payment links (Task 32)", () => {
     });
     expect(cancel.statusCode).toBeLessThan(300);
 
-    const res = await webhook(notifyBody(inv.number!, "120.00", "TRN-CXL"));
+    const res = await webhook(notifyBody(await orderOf(inv.id), "120.00", "TRN-CXL"));
     expect(res.statusCode).toBe(409);
     expect(await paymentsOf(inv.id)).toHaveLength(0);
   });
 
-  it("partial payments: link uses the remaining balance; after a paid link the next OrderID gets a suffix", async () => {
+  it("partial payments: link uses the remaining balance; every attempt gets a fresh OrderID", async () => {
     const inv = await createInvoice();
     const bank = await ctx.inject({
       method: "POST",
@@ -749,23 +765,24 @@ describe("myPOS payment links (Task 32)", () => {
       fields: Record<string, string>;
     };
     expect(first.amount).toBe("80.00");
-    expect(first.fields.OrderID).toBe(inv.number);
+    expect(first.fields.OrderID).toMatch(orderIdPattern(inv.number!));
 
     // Customer pays 50.00 of it (a card could be declined for the rest, etc.).
-    expect((await webhook(notifyBody(inv.number!, "50.00", "TRN-P1"))).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await webhook(notifyBody(await orderOf(inv.id), "50.00", "TRN-P1"))).statusCode,
+    ).toBe(200);
 
     const second = (await link(inv.id)).json() as {
       amount: string;
       fields: Record<string, string>;
     };
     expect(second.amount).toBe("30.00");
-    expect(second.fields.OrderID).toBe(`${inv.number}-2`);
+    expect(second.fields.OrderID).toMatch(orderIdPattern(inv.number!));
+    expect(second.fields.OrderID).not.toBe(first.fields.OrderID);
 
-    // The suffixed order id resolves back to the right invoice.
+    // The new order id resolves back to the right invoice.
     expect(
-      (await webhook(notifyBody(`${inv.number}-2`, "30.00", "TRN-P2"))).statusCode,
+      (await webhook(notifyBody(second.fields.OrderID!, "30.00", "TRN-P2"))).statusCode,
     ).toBe(200);
     const st = (await status(inv.id)).json() as { outstanding: string };
     expect(st.outstanding).toBe("0.00");
@@ -776,15 +793,16 @@ describe("myPOS payment links (Task 32)", () => {
     ]);
   });
 
-  it("regenerating an unpaid link keeps the same OrderID and the webhook pays the latest link once", async () => {
+  it("regenerating an unpaid link gives a new OrderID and the webhook pays the latest link once", async () => {
     const inv = await createInvoice();
-    await link(inv.id);
+    const first = (await link(inv.id)).json() as { fields: Record<string, string> };
     const again = (await link(inv.id)).json() as { fields: Record<string, string> };
-    expect(again.fields.OrderID).toBe(inv.number);
+    expect(again.fields.OrderID).toMatch(orderIdPattern(inv.number!));
+    expect(again.fields.OrderID).not.toBe(first.fields.OrderID);
 
-    expect((await webhook(notifyBody(inv.number!, "120.00", "TRN-R"))).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await webhook(notifyBody(await orderOf(inv.id), "120.00", "TRN-R"))).statusCode,
+    ).toBe(200);
     expect(await paymentsOf(inv.id)).toHaveLength(1);
     const paidLinks = await ctx.db.prisma.paymentLink.count({
       where: { invoiceId: inv.id, paidAt: { not: null } },

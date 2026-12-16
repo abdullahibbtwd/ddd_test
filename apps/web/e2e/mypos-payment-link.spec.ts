@@ -104,10 +104,19 @@ test("payment link: pay page link, webhook records a CARD payment, UI confirms",
   await expect(payPage.getByTestId("pay-button")).toBeVisible();
   await anon.close();
 
+  // OrderID is "<invoice number>-<random>": fetch the one the webhook must carry.
+  const checkout = await page.request.post(`/api/invoices/${invoiceId}/payment-link`, {
+    data: {},
+  });
+  expect(checkout.ok()).toBeTruthy();
+  const orderId = ((await checkout.json()) as { fields: Record<string, string> }).fields
+    .OrderID!;
+  expect(orderId).toMatch(new RegExp(`^${number}-[A-Z2-9]{8}$`));
+
   // A forged webhook is refused.
   const forged = await page.request.post("/api/mypos/webhook", {
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    data: notifyBody(number, "120.00", "E2E-FORGED").replace(
+    data: notifyBody(orderId, "120.00", "E2E-FORGED").replace(
       /Signature=[^&]*/,
       "Signature=AAAA",
     ),
@@ -116,7 +125,7 @@ test("payment link: pay page link, webhook records a CARD payment, UI confirms",
 
   // The real one is accepted with exactly 200 + "OK" (what myPOS requires).
   const trnref = `E2E-${Date.now()}`;
-  const body = notifyBody(number, "120.00", trnref);
+  const body = notifyBody(orderId, "120.00", trnref);
   const hook = await page.request.post("/api/mypos/webhook", {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     data: body,
