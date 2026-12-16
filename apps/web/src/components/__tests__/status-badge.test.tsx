@@ -7,11 +7,13 @@ const EXPECTED_CLASSES: Record<(typeof STATUS_VARIANTS)[number], string[]> = {
   warn: ["bg-warn-bg", "text-warn-ink"],
   bad: ["bg-bad-bg", "text-bad-ink"],
   neutral: ["bg-neutral-bg", "text-neutral-ink"],
+  paid: ["bg-paid-bg", "text-paid-ink"],
+  info: ["bg-info-bg", "text-info-ink"],
 };
 
 describe("StatusBadge", () => {
-  it("covers exactly the four variants", () => {
-    expect([...STATUS_VARIANTS]).toEqual(["ok", "warn", "bad", "neutral"]);
+  it("covers exactly the six variants", () => {
+    expect([...STATUS_VARIANTS]).toEqual(["ok", "warn", "bad", "neutral", "paid", "info"]);
   });
 
   for (const variant of STATUS_VARIANTS) {

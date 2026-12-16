@@ -1,11 +1,11 @@
-import { Heading, Text } from "@react-email/components";
 import { render } from "@react-email/render";
 import {
   NotificationKind,
   type NotificationBodyParams,
   type NotificationKind as NotificationKindType,
 } from "@ddcrm/shared";
-import { MailLayout } from "./layout";
+import type { MailIconName } from "./icons.generated";
+import { Callout, MailLayout, P } from "./layout";
 
 /**
  * Bulgarian copy for notification emails. The worker does not load i18next;
@@ -53,27 +53,29 @@ export function notificationEmailCopy(input: {
   }
 }
 
+const NOTIFICATION_ICONS: Record<NotificationKindType, MailIconName> = {
+  [NotificationKind.CERTIFICATE_EXPIRING]: "certificate",
+  [NotificationKind.AGREEMENT_EXPIRING]: "agreement",
+  [NotificationKind.FOOD_SCHEDULE_DUE]: "food",
+  [NotificationKind.INVOICE_OVERDUE]: "overdue",
+};
+
 export function NotificationEmail({
   subject,
   body,
+  icon = "bell",
 }: {
   subject: string;
   body: string;
+  icon?: MailIconName;
 }) {
   return (
-    <MailLayout preview={subject}>
-      <Heading
-        as="h1"
-        style={{
-          fontSize: "20px",
-          fontWeight: 600,
-          margin: "0 0 12px",
-          color: "#111827",
-        }}
-      >
-        {subject}
-      </Heading>
-      <Text style={{ margin: 0, fontSize: "14px", lineHeight: "1.5" }}>{body}</Text>
+    <MailLayout icon={icon} title={subject} preview={body}>
+      <P>Здравейте!</P>
+      <Callout tone="warn">{body}</Callout>
+      <P muted center>
+        Ако имате въпроси, свържете се с нас.
+      </P>
     </MailLayout>
   );
 }
@@ -84,7 +86,13 @@ export async function renderNotificationEmail(input: {
   params: NotificationBodyParams;
 }): Promise<{ subject: string; html: string; text: string }> {
   const copy = notificationEmailCopy(input);
-  const element = <NotificationEmail subject={copy.subject} body={copy.body} />;
+  const element = (
+    <NotificationEmail
+      subject={copy.subject}
+      body={copy.body}
+      icon={NOTIFICATION_ICONS[input.kind]}
+    />
+  );
   const html = await render(element);
   const text = await render(element, { plainText: true });
   return { subject: copy.subject, html, text };

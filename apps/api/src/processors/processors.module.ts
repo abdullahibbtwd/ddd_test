@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { InvoicesModule } from "../invoices/invoices.module";
 import { MailModule } from "../mail/mail.module";
+import { MyposModule } from "../mypos/mypos.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { PaymentsModule } from "../payments/payments.module";
 import { ProductsModule } from "../products/products.module";
@@ -21,6 +22,7 @@ import { ServiceReportEmailProcessor } from "./service-report-email.processor";
     StorageModule,
     InvoicesModule,
     PaymentsModule,
+    MyposModule,
     NotificationsModule,
     ProductsModule,
   ],

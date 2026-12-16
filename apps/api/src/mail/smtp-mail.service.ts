@@ -1,6 +1,7 @@
 import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
 import nodemailer, { type Transporter } from "nodemailer";
 import { AppConfigService } from "../config/config.service";
+import { inlineMailIcons } from "./templates/icon-cid";
 import type { MailService, SendMailInput } from "./mail.types";
 
 @Injectable()
@@ -41,11 +42,14 @@ export class SmtpMailService implements MailService, OnModuleDestroy {
       html: input.html,
       text: input.text,
       replyTo: input.replyTo,
-      attachments: input.attachments?.map((attachment) => ({
-        filename: attachment.filename,
-        content: attachment.content,
-        contentType: attachment.contentType,
-      })),
+      attachments: [
+        ...inlineMailIcons(input.html),
+        ...(input.attachments ?? []).map((attachment) => ({
+          filename: attachment.filename,
+          content: attachment.content,
+          contentType: attachment.contentType,
+        })),
+      ],
     });
   }
 }

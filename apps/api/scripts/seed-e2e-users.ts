@@ -681,6 +681,14 @@ async function main(): Promise<void> {
           WHERE invoice_id IN (
             SELECT id FROM invoices WHERE number IS NOT NULL AND number::bigint >= 101
           );
+          DELETE FROM invoice_pay_tokens
+          WHERE invoice_id IN (
+            SELECT id FROM invoices WHERE number IS NOT NULL AND number::bigint >= 101
+          );
+          DELETE FROM payment_links
+          WHERE invoice_id IN (
+            SELECT id FROM invoices WHERE number IS NOT NULL AND number::bigint >= 101
+          );
           DELETE FROM payments
           WHERE invoice_id IN (
             SELECT id FROM invoices WHERE number IS NOT NULL AND number::bigint >= 101
@@ -818,6 +826,7 @@ async function main(): Promise<void> {
           } else {
             // eslint-disable-next-line no-restricted-syntax -- e2e reset payments
             await prisma.$executeRawUnsafe(`
+              DELETE FROM payment_links WHERE invoice_id = '${existing.id}'::uuid;
               DELETE FROM payments WHERE invoice_id = '${existing.id}'::uuid;
               UPDATE invoices SET due_date = DATE '${opts.dueDate}'
               WHERE id = '${existing.id}'::uuid;

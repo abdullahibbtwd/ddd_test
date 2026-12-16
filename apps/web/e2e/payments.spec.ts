@@ -55,6 +55,7 @@ test.describe("payments OFFICE 1440", () => {
     const id9000 = await invoiceIdByNumber(page, "0000009000");
     await page.goto(`/invoices/${id9000}`);
     await expect(page.getByTestId("invoice-payments-section")).toBeVisible();
+    await page.getByTestId("invoice-menu-payment").click();
     await page.getByTestId("invoice-add-payment").click();
     await page.getByTestId("payment-amount").fill("10.00");
     await page.getByTestId("payment-method").click();
@@ -64,6 +65,7 @@ test.describe("payments OFFICE 1440", () => {
 
     const id9001 = await invoiceIdByNumber(page, "0000009001");
     await page.goto(`/invoices/${id9001}`);
+    await page.getByTestId("invoice-menu-payment").click();
     await page.getByTestId("invoice-send-reminder").click();
     await page.getByRole("button", { name: "Изпрати" }).click();
 

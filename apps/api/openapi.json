@@ -4682,6 +4682,68 @@
         ]
       }
     },
+    "/api/invoices/{id}/payment-link": {
+      "post": {
+        "operationId": "InvoicePaymentLinkController_createPaymentLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentLinkResultDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "mypos"
+        ]
+      }
+    },
+    "/api/invoices/{id}/payment-link/status": {
+      "get": {
+        "operationId": "InvoicePaymentLinkController_paymentLinkStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentLinkStatusDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "mypos"
+        ]
+      }
+    },
     "/api/users": {
       "get": {
         "operationId": "UsersController_list",
@@ -13187,6 +13249,9 @@
             "type": "string",
             "format": "email",
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "includePaymentLink": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -14287,6 +14352,114 @@
         },
         "required": [
           "employees"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentLinkResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "checkoutUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "payUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "fields",
+          "checkoutUrl",
+          "amount",
+          "invoiceNumber",
+          "payUrl"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentLinkStatusDto_Output": {
+        "type": "object",
+        "properties": {
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "linkGenerated": {
+            "type": "boolean"
+          },
+          "gatewayConfigured": {
+            "type": "boolean"
+          },
+          "payUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "lastLink": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "paid": {
+                "type": "boolean"
+              },
+              "paidAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "transactionRef": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "amount",
+              "createdAt",
+              "paid",
+              "paidAt",
+              "transactionRef"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": [
+          "invoiceNumber",
+          "outstanding",
+          "linkGenerated",
+          "gatewayConfigured",
+          "payUrl",
+          "lastLink"
         ],
         "additionalProperties": false
       },

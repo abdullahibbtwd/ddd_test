@@ -351,6 +351,11 @@ export type DebitNoteCreateBody = z.infer<typeof DebitNoteCreateBodySchema>;
 export const EmailSendBodySchema = z
   .object({
     to: z.string().trim().email().optional(),
+    /**
+     * Add a "Pay online" button (public pay page) to the e-mail. Omitted = yes,
+     * whenever the invoice has an outstanding balance and myPOS is configured.
+     */
+    includePaymentLink: z.boolean().optional(),
   })
   .strict();
 

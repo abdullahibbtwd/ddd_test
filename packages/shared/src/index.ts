@@ -8,6 +8,13 @@ export type { ErrorCode as ErrorCodeType, ApiError } from "./errors";
 
 export { CURRENCY } from "./currency";
 
+export {
+  PaymentLinkResultSchema,
+  PaymentLinkStatusSchema,
+  PublicPaySummarySchema,
+} from "./mypos";
+export type { PaymentLinkResult, PaymentLinkStatus, PublicPaySummary } from "./mypos";
+
 export { PaymentMethod, PaymentMethodSchema } from "./payment-method";
 export type { PaymentMethod as PaymentMethodType } from "./payment-method";
 

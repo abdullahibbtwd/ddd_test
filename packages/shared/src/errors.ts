@@ -106,6 +106,10 @@ export const ErrorCode = {
    * REPORT_INSUFFICIENT_DATA; dedicated code for the email enqueue path.
    */
   SERVICE_REPORT_NOT_READY: "SERVICE_REPORT_NOT_READY",
+  /** 422 — payment link requested but the invoice has nothing left to pay. */
+  INVOICE_ALREADY_PAID: "INVOICE_ALREADY_PAID",
+  /** 503 — myPOS credentials (MYPOS_CONFIG_PACK) are missing or invalid. */
+  MYPOS_NOT_CONFIGURED: "MYPOS_NOT_CONFIGURED",
   TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
   ACCOUNT_LOCKED: "ACCOUNT_LOCKED",
   PASSWORD_CHANGE_REQUIRED: "PASSWORD_CHANGE_REQUIRED",
@@ -192,6 +196,8 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.VISIT_NOT_OWNED,
   ErrorCode.NO_RECIPIENT_EMAIL,
   ErrorCode.SERVICE_REPORT_NOT_READY,
+  ErrorCode.INVOICE_ALREADY_PAID,
+  ErrorCode.MYPOS_NOT_CONFIGURED,
   ErrorCode.TOO_MANY_REQUESTS,
   ErrorCode.ACCOUNT_LOCKED,
   ErrorCode.PASSWORD_CHANGE_REQUIRED,

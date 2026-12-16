@@ -182,6 +182,8 @@ model User {
   invoicesCancelled  Invoice[]         @relation("InvoiceCancelledBy")
   paymentsCollected  Payment[]         @relation("PaymentCollectedBy")
   paymentsCreated    Payment[]         @relation("PaymentCreatedBy")
+  paymentLinksCreated PaymentLink[]    @relation("PaymentLinkCreatedBy")
+  payTokensCreated    InvoicePayToken[] @relation("InvoicePayTokenCreatedBy")
   handoversEmployee  CashHandover[]    @relation("HandoverEmployee")
   handoversReceived  CashHandover[]    @relation("HandoverReceivedBy")
   handoversCreated   CashHandover[]    @relation("HandoverCreatedBy")
@@ -503,6 +505,8 @@ model Invoice {
   visits             InvoiceVisit[]
   emailEvents        EmailEvent[]
   payments           Payment[]
+  paymentLinks       PaymentLink[]
+  payToken           InvoicePayToken?
 
   @@index([clientId], map: "invoices_client_id_idx")
   @@index([status, issuedAt(sort: Desc)], map: "invoices_status_issued_at_idx")
@@ -559,12 +563,55 @@ model Payment {
   visit       Visit?   @relation(fields: [visitId], references: [id], onDelete: Restrict)
   collectedBy User?    @relation("PaymentCollectedBy", fields: [collectedByUserId], references: [id], onDelete: Restrict)
   createdBy   User     @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  paymentLink PaymentLink?
 
   @@index([invoiceId], map: "payments_invoice_id_idx")
   @@index([visitId], map: "payments_visit_id_idx")
   @@index([collectedByUserId, paidAt], map: "payments_collected_by_paid_at_idx")
   @@index([paidAt], map: "payments_paid_at_idx")
   @@map("payments")
+}
+
+/// myPOS online payment links (Task 32). One row per generated link; the webhook
+/// marks it paid and points at the CARD payment it created. `mypos_trnref` is the
+/// idempotency key for webhook retries.
+model PaymentLink {
+  id          String    @id @db.Uuid
+  invoiceId   String    @map("invoice_id") @db.Uuid
+  /// OrderID sent to myPOS (= invoice number).
+  orderId     String    @map("order_id")
+  amount      Decimal   @db.Decimal(12, 2)
+  currency    String    @default("EUR")
+  createdById String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz
+  paymentId   String?   @unique @map("payment_id") @db.Uuid
+  /// myPOS IPC_Trnref from IPCPurchaseNotify.
+  myposTrnref String?   @unique @map("mypos_trnref")
+
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  createdBy User     @relation("PaymentLinkCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  payment   Payment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId, createdAt(sort: Desc)], map: "payment_links_invoice_created_idx")
+  @@map("payment_links")
+}
+
+/// Unguessable token behind the public pay page (`/pay/<token>`) that is put in
+/// invoice e-mails. One per invoice, created lazily; the page always charges the
+/// *current* outstanding balance. `created_by` is the user the resulting CARD
+/// payments are attributed to.
+model InvoicePayToken {
+  id          String   @id @db.Uuid
+  invoiceId   String   @unique @map("invoice_id") @db.Uuid
+  token       String   @unique
+  createdById String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  createdBy User    @relation("InvoicePayTokenCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@map("invoice_pay_tokens")
 }
 
 /// Cash handover reconciliation rows. Amount cannot exceed the employee's cash balance.

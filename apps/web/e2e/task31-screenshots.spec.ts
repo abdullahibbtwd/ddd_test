@@ -68,7 +68,8 @@ test("Task 31 evidence screenshots", async ({ page }, testInfo) => {
   expect(issued.ok()).toBeTruthy();
 
   await page.goto(`/invoices/${invoiceId}`);
-  await expect(page.getByTestId("invoice-cancel-open")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("invoice-menu-more")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("invoice-menu-more").click();
   await page.getByTestId("invoice-cancel-open").click();
   await page
     .getByTestId("invoice-cancel-reason")

@@ -1,3 +1,4 @@
+import { renderServiceReportEmail } from "../mail/templates/service-report";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject, Logger } from "@nestjs/common";
 import { QUEUE_NAMES } from "@ddcrm/shared";
@@ -47,11 +48,12 @@ export class ServiceReportEmailProcessor extends WorkerHost {
         try {
           const { buffer, filename } = await this.reports.renderByVisitId(visitId);
 
+          const rendered = await renderServiceReportEmail({ filename });
           await this.mail.send({
             to,
-            subject: "Сервизен доклад",
-            html: `<p>Здравейте,</p><p>Прилагаме сервизния доклад от посещението.</p>`,
-            text: `Здравейте,\n\nПрилагаме сервизния доклад от посещението.\n`,
+            subject: rendered.subject,
+            html: rendered.html,
+            text: rendered.text,
             attachments: [
               {
                 filename,

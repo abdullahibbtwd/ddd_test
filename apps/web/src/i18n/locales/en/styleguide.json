@@ -71,6 +71,8 @@
     "ok": "Paid",
     "warn": "Partially paid",
     "bad": "Overdue",
+    "paid": "Paid",
+    "info": "Issued",
     "neutral": "Draft"
   },
   "table": {

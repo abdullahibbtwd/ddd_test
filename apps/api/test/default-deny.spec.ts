@@ -16,6 +16,16 @@ const PUBLIC_ALLOWLIST = new Set([
   "GET /api/health/ready",
   "POST /api/auth/login",
   "POST /api/auth/refresh",
+  // myPOS server-to-server notification; authenticated by RSA signature (Task 32).
+  "POST /api/mypos/webhook",
+  // myPOS sends the customer's browser back here (cross-site POST); 303 → SPA invoice page.
+  "POST /api/mypos/return/:result/:invoiceId",
+  "GET /api/mypos/return/:result/:invoiceId",
+  // Public pay page (invoice e-mail button): the 256-bit token is the credential.
+  "GET /api/pay/:token",
+  "POST /api/pay/:token/checkout",
+  "POST /api/pay/:token/return/:result",
+  "GET /api/pay/:token/return/:result",
 ]);
 
 type RouteEntry = {

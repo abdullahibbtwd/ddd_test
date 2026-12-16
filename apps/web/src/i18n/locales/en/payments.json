@@ -51,5 +51,26 @@
     "notes": "Notes"
   },
   "listEmpty": "No payments recorded.",
-  "dueDate": "Due"
+  "dueDate": "Due",
+  "paymentLink": {
+    "open": "Generate payment link",
+    "title": "Card payment link",
+    "description": "A page address will be created where the client can pay the outstanding balance by card. You can copy it or include it in the invoice e-mail.",
+    "confirm": "Generate link",
+    "amount": "Amount to pay",
+    "clientEmail": "Client email",
+    "noEmail": "no email",
+    "created": "The link is ready.",
+    "pending": "Payment started ({{amount}}). Waiting for myPOS confirmation.",
+    "paid": "Payment confirmed ({{amount}}).",
+    "paidToast": "Payment confirmed.",
+    "urlLabel": "Payment page link",
+    "urlHint": "The client opens the page and pays by card. The link is personal — share it only with the client.",
+    "copy": "Copy",
+    "copied": "Link copied.",
+    "copyFailed": "Copying failed.",
+    "openPage": "Open the page",
+    "emailOption": "Include an online payment button",
+    "emailOptionHint": "The e-mail will contain a “Pay online” button linking to the payment page."
+  }
 }

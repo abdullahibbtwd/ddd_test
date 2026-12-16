@@ -112,6 +112,8 @@ async function wipeDomainData(prisma: AppPrismaClient): Promise<void> {
 
       await del(`DELETE FROM email_events`);
       await del(`DELETE FROM notifications`);
+      await del(`DELETE FROM invoice_pay_tokens`);
+      await del(`DELETE FROM payment_links`);
       await del(`DELETE FROM payments`);
       await del(`DELETE FROM cash_handover_reversals`);
       await del(`DELETE FROM cash_handovers`);

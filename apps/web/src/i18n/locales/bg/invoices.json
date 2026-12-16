@@ -19,6 +19,8 @@
   "noVisits": "Няма активни посещения за този клиент.",
   "visitsLoading": "Зареждане на посещения…",
   "downloadPdf": "Изтегли PDF",
+  "menuPayment": "Плащане",
+  "menuMore": "Още",
   "downloadCopy": "Изтегли копие",
   "sendEmail": "Изпрати по имейл",
   "sendEmailTitle": "Изпращане по имейл?",
@@ -174,5 +176,32 @@
   "docTag": {
     "CREDIT_NOTE": "Кредитно",
     "DEBIT_NOTE": "Дебитно"
+  },
+  "statusBanner": {
+    "PAID": {
+      "title": "Платена",
+      "detail": "Получени {{amount}} · последно плащане на {{date}}",
+      "detailNoDate": "Получени {{amount}}",
+      "detailSettled": "Няма дължима сума"
+    },
+    "PARTIALLY_PAID": {
+      "title": "Частично платена",
+      "detail": "Платени {{paid}} · остават {{amount}}"
+    },
+    "ISSUED": {
+      "title": "Издадена — очаква плащане",
+      "detail": "Дължима сума {{amount}}",
+      "detailDue": "Дължима сума {{amount}} · падеж {{date}}"
+    }
+  },
+  "cards": {
+    "document": "Документ",
+    "history": "История"
+  },
+  "summary": {
+    "title": "Обобщение",
+    "paid": "Платено",
+    "outstanding": "Остава",
+    "progress": "{{percent}}% платено"
   }
 }

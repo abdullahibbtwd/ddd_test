@@ -20,6 +20,13 @@ const booleanFromEnv = z
     throw new Error(`Invalid boolean: ${value}`);
   });
 
+/** Optional env var: an empty value (`VAR=` in an env file) counts as unset. */
+const optionalEnv = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    schema.optional(),
+  );
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -48,6 +55,12 @@ export const envSchema = z
     SMTP_USER: z.string().min(1).optional(),
     SMTP_PASSWORD: z.string().min(1).optional(),
     BULLMQ_PREFIX: z.string().min(1).default("bull"),
+    /** myPOS configuration pack (base64). Optional: payment links are disabled without it. */
+    MYPOS_CONFIG_PACK: optionalEnv(z.string().min(1)),
+    /** myPOS hosted checkout URL (production default; sandbox: .../vmp/checkout-test/). */
+    MYPOS_CHECKOUT_URL: optionalEnv(z.string().url()),
+    /** Public HTTPS URL myPOS calls (IPCPurchaseNotify). Defaults to APP_URL + /api/mypos/webhook. */
+    MYPOS_NOTIFY_URL: optionalEnv(z.string().url()),
     /** When set, Nest throttling is skipped (Playwright). Forbidden in production. */
     E2E: z.string().optional(),
   })

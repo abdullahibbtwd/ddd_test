@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadMyposE2eKeys, MYPOS_E2E_CHECKOUT_URL } from "./e2e/mypos-keys.js";
 
 const PORT = 5173;
 // Prefer IPv4; allow PW_API_PORT when :3000 is occupied by another local app.
@@ -46,7 +47,17 @@ export default defineConfig({
       reuseExistingServer: process.env.PW_REUSE === "1",
       timeout: 180_000,
       cwd: "../..",
-      env: { ...process.env, E2E: "1", API_PORT: String(API_PORT) },
+      env: {
+        ...process.env,
+        E2E: "1",
+        API_PORT: String(API_PORT),
+        // Task 32: throw-away myPOS pack so the payment-link flow is testable
+        // offline (the spec signs the webhook with the same key).
+        MYPOS_CONFIG_PACK: loadMyposE2eKeys().configPack,
+        MYPOS_CHECKOUT_URL: MYPOS_E2E_CHECKOUT_URL,
+        // A developer .env may hold a tunnel URL; the e2e run must not use it.
+        MYPOS_NOTIFY_URL: "",
+      },
     },
     {
       // Dev server: /dev/styleguide only exists outside production.

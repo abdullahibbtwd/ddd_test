@@ -25,6 +25,7 @@ import sitesBg from "./locales/bg/sites.json";
 import usersBg from "./locales/bg/users.json";
 import visitsBg from "./locales/bg/visits.json";
 import helpBg from "./locales/bg/help.json";
+import payBg from "./locales/bg/pay.json";
 
 import areasEn from "./locales/en/areas.json";
 import auditEn from "./locales/en/audit.json";
@@ -50,6 +51,7 @@ import sitesEn from "./locales/en/sites.json";
 import usersEn from "./locales/en/users.json";
 import visitsEn from "./locales/en/visits.json";
 import helpEn from "./locales/en/help.json";
+import payEn from "./locales/en/pay.json";
 
 export const defaultNS = "common";
 
@@ -83,6 +85,7 @@ const namespaces = {
     notifications: notificationsBg,
     reports: reportsBg,
     help: helpBg,
+    pay: payBg,
   },
   en: {
     common: commonEn,
@@ -109,6 +112,7 @@ const namespaces = {
     notifications: notificationsEn,
     reports: reportsEn,
     help: helpEn,
+    pay: payEn,
   },
 } as const;
 

@@ -1,0 +1,34 @@
+{
+  "title": "Pay invoice",
+  "invoice": "Invoice {{number}}",
+  "client": "Client",
+  "dueDate": "Due date",
+  "amountLabel": "Amount due",
+  "payButton": "Pay by card",
+  "starting": "Redirecting to payment…",
+  "secure": "Payment is made on the secure myPOS page. Your card details never pass through us.",
+  "paid": {
+    "title": "This invoice is paid",
+    "text": "Nothing is due. Thank you!"
+  },
+  "processing": {
+    "title": "Thank you! Your payment is being processed",
+    "text": "Confirmation from the bank can take a few seconds. This page refreshes automatically.",
+    "check": "Check again"
+  },
+  "cancelled": {
+    "title": "The payment was not completed",
+    "text": "You have not been charged. You can try again."
+  },
+  "unavailable": {
+    "title": "This invoice cannot be paid online",
+    "text": "Please contact us for more information."
+  },
+  "notFound": {
+    "title": "Invalid or expired link",
+    "text": "Check that you copied the whole address from the e-mail."
+  },
+  "error": {
+    "start": "The payment could not be started. Please try again in a moment."
+  }
+}

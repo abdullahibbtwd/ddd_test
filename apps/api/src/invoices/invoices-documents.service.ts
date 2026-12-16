@@ -63,6 +63,10 @@ export type InvoiceEmailJobData = {
   emailEventId: string;
   to: string;
   attempt: number;
+  /** Add the public pay-page button (decided again at send time). */
+  includePaymentLink?: boolean;
+  /** User who sent it; online payments via the e-mailed link are attributed to them. */
+  sentById?: string;
 };
 
 const TREATMENT_LABELS: Record<PrismaServiceType, string> = {
@@ -493,7 +497,14 @@ export class InvoicesDocumentsService {
     try {
       await this.invoiceEmailQueue.add(
         INVOICE_EMAIL_JOB,
-        { invoiceId, emailEventId, to, attempt },
+        {
+          invoiceId,
+          emailEventId,
+          to,
+          attempt,
+          includePaymentLink: body.includePaymentLink !== false,
+          sentById: user.id,
+        },
         { jobId: deterministicJobId },
       );
     } catch (error) {

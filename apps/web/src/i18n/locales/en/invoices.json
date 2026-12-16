@@ -19,6 +19,8 @@
   "noVisits": "No active visits for this client.",
   "visitsLoading": "Loading visits…",
   "downloadPdf": "Download PDF",
+  "menuPayment": "Payment",
+  "menuMore": "More",
   "downloadCopy": "Download copy",
   "sendEmail": "Send by email",
   "sendEmailTitle": "Send by email?",
@@ -174,5 +176,32 @@
   "docTag": {
     "CREDIT_NOTE": "Credit",
     "DEBIT_NOTE": "Debit"
+  },
+  "statusBanner": {
+    "PAID": {
+      "title": "Paid",
+      "detail": "Received {{amount}} · last payment on {{date}}",
+      "detailNoDate": "Received {{amount}}",
+      "detailSettled": "Nothing left to pay"
+    },
+    "PARTIALLY_PAID": {
+      "title": "Partially paid",
+      "detail": "Paid {{paid}} · {{amount}} remaining"
+    },
+    "ISSUED": {
+      "title": "Issued — awaiting payment",
+      "detail": "Amount due {{amount}}",
+      "detailDue": "Amount due {{amount}} · due {{date}}"
+    }
+  },
+  "cards": {
+    "document": "Document",
+    "history": "History"
+  },
+  "summary": {
+    "title": "Summary",
+    "paid": "Paid",
+    "outstanding": "Outstanding",
+    "progress": "{{percent}}% paid"
   }
 }

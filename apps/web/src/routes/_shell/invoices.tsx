@@ -2,7 +2,6 @@ import {
   computeInvoiceDisplayStatus,
   DocumentType,
   InvoiceStatus,
-  type InvoiceDisplayStatus,
 } from "@ddcrm/shared";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -19,6 +18,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { StatusBadge } from "@/components/status-badge";
+import { invoiceStatusVariant } from "@/lib/invoice-status-variant";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -81,13 +81,6 @@ export const Route = createFileRoute("/_shell/invoices")({
 function isoDateFromTimestamp(iso: string | null | undefined): string {
   if (!iso) return "";
   return iso.slice(0, 10);
-}
-
-function invoiceStatusVariant(display: InvoiceDisplayStatus): "ok" | "warn" | "bad" | "neutral" {
-  if (display === "PAID" || display === "ISSUED") return "ok";
-  if (display === "CANCELLED") return "bad";
-  if (display === "PARTIALLY_PAID" || display === "CANCELLED_BY_CREDIT_NOTE") return "warn";
-  return "neutral";
 }
 
 function statusQueryParam(filter: StatusFilter): string | undefined {

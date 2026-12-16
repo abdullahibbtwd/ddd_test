@@ -34,6 +34,8 @@
   "PAYMENT_METHOD_MISMATCH": "A collector is required for cash; for bank transfer and card, no collector may be specified.",
   "PAYMENT_IMMUTABLE": "A payment cannot be changed or deleted.",
   "INVOICE_NOT_ISSUED": "A payment can only be recorded against an issued invoice.",
+  "INVOICE_ALREADY_PAID": "The invoice is already fully paid.",
+  "MYPOS_NOT_CONFIGURED": "myPOS payments are not configured. Contact an administrator.",
   "HANDOVER_IMMUTABLE": "A cash handover cannot be changed or deleted.",
   "REMINDER_INVOICE_NOT_OVERDUE": "The invoice is not overdue yet. Send a reminder with explicit confirmation.",
   "REMINDER_NO_EMAIL": "The client snapshot has no email address for the reminder.",

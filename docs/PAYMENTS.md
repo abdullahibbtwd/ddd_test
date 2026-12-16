@@ -57,3 +57,7 @@ QA asked that a payment may be recorded **before** the invoice exists (prepaymen
 ## Cash handover reversal (Task 24, D27 / Q30)
 
 `cash_handover_reversals` holds at most one row per handover (unique `handover_id`). Amount > 0 and ≤ the original handover, reason ≥ 3 chars. `POST /api/cash-handovers/:id/reverse` (OFFICE/ADMIN). The cash ledger returns `days[].entries[]` with `kind` `HANDOVER|REVERSAL`; the reversal amount is negative and carries `relatedHandoverId` and `reason`. Net handed over = arithmetic sum. **Q30 open:** confirm with the client that “at most one reversal per handover, amount may be less than original” is the right model; if they want multiple partial reversals instead, reopen.
+
+## Card payments via myPOS (Task 32)
+
+An ISSUED invoice can be collected online: the customer opens a public pay page (link shared by staff, or a default-on «Pay online» button in the invoice e-mail) and pays by card; the webhook records a normal `CARD` payment (attributed to the user who generated the link, audit actor `webhook:mypos`). See [MYPOS.md](./MYPOS.md).

@@ -116,4 +116,17 @@ export class AppConfigService {
   get bullmqPrefix(): string {
     return this.env.BULLMQ_PREFIX;
   }
+
+  get myposConfigPack(): string | undefined {
+    return this.env.MYPOS_CONFIG_PACK;
+  }
+
+  get myposCheckoutUrl(): string | undefined {
+    return this.env.MYPOS_CHECKOUT_URL;
+  }
+
+  /** Public webhook URL sent to myPOS as URL_Notify. */
+  get myposNotifyUrl(): string {
+    return this.env.MYPOS_NOTIFY_URL ?? `${this.appUrl}/api/mypos/webhook`;
+  }
 }

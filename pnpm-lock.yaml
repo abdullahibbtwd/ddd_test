@@ -316,6 +316,9 @@ importers:
       ioredis:
         specifier: 5.8.2
         version: 5.8.2(supports-color@7.2.0)
+      mypos-online-checkout:
+        specifier: 0.1.1
+        version: 0.1.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       nestjs-pino:
         specifier: 5.3.1
         version: 5.3.1(@nestjs/common@12.5.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.5.0(@nestjs/common@12.5.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))(pino-http@11.0.0)(pino@10.4.0)(rxjs@7.8.2)
@@ -5754,6 +5757,18 @@ packages:
   mute-stream@4.0.0:
     resolution: {integrity: sha512-gSrprq0fJ3EiOErzjdIZrjysVVmJ4uu1QWfCDss5LypA5OXvrMje5Ym5z6V6RLyJ2eF87lasX7t6a0AnFvZblg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+
+  mypos-online-checkout@0.1.1:
+    resolution: {integrity: sha512-CDzcnATdhU/eirRJbsiPxnPUE9MQZmnz6Ii854oNQ05X+mQNCvw5l7uS1q00g3FbccBcIJA9yHj6hxpwLkJojw==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   mysql2@3.24.4:
     resolution: {integrity: sha512-A2olluVlj0mvgyIRRISMEzXc51m+21mRtcMVjJyIpt2GG98+XrC9m9HzsqcMsX2LcnfccJvY5NB22g8fENBnOA==}
@@ -12650,6 +12665,11 @@ snapshots:
       msgpackr-extract: 3.0.7
 
   mute-stream@4.0.0: {}
+
+  mypos-online-checkout@0.1.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
+    optionalDependencies:
+      react: 19.2.0
+      react-dom: 19.2.0(react@19.2.0)
 
   mysql2@3.24.4(@types/node@24.19.2):
     dependencies:

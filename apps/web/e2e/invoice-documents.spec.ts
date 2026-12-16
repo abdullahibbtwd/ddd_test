@@ -76,6 +76,7 @@ test.describe("invoice documents (Task 16)", () => {
       await expect(page.getByTestId("invoice-email-history")).toBeVisible();
       await expect(page.getByTestId("invoice-email-history")).toContainText("docs-e2e@example.com");
 
+      await page.getByTestId("invoice-menu-more").click();
       await page.getByTestId("invoice-credit-note").click();
       await expect(page.getByTestId("credit-note-form")).toBeVisible({ timeout: 10_000 });
       await page.getByTestId("credit-note-reason").fill("E2E корекция на сума");

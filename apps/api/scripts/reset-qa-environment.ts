@@ -26,6 +26,8 @@ import { PrismaClient } from "../src/generated/prisma/client";
 const TRIGGER_TABLES = [
   "email_events",
   "notifications",
+  "invoice_pay_tokens",
+  "payment_links",
   "payments",
   "cash_handovers",
   "invoice_visit",
@@ -161,6 +163,14 @@ async function main(): Promise<void> {
         await del(
           "notifications",
           tx.$executeRaw`DELETE FROM notifications WHERE id IN (SELECT id FROM qa_notifications)`,
+        );
+        await del(
+          "invoice_pay_tokens",
+          tx.$executeRaw`DELETE FROM invoice_pay_tokens WHERE invoice_id IN (SELECT id FROM qa_invoices)`,
+        );
+        await del(
+          "payment_links",
+          tx.$executeRaw`DELETE FROM payment_links WHERE invoice_id IN (SELECT id FROM qa_invoices)`,
         );
         await del(
           "payments",

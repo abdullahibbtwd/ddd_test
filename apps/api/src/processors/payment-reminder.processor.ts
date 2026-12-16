@@ -1,10 +1,7 @@
+import { renderPaymentReminderEmail } from "../mail/templates/payment-reminder";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject, Logger } from "@nestjs/common";
-import {
-  computeOutstandingV2,
-  InvoiceStatus,
-  QUEUE_NAMES,
-} from "@ddcrm/shared";
+import { computeOutstandingV2, InvoiceStatus, QUEUE_NAMES } from "@ddcrm/shared";
 import { Job, UnrecoverableError } from "bullmq";
 import { runWithActorContextAsync } from "../audit/actor-context";
 import type { MailService } from "../mail/mail.types";
@@ -104,29 +101,19 @@ export class PaymentReminderProcessor extends WorkerHost {
         const clientName = invoice.clientLegalName ?? "";
         const number = invoice.number ?? invoiceId;
 
-        const html = [
-          `<p>Здравейте${clientName ? `, ${clientName}` : ""},</p>`,
-          `<p>Напомняме ви за неплатена фактура <strong>${number}</strong>.</p>`,
-          `<p>Падеж: <strong>${dueDate}</strong></p>`,
-          `<p>Остава за плащане: <strong>${outstanding} EUR</strong></p>`,
-          `<p>Моля, извършете плащането в най-кратък срок.</p>`,
-        ].join("\n");
-        const text = [
-          `Здравейте${clientName ? `, ${clientName}` : ""},`,
-          ``,
-          `Напомняме ви за неплатена фактура ${number}.`,
-          `Падеж: ${dueDate}`,
-          `Остава за плащане: ${outstanding} EUR`,
-          ``,
-          `Моля, извършете плащането в най-кратък срок.`,
-        ].join("\n");
+        const rendered = await renderPaymentReminderEmail({
+          invoiceNumber: number,
+          clientName,
+          outstanding,
+          dueDate: dueDate || null,
+        });
 
         try {
           await this.mail.send({
             to,
-            subject: `Напомняне за плащане — фактура ${number}`,
-            html,
-            text,
+            subject: rendered.subject,
+            html: rendered.html,
+            text: rendered.text,
           });
 
           await this.prisma.emailEvent.update({

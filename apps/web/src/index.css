@@ -36,6 +36,14 @@
   --bad-ink: #b91c1c;
   --neutral-bg: #f1f5f9;
   --neutral-ink: #475569;
+
+  /* Fully paid: solid dark green, the strongest status in the app. */
+  --paid-bg: #14633d;
+  --paid-bg-soft: #e6f4ec;
+  --paid-ink: #ffffff;
+  /* Issued, awaiting payment. */
+  --info-bg: #eaf1fe;
+  --info-ink: #1d4ed8;
 }
 
 @theme inline {
@@ -70,6 +78,11 @@
   --color-bad-ink: var(--bad-ink);
   --color-neutral-bg: var(--neutral-bg);
   --color-neutral-ink: var(--neutral-ink);
+  --color-paid-bg: var(--paid-bg);
+  --color-paid-bg-soft: var(--paid-bg-soft);
+  --color-paid-ink: var(--paid-ink);
+  --color-info-bg: var(--info-bg);
+  --color-info-ink: var(--info-ink);
 
   /* 6px controls, 8px panels */
   --radius-control: 6px;

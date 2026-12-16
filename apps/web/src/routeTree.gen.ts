@@ -28,6 +28,7 @@ import { Route as ShellReportsRouteImport } from './routes/_shell/reports'
 import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellSitesRouteImport } from './routes/_shell/sites'
 import { Route as ShellVisitsRouteImport } from './routes/_shell/visits'
+import { Route as PayTokenRouteImport } from './routes/pay.$token'
 import { Route as ShellDevStyleguideRouteImport } from './routes/_shell/dev.styleguide'
 import { Route as ShellInvoicesIdRouteImport } from './routes/_shell/invoices_.$id'
 import { Route as ShellInvoicesNewRouteImport } from './routes/_shell/invoices_.new'
@@ -138,6 +139,11 @@ const ShellVisitsRoute = ShellVisitsRouteImport.update({
   path: '/visits',
   getParentRoute: () => ShellRoute,
 } as any)
+const PayTokenRoute = PayTokenRouteImport.update({
+  id: '/pay/$token',
+  path: '/pay/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShellDevStyleguideRoute = ShellDevStyleguideRouteImport.update({
   id: '/dev/styleguide',
   path: '/dev/styleguide',
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof ShellSettingsRouteWithChildren
   '/sites': typeof ShellSitesRoute
   '/visits': typeof ShellVisitsRoute
+  '/pay/$token': typeof PayTokenRoute
   '/dev/styleguide': typeof ShellDevStyleguideRoute
   '/invoices/$id': typeof ShellInvoicesIdRoute
   '/invoices/new': typeof ShellInvoicesNewRoute
@@ -270,6 +277,7 @@ export interface FileRoutesByTo {
   '/settings': typeof ShellSettingsRouteWithChildren
   '/sites': typeof ShellSitesRoute
   '/visits': typeof ShellVisitsRoute
+  '/pay/$token': typeof PayTokenRoute
   '/': typeof ShellIndexRoute
   '/dev/styleguide': typeof ShellDevStyleguideRoute
   '/invoices/$id': typeof ShellInvoicesIdRoute
@@ -307,6 +315,7 @@ export interface FileRoutesById {
   '/_shell/settings': typeof ShellSettingsRouteWithChildren
   '/_shell/sites': typeof ShellSitesRoute
   '/_shell/visits': typeof ShellVisitsRoute
+  '/pay/$token': typeof PayTokenRoute
   '/_shell/': typeof ShellIndexRoute
   '/_shell/dev/styleguide': typeof ShellDevStyleguideRoute
   '/_shell/invoices_/$id': typeof ShellInvoicesIdRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites'
     | '/visits'
+    | '/pay/$token'
     | '/dev/styleguide'
     | '/invoices/$id'
     | '/invoices/new'
@@ -379,6 +389,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites'
     | '/visits'
+    | '/pay/$token'
     | '/'
     | '/dev/styleguide'
     | '/invoices/$id'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/_shell/settings'
     | '/_shell/sites'
     | '/_shell/visits'
+    | '/pay/$token'
     | '/_shell/'
     | '/_shell/dev/styleguide'
     | '/_shell/invoices_/$id'
@@ -437,6 +449,7 @@ export interface RootRouteChildren {
   ShellRoute: typeof ShellRouteWithChildren
   ChangePasswordRoute: typeof ChangePasswordRoute
   LoginRoute: typeof LoginRoute
+  PayTokenRoute: typeof PayTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -573,6 +586,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/visits'
       preLoaderRoute: typeof ShellVisitsRouteImport
       parentRoute: typeof ShellRoute
+    }
+    '/pay/$token': {
+      id: '/pay/$token'
+      path: '/pay/$token'
+      fullPath: '/pay/$token'
+      preLoaderRoute: typeof PayTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_shell/dev/styleguide': {
       id: '/_shell/dev/styleguide'
@@ -766,6 +786,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
   ChangePasswordRoute: ChangePasswordRoute,
   LoginRoute: LoginRoute,
+  PayTokenRoute: PayTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

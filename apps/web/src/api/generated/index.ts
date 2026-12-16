@@ -13,6 +13,7 @@ export * from "./health-certificates/health-certificates";
 export * from "./import/import";
 export * from "./invoices/invoices";
 export * from "./monitoring/monitoring";
+export * from "./mypos/mypos";
 export * from "./notifications/notifications";
 export * from "./payments/payments";
 export * from "./products/products";

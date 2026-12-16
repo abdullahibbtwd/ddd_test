@@ -52,6 +52,13 @@ export async function createApp(options?: {
   await app.register(cookie);
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024 } });
 
+  // myPOS notifications are form-encoded and the signature covers the fields in
+  // wire order, so keep the body as the raw string (Nest's default parser would
+  // turn it into an object and lose order / duplicate keys).
+  app.useBodyParser("application/x-www-form-urlencoded", {}, (_req, body, done) => {
+    done(null, body.toString("utf8"));
+  });
+
   const fastify = app.getHttpAdapter().getInstance();
   fastify.addHook("onRequest", (request, _reply, done) => {
     enterActorContext({

@@ -31,6 +31,32 @@ describe("parseEnv", () => {
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(30);
   });
 
+  it("myPOS vars are optional; empty values (VAR= in an env file) count as unset", () => {
+    const unset = parseEnv({ ...validEnv });
+    expect(unset.MYPOS_CONFIG_PACK).toBeUndefined();
+    expect(unset.MYPOS_CHECKOUT_URL).toBeUndefined();
+
+    const empty = parseEnv({
+      ...validEnv,
+      MYPOS_CONFIG_PACK: "",
+      MYPOS_CHECKOUT_URL: "  ",
+      MYPOS_NOTIFY_URL: "",
+    });
+    expect(empty.MYPOS_CONFIG_PACK).toBeUndefined();
+    expect(empty.MYPOS_CHECKOUT_URL).toBeUndefined();
+    expect(empty.MYPOS_NOTIFY_URL).toBeUndefined();
+
+    const set = parseEnv({
+      ...validEnv,
+      MYPOS_CONFIG_PACK: "abc",
+      MYPOS_CHECKOUT_URL: "https://www.mypos.com/vmp/checkout-test/",
+    });
+    expect(set.MYPOS_CONFIG_PACK).toBe("abc");
+    expect(() => parseEnv({ ...validEnv, MYPOS_CHECKOUT_URL: "not a url" })).toThrow(
+      /MYPOS_CHECKOUT_URL/,
+    );
+  });
+
   it("refuses JWT_ACCESS_SECRET shorter than 32 characters", () => {
     expect(() =>
       parseEnv({

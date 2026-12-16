@@ -187,6 +187,75 @@ export class PaymentsService {
     });
   }
 
+  /**
+   * Outstanding balance (gross − payments − credits + debits) for one invoice.
+   * Pass `tx` when the caller already holds the invoice row lock.
+   */
+  async getInvoiceOutstanding(
+    invoiceId: string,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tx?: any,
+  ): Promise<string> {
+    const client = tx ?? this.prisma;
+    const invoice = await client.invoice.findUnique({
+      where: { id: invoiceId },
+      select: { grossAmount: true },
+    });
+    if (!invoice) {
+      throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
+    }
+    const paid = await this.paidSumForInvoice(invoiceId, tx);
+    return this.outstandingForInvoice(
+      invoiceId,
+      moneyString(invoice.grossAmount),
+      paid,
+      tx,
+    );
+  }
+
+  /**
+   * Records a CARD payment confirmed by an online gateway (myPOS webhook).
+   * The caller must run inside `PrismaService.transaction()` with the invoice
+   * row already locked (`lockInvoiceForUpdate`) and the invoice verified ISSUED.
+   */
+  async createGatewayCardPayment(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tx: any,
+    input: {
+      invoiceId: string;
+      amount: string;
+      notes: string;
+      createdById: string;
+      paidAt?: Date;
+    },
+  ): Promise<PaymentItem> {
+    try {
+      const outstanding = await this.getInvoiceOutstanding(input.invoiceId, tx);
+      if (compareMoney(input.amount, outstanding) > 0) {
+        throw new AppException(
+          ErrorCode.PAYMENT_EXCEEDS_OUTSTANDING,
+          "Payment exceeds outstanding balance",
+        );
+      }
+      const row = await tx.payment.create({
+        data: {
+          id: createId(),
+          invoiceId: input.invoiceId,
+          amount: input.amount,
+          method: PaymentRecordMethod.CARD,
+          paidAt: isoDateToDate(todayInSofia(input.paidAt ?? new Date())),
+          collectedByUserId: null,
+          notes: input.notes,
+          createdById: input.createdById,
+        },
+        include: { collectedBy: { select: { name: true } } },
+      });
+      return this.toPaymentItem(row);
+    } catch (error) {
+      this.mapWriteError(error, "payment");
+    }
+  }
+
   async createOfficePayment(
     user: AuthRequestUser,
     invoiceId: string,

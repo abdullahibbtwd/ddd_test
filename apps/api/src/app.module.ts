@@ -28,6 +28,7 @@ import { SchedulingModule } from "./scheduling/scheduling.module";
 import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 import { UsersModule } from "./users/users.module";
 import { InvoicesModule } from "./invoices/invoices.module";
+import { MyposModule } from "./mypos/mypos.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { ProductsModule } from "./products/products.module";
 import { ComplianceModule } from "./compliance/compliance.module";
@@ -111,6 +112,7 @@ export const LOGGER_REDACT_PATHS = [
     VisitsModule,
     InvoicesModule,
     PaymentsModule,
+    MyposModule,
     UsersModule,
     QueueModule,
     StorageModule,
