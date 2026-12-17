@@ -13,7 +13,9 @@
     "registeredAddress": "Адрес по регистрация",
     "mol": "МОЛ",
     "iban": "IBAN",
-    "bankName": "Банка"
+    "bankName": "Банка",
+    "phone": "Телефон / GSM",
+    "email": "Имейл"
   },
   "errors": {
     "required": "Задължително поле."

@@ -42,6 +42,7 @@ export class ProductsService {
       name: row.name,
       activeSubstances: row.activeSubstances,
       formulation: row.formulation,
+      serviceType: row.serviceType,
       permitNumber: row.permitNumber,
       permitHolder: row.permitHolder,
       antidote: row.antidote,
@@ -114,6 +115,7 @@ export class ProductsService {
           name: body.name,
           activeSubstances: body.activeSubstances ?? [],
           formulation: body.formulation,
+          serviceType: body.serviceType ?? null,
           permitNumber: body.permitNumber ?? null,
           permitHolder: body.permitHolder ?? null,
           antidote: body.antidote ?? null,
@@ -150,6 +152,7 @@ export class ProductsService {
     if (body.name !== undefined) data.name = body.name;
     if (body.activeSubstances !== undefined) data.activeSubstances = body.activeSubstances;
     if (body.formulation !== undefined) data.formulation = body.formulation;
+    if (body.serviceType !== undefined) data.serviceType = body.serviceType;
     if (body.permitNumber !== undefined) data.permitNumber = body.permitNumber;
     if (body.permitHolder !== undefined) data.permitHolder = body.permitHolder;
     if (body.antidote !== undefined) data.antidote = body.antidote;

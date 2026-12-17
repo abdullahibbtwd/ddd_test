@@ -1,6 +1,7 @@
 import {
   MeasurementUnit,
   ProductFormulation,
+  ServiceType,
   type ProductItem,
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,6 +59,11 @@ export const Route = createFileRoute("/_shell/products")({
 const PAGE_SIZE = 20;
 const FORMULATIONS = Object.values(ProductFormulation);
 const UNITS = Object.values(MeasurementUnit);
+const PROTOCOL_COLUMNS = [
+  ServiceType.INSECT_CONTROL,
+  ServiceType.RODENT_CONTROL,
+  ServiceType.DISINFECTION,
+] as const;
 
 type DrawerTarget = { mode: "create" } | { mode: "edit"; item: ProductItem };
 
@@ -74,6 +80,7 @@ function ProductsPage() {
   const [name, setName] = useState("");
   const [substances, setSubstances] = useState("");
   const [formulation, setFormulation] = useState<string>(ProductFormulation.LIQUID);
+  const [serviceType, setServiceType] = useState("");
   const [permitNumber, setPermitNumber] = useState("");
   const [permitHolder, setPermitHolder] = useState("");
   const [antidote, setAntidote] = useState("");
@@ -105,6 +112,7 @@ function ProductsPage() {
     setName("");
     setSubstances("");
     setFormulation(ProductFormulation.LIQUID);
+    setServiceType("");
     setPermitNumber("");
     setPermitHolder("");
     setAntidote("");
@@ -121,6 +129,13 @@ function ProductsPage() {
     setName(item.name);
     setSubstances(item.activeSubstances.join("\n"));
     setFormulation(item.formulation);
+    setServiceType(
+      item.serviceType === ServiceType.INSECT_CONTROL ||
+        item.serviceType === ServiceType.RODENT_CONTROL ||
+        item.serviceType === ServiceType.DISINFECTION
+        ? item.serviceType
+        : "",
+    );
     setPermitNumber(item.permitNumber ?? "");
     setPermitHolder(item.permitHolder ?? "");
     setAntidote(item.antidote ?? "");
@@ -150,6 +165,12 @@ function ProductsPage() {
       name: name.trim(),
       activeSubstances: parseSubstances(),
       formulation: formulation as (typeof FORMULATIONS)[number],
+      serviceType:
+        serviceType === ServiceType.INSECT_CONTROL ||
+        serviceType === ServiceType.RODENT_CONTROL ||
+        serviceType === ServiceType.DISINFECTION
+          ? serviceType
+          : null,
       permitNumber: permitNumber.trim() || null,
       permitHolder: permitHolder.trim() || null,
       antidote: antidote.trim() || null,
@@ -332,6 +353,24 @@ function ProductsPage() {
                 {FORMULATIONS.map((f) => (
                   <SelectItem key={f} value={f}>
                     {t(`formulations.${f}` as const)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField label={t("fields.serviceType")} hint={t("fields.serviceTypeHint")}>
+            <Select
+              value={serviceType || "__visit__"}
+              onValueChange={(value) => setServiceType(value === "__visit__" ? "" : value)}
+            >
+              <SelectTrigger data-testid="product-service-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__visit__">{t("serviceTypes.visit")}</SelectItem>
+                {PROTOCOL_COLUMNS.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {t(`serviceTypes.${type}` as const)}
                   </SelectItem>
                 ))}
               </SelectContent>

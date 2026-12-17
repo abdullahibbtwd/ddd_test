@@ -22,6 +22,8 @@
     "activeSubstances": "Активни вещества",
     "activeSubstancesHint": "По едно вещество на ред",
     "formulation": "Формулация",
+    "serviceType": "Колона в протокола",
+    "serviceTypeHint": "Празно — колоната следва вида на посещението.",
     "permitNumber": "Разрешително №",
     "permitHolder": "Притежател",
     "antidote": "Антидот",
@@ -30,6 +32,12 @@
     "recommendations": "Препоръки",
     "defaultDosage": "Доза по подразбиране",
     "defaultUnit": "Единица"
+  },
+  "serviceTypes": {
+    "visit": "Според посещението",
+    "INSECT_CONTROL": "Дезинсекция и дезакаризация",
+    "RODENT_CONTROL": "Дератизация",
+    "DISINFECTION": "Дезинфекция"
   },
   "formulations": {
     "LIQUID": "Течност",
@@ -78,10 +86,10 @@
     }
   },
   "report": {
-    "download": "Изтегли доклад",
+    "download": "Протокол (PDF)",
     "email": "Изпрати по имейл",
-    "emailTitle": "Изпращане на сервизен доклад",
-    "emailDescription": "Докладът ще бъде добавен в опашката за изпращане.",
+    "emailTitle": "Изпращане на протокол",
+    "emailDescription": "Протоколът ще бъде добавен в опашката за изпращане.",
     "emailConfirm": "Изпрати",
     "recipient": "Получател",
     "queued": "Изпращането е в опашка ({{jobId}})"

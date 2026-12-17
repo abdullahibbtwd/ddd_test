@@ -4,21 +4,14 @@ Business reader. One report per visit; no separate numbering series in P9.
 
 ## What a report contains
 
-Common legal core (Bulgarian throughout):
+One A4 portrait page, the official form **Протокол за ДДД обработка** (Bulgarian labels, empty columns kept).
 
-- Supplier block (same config as invoice PDFs)
-- Site name / address / client
-- Visit date
-- Employees (LEAD first)
-- Treatment type label
-- Products table (name, formulation / prominent field, active substances, quantity, unit, recommendations)
-- NEOT/POT checks summary (count checked, counts by status)
-- Recommendations block (from products, de-duplicated)
-- Signature lines (client representative / employee). The client line stays blank unless someone signed on the visit screen.
-
-Treatment-type layout differs only in headings and which product fields are shown prominently (e.g. rodent control highlights active substances). The legal core is the same for insect control, rodent control, disinfection, and other.
-
-If the visit has no products, the table shows a muted line: **без използвани препарати**.
+- Letterhead: company legal name, address, GSM and e-mail (company settings).
+- Three blocks: executor (company name, EIK, address, phone), customer (client name, EIK, address, phone), site (name, address, total area).
+- Order type: one-off when the visit has no subscription, long-term contract when it does.
+- Three service columns — дезинсекция и дезакаризация, дератизация, дезинфекция. A product fills the column of its register `serviceType`. When that is empty, it follows the visit’s treatment type. Several products can fill more than one column on the same page.
+- Rows 6–9, 11, 12.1, 12.2, 12.4 and 13 come from the selected product (name, permit, formulation, active substances, quantity used, exposure, ventilation, antidote, recommendations). Other rows stay blank.
+- Pest checkboxes are printed unchecked. Signature lines stay blank for a pen signature. The on-screen client signature is not drawn on this PDF.
 
 ## Minimum data
 
@@ -34,7 +27,7 @@ There is **no** never-to-be-invoiced confirm path in this model — snapshots on
 
 ## Client signature
 
-Optional. `POST /api/visits/:id/client-signature` stores a PNG plus the representative's name (`client_signed_name`, `client_signed_at`, `client_signature_file_id`). The PDF embeds the image above «Представител на клиента». With no signature, that line stays blank.
+Optional. `POST /api/visits/:id/client-signature` stores a PNG plus the representative's name (`client_signed_name`, `client_signed_at`, `client_signature_file_id`). The protocol PDF leaves the client signature line blank for a pen signature; the stored image is not printed on it.
 
 FIELD can sign only their own visits, inside the usual edit window. A cancelled visit cannot be signed. Changing the visit date, treatment type, team, products, or point checks removes the signature so it cannot sit on a report that no longer matches what was signed. Notes and payment fields do not. The PDF itself is still generated on demand and is not stored.
 

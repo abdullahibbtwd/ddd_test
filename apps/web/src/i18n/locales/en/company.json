@@ -13,7 +13,9 @@
     "registeredAddress": "Registered address",
     "mol": "Representative (MOL)",
     "iban": "IBAN",
-    "bankName": "Bank"
+    "bankName": "Bank",
+    "phone": "Phone / GSM",
+    "email": "Email"
   },
   "errors": {
     "required": "Required field."

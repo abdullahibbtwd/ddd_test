@@ -21,6 +21,8 @@ export interface ProductUpdateBodyDto {
   activeSubstances?: string[];
   formulation?: ProductUpdateBodyDtoFormulation;
   /** @nullable */
+  serviceType?: "INSECT_CONTROL" | "RODENT_CONTROL" | "DISINFECTION" | null;
+  /** @nullable */
   permitNumber?: string | null;
   /** @nullable */
   permitHolder?: string | null;

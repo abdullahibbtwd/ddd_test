@@ -322,6 +322,8 @@ describe("company profile form (Task 22 D5)", () => {
         mol: real.mol,
         iban: real.iban,
         bankName: real.bankName,
+        phone: null,
+        email: null,
       },
     });
   });

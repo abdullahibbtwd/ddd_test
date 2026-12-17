@@ -19,6 +19,8 @@ export const CompanyProfileItemSchema = z.object({
   mol: z.string(),
   iban: z.string(),
   bankName: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
   logoFileId: z.uuid().nullable(),
   updatedAt: z.string().datetime(),
   updatedBy: z.uuid(),
@@ -46,6 +48,20 @@ export const CompanyProfileUpdateSchema = z.object({
   mol: requiredText(2),
   iban: requiredText(2),
   bankName: requiredText(2),
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((value) => (value === "" ? null : value))
+    .nullable()
+    .optional(),
   logoFileId: z.uuid().nullable().optional(),
 });
 

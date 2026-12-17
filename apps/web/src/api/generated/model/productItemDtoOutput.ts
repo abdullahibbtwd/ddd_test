@@ -15,6 +15,8 @@ export interface ProductItemDtoOutput {
   activeSubstances: string[];
   formulation: ProductItemDtoOutputFormulation;
   /** @nullable */
+  serviceType: "INSECT_CONTROL" | "RODENT_CONTROL" | "DISINFECTION" | "OTHER" | null;
+  /** @nullable */
   permitNumber: string | null;
   /** @nullable */
   permitHolder: string | null;

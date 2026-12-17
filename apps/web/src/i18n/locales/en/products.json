@@ -22,6 +22,8 @@
     "activeSubstances": "Active substances",
     "activeSubstancesHint": "One substance per line",
     "formulation": "Formulation",
+    "serviceType": "Protocol column",
+    "serviceTypeHint": "Empty follows the visit's service type.",
     "permitNumber": "Permit no.",
     "permitHolder": "Holder",
     "antidote": "Antidote",
@@ -30,6 +32,12 @@
     "recommendations": "Recommendations",
     "defaultDosage": "Default dose",
     "defaultUnit": "Unit"
+  },
+  "serviceTypes": {
+    "visit": "Follow the visit",
+    "INSECT_CONTROL": "Insect and tick control",
+    "RODENT_CONTROL": "Rodent control",
+    "DISINFECTION": "Disinfection"
   },
   "formulations": {
     "LIQUID": "Liquid",
@@ -78,10 +86,10 @@
     }
   },
   "report": {
-    "download": "Download report",
-    "email": "Email report",
-    "emailTitle": "Send service report",
-    "emailDescription": "The report will be queued for sending.",
+    "download": "Protocol (PDF)",
+    "email": "Send by email",
+    "emailTitle": "Send protocol",
+    "emailDescription": "The protocol will be queued for sending.",
     "emailConfirm": "Send",
     "recipient": "Recipient",
     "queued": "Sending is queued ({{jobId}})"

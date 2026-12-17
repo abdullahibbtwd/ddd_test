@@ -27,6 +27,8 @@ type FormState = {
   mol: string;
   iban: string;
   bankName: string;
+  phone: string;
+  email: string;
 };
 
 const EMPTY: FormState = {
@@ -37,6 +39,8 @@ const EMPTY: FormState = {
   mol: "",
   iban: "",
   bankName: "",
+  phone: "",
+  email: "",
 };
 
 const REQUIRED_FIELDS = [
@@ -75,6 +79,8 @@ function CompanySettingsPage() {
             mol: profile.mol,
             iban: profile.iban,
             bankName: profile.bankName,
+            phone: profile.phone ?? "",
+            email: profile.email ?? "",
           },
     );
     setErrors({});
@@ -104,6 +110,8 @@ function CompanySettingsPage() {
           mol: form.mol.trim(),
           iban: form.iban.trim(),
           bankName: form.bankName.trim(),
+          phone: form.phone.trim() === "" ? null : form.phone.trim(),
+          email: form.email.trim() === "" ? null : form.email.trim(),
         },
       });
       await queryClient.invalidateQueries({
@@ -200,6 +208,21 @@ function CompanySettingsPage() {
             value={form.bankName}
             onChange={(e) => setField("bankName", e.target.value)}
             data-testid="company-bank"
+          />
+        </FormField>
+        <FormField label={t("fields.phone")}>
+          <Input
+            value={form.phone}
+            onChange={(e) => setField("phone", e.target.value)}
+            data-testid="company-phone"
+          />
+        </FormField>
+        <FormField label={t("fields.email")}>
+          <Input
+            type="email"
+            value={form.email}
+            onChange={(e) => setField("email", e.target.value)}
+            data-testid="company-email"
           />
         </FormField>
       </div>

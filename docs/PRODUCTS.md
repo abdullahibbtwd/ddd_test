@@ -26,13 +26,6 @@ Pre-freeze DELETE of a link row is a real DELETE (mistaken add has no lasting au
 
 Archived products cannot be added (`PRODUCT_ARCHIVED` 409).
 
-## Service report PDF (Task 24 / D11)
+## Service report PDF
 
-Per product line the report includes, in addition to name / quantity / unit / active substances:
-
-- `permit_number` («Разрешение №»)
-- `antidote` («Антидот»)
-- `ventilation_period` («Проветряване»)
-- `exposure_period` («Експозиция»)
-
-These fields already live on the product master — the template was omitting them. No schema change.
+The visit PDF is the official one-page protocol. Rows for trade name, permit, formulation, active substances, exposure time and antidote are copied from the product register when the technician picks the product. Optional `service_type` on the product chooses the protocol column (insect / rodent / disinfection). Null follows the visit’s treatment type, so one visit can print two columns when the products belong to different services.

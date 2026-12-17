@@ -337,10 +337,11 @@ export function VisitProductsPanel({
 
       <ClientSignatureSection visitId={visitId} clientSignature={clientSignature} />
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
         <Button
           type="button"
           variant="secondary"
+          className="w-full sm:w-auto"
           data-testid="visit-download-report"
           onClick={openReport}
         >
@@ -349,7 +350,8 @@ export function VisitProductsPanel({
         {canEmailServiceReport ? (
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
+            className="w-full sm:w-auto"
             data-testid="visit-email-report"
             onClick={() => {
               setEmailTo(defaultEmailTo ?? "");

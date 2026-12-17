@@ -15,6 +15,8 @@ export type ProductPageDtoOutputItemsItem = {
   activeSubstances: string[];
   formulation: ProductPageDtoOutputItemsItemFormulation;
   /** @nullable */
+  serviceType: "INSECT_CONTROL" | "RODENT_CONTROL" | "DISINFECTION" | "OTHER" | null;
+  /** @nullable */
   permitNumber: string | null;
   /** @nullable */
   permitHolder: string | null;

@@ -5,6 +5,7 @@ import { MonitoringPointStatusSchema } from "./monitoring-point-status";
 import { MonitoringPointTypeSchema } from "./monitoring-point-type";
 import { PageQuerySchema } from "./page-query";
 import { ProductFormulationSchema } from "./product-formulation";
+import { ServiceType, ServiceTypeSchema } from "./service-type";
 
 const optionalTrimmed = z
   .string()
@@ -167,10 +168,18 @@ export const ProductListQuerySchema = PageQuerySchema.extend({
 
 export type ProductListQuery = z.infer<typeof ProductListQuerySchema>;
 
+/** Which column of the DDD protocol this biocide fills. Null follows the visit. */
+const ProtocolColumnSchema = z.enum([
+  ServiceType.INSECT_CONTROL,
+  ServiceType.RODENT_CONTROL,
+  ServiceType.DISINFECTION,
+]);
+
 export const ProductCreateBodySchema = z.object({
   name: z.string().trim().min(2).max(200),
   activeSubstances: z.array(z.string().trim().min(1).max(200)).default([]),
   formulation: ProductFormulationSchema,
+  serviceType: ProtocolColumnSchema.nullable().optional(),
   permitNumber: optionalTrimmed,
   permitHolder: optionalTrimmed,
   antidote: optionalTrimmed,
@@ -194,6 +203,7 @@ export const ProductItemSchema = z.object({
   name: z.string(),
   activeSubstances: z.array(z.string()),
   formulation: ProductFormulationSchema,
+  serviceType: ServiceTypeSchema.nullable(),
   permitNumber: z.string().nullable(),
   permitHolder: z.string().nullable(),
   antidote: z.string().nullable(),
@@ -419,6 +429,8 @@ export const VisitProductSnapshotEntrySchema = z.object({
   name: z.string(),
   activeSubstances: z.array(z.string()),
   formulation: ProductFormulationSchema,
+  /** Absent on snapshots taken before the protocol columns existed. */
+  serviceType: ServiceTypeSchema.nullable().optional(),
   permitNumber: z.string().nullable(),
   antidote: z.string().nullable(),
   ventilationPeriod: z.string().nullable(),

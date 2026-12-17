@@ -224,6 +224,9 @@ model CompanyProfile {
   mol               String
   iban              String
   bankName          String   @map("bank_name")
+  /// GSM / telephone printed on the DDD protocol letterhead and executor block.
+  phone             String?
+  email             String?
   logoFileId        String?  @map("logo_file_id") @db.Uuid
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   updatedById       String   @map("updated_by") @db.Uuid
@@ -697,6 +700,8 @@ model Product {
   name               String
   activeSubstances   String[]           @default([]) @map("active_substances")
   formulation        ProductFormulation
+  /// Protocol column. Null means the visit's treatment type chooses the column.
+  serviceType        ServiceType?       @map("service_type")
   permitNumber       String?            @map("permit_number")
   permitHolder       String?            @map("permit_holder")
   antidote           String?
