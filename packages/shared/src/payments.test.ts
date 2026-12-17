@@ -5,11 +5,13 @@ import {
   agingBucketFor,
   agingBuckets,
   AgingBucket,
+  HandoverCreateBodySchema,
   HandoverReverseBodySchema,
   classifyInvoice,
   computeEmployeeCash,
   computeOutstanding,
   InvoicePaymentClassification,
+  normalizeMoneyInput,
 } from "./payments";
 
 describe("computeOutstanding", () => {
@@ -209,6 +211,24 @@ describe("computeEmployeeCash", () => {
       handedOver: "120.00",
       outstanding: "-20.00",
     });
+  });
+});
+
+describe("normalizeMoneyInput / handover amount", () => {
+  it("accepts a Bulgarian comma decimal", () => {
+    expect(normalizeMoneyInput("10,00")).toBe("10.00");
+    expect(normalizeMoneyInput("1 250,5")).toBe("1250.5");
+    expect(normalizeMoneyInput("10.50")).toBe("10.50");
+  });
+
+  it("parses handover create with comma amount", () => {
+    const parsed = HandoverCreateBodySchema.parse({
+      employeeId: "11111111-1111-4111-8111-111111111111",
+      amount: "10,50",
+      handedOverAt: "2026-12-17",
+      receivedByUserId: "22222222-2222-4222-8222-222222222222",
+    });
+    expect(parsed.amount).toBe("10.50");
   });
 });
 

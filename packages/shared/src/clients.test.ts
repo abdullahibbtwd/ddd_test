@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ClientKind,
+  ClientService,
   CreateClientBodySchema,
+  isExemptFromPestControlSchedule,
   normalizeClientName,
   UpdateClientBodySchema,
 } from "./clients";
@@ -75,6 +77,44 @@ describe("CreateClientBodySchema", () => {
       name: "Иван Петров",
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("client services", () => {
+  it("accepts health certificates as the only service", () => {
+    const parsed = CreateClientBodySchema.parse({
+      kind: ClientKind.INDIVIDUAL,
+      name: "Само книжки",
+      services: [ClientService.HEALTH_CERTIFICATES],
+    });
+    expect(parsed.services).toEqual([ClientService.HEALTH_CERTIFICATES]);
+  });
+
+  it("drops duplicates and keeps a stable order", () => {
+    const parsed = CreateClientBodySchema.parse({
+      kind: ClientKind.INDIVIDUAL,
+      name: "Две услуги",
+      services: [ClientService.SMS, ClientService.HEALTH_CERTIFICATES, ClientService.SMS],
+    });
+    expect(parsed.services).toEqual([
+      ClientService.HEALTH_CERTIFICATES,
+      ClientService.SMS,
+    ]);
+  });
+
+  it("treats only non-pest services as outside the pest-control schedule", () => {
+    expect(isExemptFromPestControlSchedule([])).toBe(false);
+    expect(isExemptFromPestControlSchedule([ClientService.PEST_CONTROL])).toBe(false);
+    expect(
+      isExemptFromPestControlSchedule([
+        ClientService.PEST_CONTROL,
+        ClientService.HEALTH_CERTIFICATES,
+      ]),
+    ).toBe(false);
+    expect(isExemptFromPestControlSchedule([ClientService.HEALTH_CERTIFICATES])).toBe(true);
+    expect(isExemptFromPestControlSchedule([ClientService.SMS, ClientService.FOOD_SAMPLING])).toBe(
+      true,
+    );
   });
 });
 

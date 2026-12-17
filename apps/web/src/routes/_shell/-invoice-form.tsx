@@ -173,7 +173,8 @@ export function InvoiceForm({
     },
   });
 
-  const siteIds = (sitesQuery.data ?? []).map((s) => s.id);
+  const invoiceSites = (sitesQuery.data ?? []).filter((site) => !site.excludeFromInvoicing);
+  const siteIds = invoiceSites.map((s) => s.id);
   const visitQueries = useQueries({
     queries: siteIds.map((siteId) => ({
       queryKey: ["invoice-form-visits", siteId],
@@ -352,7 +353,7 @@ export function InvoiceForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NO_SITE}>{t("fields.sitePlaceholder")}</SelectItem>
-              {(sitesQuery.data ?? []).map((site) => (
+              {invoiceSites.map((site) => (
                 <SelectItem key={site.id} value={site.id}>
                   {site.name}
                 </SelectItem>

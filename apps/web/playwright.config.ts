@@ -51,6 +51,10 @@ export default defineConfig({
         ...process.env,
         E2E: "1",
         API_PORT: String(API_PORT),
+        // Month fixtures and e2e/month.spec.ts are pinned to November 2026.
+        // Without this, a later wall-clock month marks that due month closed
+        // and the upcoming tile drops to 0.
+        SCHEDULING_FIXED_NOW: "2026-11-15T12:00:00.000Z",
         // Task 32: throw-away myPOS pack so the payment-link flow is testable
         // offline (the spec signs the webhook with the same key).
         MYPOS_CONFIG_PACK: loadMyposE2eKeys().configPack,

@@ -4,7 +4,8 @@ import {
   type MeasurementUnit as MeasurementUnitT,
   type MonitoringPointStatus as MonitoringPointStatusT,
 } from "@ddcrm/shared";
-import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useMonitoringControllerBatchChecks, useMonitoringControllerListChecks, useMonitoringControllerListPoints } from "@/api/generated/monitoring/monitoring";
@@ -14,6 +15,7 @@ import {
   useVisitProductsControllerList,
   useVisitProductsControllerRemove,
 } from "@/api/generated/visit-products/visit-products";
+import { getVisitsControllerGetOneQueryKey } from "@/api/generated/visits/visits";
 import { apiFetch, isApiRequestError } from "@/api/mutator";
 import { useAbility } from "@/auth/ability";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -30,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { translateApiError } from "@/lib/error-message";
+import { ClientSignatureSection } from "./-client-signature";
 
 const UNITS = Object.values(MeasurementUnit);
 const STATUSES = Object.values(MonitoringPointStatus);
@@ -41,6 +44,8 @@ export type VisitProductsPanelProps = {
   canEmailServiceReport?: boolean;
   /** Prefill for email confirmation (client billing email). */
   defaultEmailTo?: string | null;
+  /** Set when the client has signed the service report. */
+  clientSignature?: { signedName: string; signedAt: string } | null;
 };
 
 export function VisitProductsPanel({
@@ -48,10 +53,14 @@ export function VisitProductsPanel({
   siteId,
   canEmailServiceReport = false,
   defaultEmailTo = null,
+  clientSignature = null,
 }: VisitProductsPanelProps) {
   const { t } = useTranslation("products");
   const { t: te } = useTranslation("errors");
   const ability = useAbility();
+  const queryClient = useQueryClient();
+  const pendingDrop = useRef<(() => Promise<void>) | null>(null);
+  const [dropOpen, setDropOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailTo, setEmailTo] = useState(defaultEmailTo ?? "");
   const [emailing, setEmailing] = useState(false);
@@ -98,8 +107,32 @@ export function VisitProductsPanel({
     return map;
   }, [checks]);
 
-  async function handleAddProduct() {
+  function askBeforeReportChange(action: () => Promise<boolean>) {
+    const run = async () => {
+      const hadSignature = clientSignature != null;
+      const ok = await action();
+      if (!ok) return;
+      if (hadSignature) {
+        toast.success(t("signature.cleared"));
+        await queryClient.invalidateQueries({
+          queryKey: getVisitsControllerGetOneQueryKey(visitId),
+        });
+      }
+    };
+    if (clientSignature) {
+      pendingDrop.current = run;
+      setDropOpen(true);
+      return;
+    }
+    void run();
+  }
+
+  function requestAddProduct() {
     if (!productId || !(Number(quantity) > 0)) return;
+    askBeforeReportChange(handleAddProduct);
+  }
+
+  async function handleAddProduct(): Promise<boolean> {
     try {
       await createProduct.mutateAsync({
         id: visitId,
@@ -110,21 +143,29 @@ export function VisitProductsPanel({
       setQuantity("1");
       setNotes("");
       void productsQuery.refetch();
+      return true;
     } catch (error) {
       toast.error(
         isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
       );
+      return false;
     }
   }
 
-  async function handleRemove(id: string) {
+  function requestRemove(id: string) {
+    askBeforeReportChange(() => handleRemove(id));
+  }
+
+  async function handleRemove(id: string): Promise<boolean> {
     try {
       await removeProduct.mutateAsync({ id });
       void productsQuery.refetch();
+      return true;
     } catch (error) {
       toast.error(
         isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
       );
+      return false;
     }
   }
 
@@ -138,7 +179,11 @@ export function VisitProductsPanel({
     setChecksDrawer(true);
   }
 
-  async function handleSaveChecks() {
+  function requestSaveChecks() {
+    askBeforeReportChange(handleSaveChecks);
+  }
+
+  async function handleSaveChecks(): Promise<boolean> {
     try {
       await batchChecks.mutateAsync({
         id: visitId,
@@ -152,10 +197,12 @@ export function VisitProductsPanel({
       });
       setChecksDrawer(false);
       void checksQuery.refetch();
+      return true;
     } catch (error) {
       toast.error(
         isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
       );
+      return false;
     }
   }
 
@@ -230,7 +277,7 @@ export function VisitProductsPanel({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => void handleRemove(vp.id)}
+                          onClick={() => requestRemove(vp.id)}
                         >
                           {t("visit.remove")}
                         </Button>
@@ -288,6 +335,8 @@ export function VisitProductsPanel({
         </Card>
       </div>
 
+      <ClientSignatureSection visitId={visitId} clientSignature={clientSignature} />
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           type="button"
@@ -317,6 +366,20 @@ export function VisitProductsPanel({
           {t("report.queued", { jobId: queuedJobId })}
         </p>
       ) : null}
+
+      <ConfirmDialog
+        open={dropOpen}
+        onOpenChange={setDropOpen}
+        title={t("signature.dropTitle")}
+        description={t("signature.dropDescription")}
+        confirmLabel={t("signature.dropConfirm")}
+        onConfirm={() => {
+          const action = pendingDrop.current;
+          pendingDrop.current = null;
+          setDropOpen(false);
+          if (action) void action();
+        }}
+      />
 
       <ConfirmDialog
         open={emailOpen}
@@ -402,7 +465,7 @@ export function VisitProductsPanel({
             className="w-full"
             data-testid="visit-product-save"
             disabled={!productId || createProduct.isPending}
-            onClick={() => void handleAddProduct()}
+            onClick={requestAddProduct}
           >
             {t("save")}
           </Button>
@@ -443,7 +506,7 @@ export function VisitProductsPanel({
             className="w-full"
             data-testid="visit-checks-save"
             disabled={batchChecks.isPending}
-            onClick={() => void handleSaveChecks()}
+            onClick={requestSaveChecks}
           >
             {t("save")}
           </Button>

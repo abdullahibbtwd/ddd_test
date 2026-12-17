@@ -19,7 +19,7 @@
 | Subscription | manage | manage | read when the site’s area is in user’s `areaIds` (`siteAreaId`) |
 | Visit | manage | manage | create / read / update (cancel) when the site’s area is in `areaIds`; ownership + 7-day / 24-hour windows enforced in the API; **no delete** |
 | Scheduling (`scheduling.read`) | manage (via all) | read | read (sites via `accessibleSiteWhere`) |
-| Invoice | manage (incl. issue, issueForOwnVisit, cancelViaCreditNote, sendEmail, sendReminder, batchCreate) | manage + named issue / issueForOwnVisit / cancelViaCreditNote / sendEmail / sendReminder / batchCreate | **`issueForOwnVisit` only** — `POST /api/visits/:id/issue-invoice` when site in `areaIds` **and** (`visit.created_by = actor` **or** actor is `LEAD` on `visit_employees`) (out-of-area → 404; neither creator nor LEAD → 403 `VISIT_NOT_OWNED`). Covers office-pre-created visits where FIELD is the lead. No create/issue/read/nav. Issued invoices immutable (DB trigger); general invoice routes → 403 `FIELD_INVOICE_FORBIDDEN` |
+| Invoice | manage (incl. issue, issueForOwnVisit, cancelViaCreditNote, sendEmail, sendReminder, batchCreate). **ADMIN-only:** PATCH an ISSUED invoice (same number) and POST `/cancel` on ISSUED. Enforced in the API; DB trigger still rejects issued mutations unless the request sets `app.allow_issued_invoice_mutation`. | manage + named issue / issueForOwnVisit / cancelViaCreditNote / sendEmail / sendReminder / batchCreate. Issued invoices stay locked: PATCH → 409 `INVOICE_ALREADY_ISSUED`; cancel ISSUED → 403. Drafts remain editable/cancellable. | **`issueForOwnVisit` only** — `POST /api/visits/:id/issue-invoice` when site in `areaIds` **and** (`visit.created_by = actor` **or** actor is `LEAD` on `visit_employees`) (out-of-area → 404; neither creator nor LEAD → 403 `VISIT_NOT_OWNED`). Covers office-pre-created visits where FIELD is the lead. No create/issue/read/nav. Issued invoices immutable (DB trigger); general invoice routes → 403 `FIELD_INVOICE_FORBIDDEN` |
 | ServiceReport | email (any visit) | email (any visit) | email **own visits only** (`POST /api/visits/:id/service-report/email`; ownership in API) |
 | Payment | manage | manage | create + read; API scopes to visits they recorded / payments they created |
 | CashHandover | manage | manage | **none** |
@@ -29,11 +29,11 @@
 | VisitProduct | manage | manage | manage for **own** visits while not frozen (API) |
 | MonitoringPoint | manage | manage | **read only**; cannot change site count (site edit) |
 | MonitoringPointCheck | manage | manage | manage for **own** visits while not frozen (API) |
-| ClientEmployee | manage (incl. erase, export) | create / read / update / export; **no erase** | **none** on employee CRUD; see HealthCertificate FIELD route |
-| HealthCertificate | manage | manage | **read** redacted on assigned sites only: `GET /api/sites/:siteId/certified-employees` — names + nextRenewalAt + status; job title → `[скрито]`; **READ_PII** audited |
-| Agreement | manage (incl. renew) | manage + renew | **none** |
-| FoodSchedule | manage | manage | **none** |
-| FoodRecord | manage | manage | **none** |
+| ClientEmployee | manage (incl. erase, export) | create / read / update / export; **no erase** | create / read / update for employees on sites in assigned areas; **no erase, no export** |
+| HealthCertificate | manage | manage | create / read / update on sites in assigned areas. `GET /api/sites/:siteId/certified-employees` stays redacted (job title → `[скрито]`). Erase of the employee stays ADMIN |
+| Agreement | manage (incl. renew) | manage + renew | create / read / update / renew on sites in assigned areas |
+| FoodSchedule | manage | manage | create / read / update on sites in assigned areas |
+| FoodRecord | manage | manage | create / read / update on sites in assigned areas |
 | Notification | manage (summary counts) | read + update **own** rows only | read + update **own** rows only |
 | Report | read (JSON + Excel/PDF export) | read (JSON + Excel/PDF export) | **none** (nav hidden; API 403) |
 | CompanyProfile (Task 22) | manage (`GET`/`PATCH /api/company-profile`, Settings → Фирма) | **none** (403) | **none** (403) |
@@ -63,7 +63,7 @@ Covered by `apps/api/test/default-deny.spec.ts`.
 
 | Subject | ADMIN | OFFICE | FIELD |
 |---|---|---|---|
-| Invoice | manage (done) | manage (done) | Task 25: `issueForOwnVisit` only; never update/delete issued |
+| Invoice | manage (done); may edit/cancel issued | manage (done); issued locked | Task 25: `issueForOwnVisit` only; never update/delete issued |
 | Report (Phase 12 view/export) | read | read | **none** (service-report PDF stays on Visit) |
 
 ## Notifications (Task 20)

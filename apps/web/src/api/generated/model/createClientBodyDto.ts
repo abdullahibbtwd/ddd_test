@@ -7,6 +7,7 @@
  */
 import type { CreateClientBodyDtoKind } from "./createClientBodyDtoKind";
 import type { CreateClientBodyDtoPreferredPaymentMethod } from "./createClientBodyDtoPreferredPaymentMethod";
+import type { CreateClientBodyDtoServicesItem } from "./createClientBodyDtoServicesItem";
 
 export interface CreateClientBodyDto {
   kind: CreateClientBodyDtoKind;
@@ -41,4 +42,6 @@ export interface CreateClientBodyDto {
    */
   notes?: string | null;
   notifyByEmail?: boolean;
+  /** @maxItems 4 */
+  services?: CreateClientBodyDtoServicesItem[];
 }

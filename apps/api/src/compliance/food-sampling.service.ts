@@ -14,6 +14,8 @@ import {
   type FoodScheduleListQuery,
   type FoodSchedulePage,
   type FoodScheduleUpdateBody,
+  type AppAbility,
+  type AppAction,
 } from "@ddcrm/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import type { AuthRequestUser } from "../auth/auth.types";
@@ -26,6 +28,7 @@ import type {
 } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
+import { assertRecordArea, restrictedSiteWhere } from "./site-scope";
 
 type ScheduleRow = FoodSamplingSchedule & {
   site?: { name: string } | null;
@@ -50,24 +53,26 @@ export class FoodSamplingService {
     });
   }
 
-  private assertScheduleManage(user: AuthRequestUser): void {
+  private assertSchedule(
+    user: AuthRequestUser,
+    action: Extract<AppAction, "create" | "read" | "update">,
+  ): AppAbility {
     const ability = this.abilityFor(user);
-    if (
-      !ability.can("manage", "FoodSchedule") &&
-      !ability.can("manage", "all")
-    ) {
+    if (!ability.can(action, "FoodSchedule") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
     }
+    return ability;
   }
 
-  private assertRecordManage(user: AuthRequestUser): void {
+  private assertRecord(
+    user: AuthRequestUser,
+    action: Extract<AppAction, "create" | "read" | "update">,
+  ): AppAbility {
     const ability = this.abilityFor(user);
-    if (
-      !ability.can("manage", "FoodRecord") &&
-      !ability.can("manage", "all")
-    ) {
+    if (!ability.can(action, "FoodRecord") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
     }
+    return ability;
   }
 
   private toScheduleItem(row: ScheduleRow): FoodScheduleItem {
@@ -122,8 +127,10 @@ export class FoodSamplingService {
     user: AuthRequestUser,
     query: FoodScheduleListQuery,
   ): Promise<FoodSchedulePage> {
-    this.assertScheduleManage(user);
+    const ability = this.assertSchedule(user, "read");
     const where: Prisma.FoodSamplingScheduleWhereInput = {};
+    const siteScope = restrictedSiteWhere(ability);
+    if (siteScope) where.site = siteScope;
     if (query.siteId) where.siteId = query.siteId;
     if (query.active !== undefined) where.active = query.active;
 
@@ -150,11 +157,12 @@ export class FoodSamplingService {
     user: AuthRequestUser,
     body: FoodScheduleCreateBody,
   ): Promise<FoodScheduleItem> {
-    this.assertScheduleManage(user);
+    const ability = this.assertSchedule(user, "create");
     const site = await this.prisma.site.findUnique({ where: { id: body.siteId } });
     if (!site) {
       throw new AppException(ErrorCode.NOT_FOUND, "Site not found");
     }
+    assertRecordArea(ability, "create", "FoodSchedule", site.areaId);
     try {
       const row = await this.prisma.foodSamplingSchedule.create({
         data: {
@@ -191,9 +199,10 @@ export class FoodSamplingService {
     id: string,
     body: FoodScheduleUpdateBody,
   ): Promise<FoodScheduleItem> {
-    this.assertScheduleManage(user);
+    const ability = this.assertSchedule(user, "update");
     const existing = await this.prisma.foodSamplingSchedule.findUnique({
       where: { id },
+      include: { site: { select: { areaId: true } } },
     });
     if (!existing) {
       throw new AppException(
@@ -201,6 +210,7 @@ export class FoodSamplingService {
         "Food schedule not found",
       );
     }
+    assertRecordArea(ability, "update", "FoodSchedule", existing.site?.areaId);
     try {
       const row = await this.prisma.foodSamplingSchedule.update({
         where: { id },
@@ -237,11 +247,13 @@ export class FoodSamplingService {
     user: AuthRequestUser,
     query: FoodScheduleDueQuery,
   ): Promise<FoodSchedulePage> {
-    this.assertScheduleManage(user);
+    const ability = this.assertSchedule(user, "read");
     const where: Prisma.FoodSamplingScheduleWhereInput = {
       active: true,
       nextDueAt: { lte: isoDateToDate(query.asOf) },
     };
+    const dueScope = restrictedSiteWhere(ability);
+    if (dueScope) where.site = dueScope;
     const [total, rows] = await Promise.all([
       this.prisma.foodSamplingSchedule.count({ where }),
       this.prisma.foodSamplingSchedule.findMany({
@@ -264,8 +276,10 @@ export class FoodSamplingService {
     user: AuthRequestUser,
     query: FoodRecordListQuery,
   ): Promise<FoodRecordPage> {
-    this.assertRecordManage(user);
+    const ability = this.assertRecord(user, "read");
     const where: Prisma.FoodSampleRecordWhereInput = {};
+    const recordScope = restrictedSiteWhere(ability);
+    if (recordScope) where.site = recordScope;
     if (query.siteId) where.siteId = query.siteId;
     if (query.scheduleId) where.scheduleId = query.scheduleId;
     if (query.resultStatus) where.resultStatus = query.resultStatus;
@@ -298,14 +312,16 @@ export class FoodSamplingService {
     user: AuthRequestUser,
     body: FoodRecordCreateBody,
   ): Promise<FoodRecordItem> {
-    this.assertRecordManage(user);
+    const ability = this.assertRecord(user, "create");
     const site = await this.prisma.site.findUnique({ where: { id: body.siteId } });
     if (!site) {
       throw new AppException(ErrorCode.NOT_FOUND, "Site not found");
     }
+    assertRecordArea(ability, "create", "FoodRecord", site.areaId);
     if (body.scheduleId) {
       const schedule = await this.prisma.foodSamplingSchedule.findUnique({
         where: { id: body.scheduleId },
+        include: { site: { select: { areaId: true } } },
       });
       if (!schedule) {
         throw new AppException(
@@ -313,6 +329,7 @@ export class FoodSamplingService {
           "Food schedule not found",
         );
       }
+      assertRecordArea(ability, "read", "FoodSchedule", schedule.site?.areaId);
     }
 
     const status = body.resultStatus ?? FoodResultStatus.PENDING;
@@ -358,9 +375,10 @@ export class FoodSamplingService {
     id: string,
     body: FoodRecordUpdateBody,
   ): Promise<FoodRecordItem> {
-    this.assertRecordManage(user);
+    const ability = this.assertRecord(user, "update");
     const existing = await this.prisma.foodSampleRecord.findUnique({
       where: { id },
+      include: { site: { select: { areaId: true } } },
     });
     if (!existing) {
       throw new AppException(
@@ -368,6 +386,7 @@ export class FoodSamplingService {
         "Food record not found",
       );
     }
+    assertRecordArea(ability, "update", "FoodRecord", existing.site?.areaId);
     if (existing.resultStatus !== FoodResultStatus.PENDING) {
       throw new AppException(
         ErrorCode.FOOD_RECORD_FROZEN,

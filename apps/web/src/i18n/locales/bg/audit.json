@@ -113,6 +113,12 @@
       "QUARTERLY": "На всеки 3 месеца",
       "ON_DEMAND": "При заявка"
     },
+    "ClientService": {
+      "PEST_CONTROL": "ДДД",
+      "HEALTH_CERTIFICATES": "Здравни книжки",
+      "SMS": "СЖП",
+      "FOOD_SAMPLING": "Вземане на проби от храна"
+    },
     "ServiceType": {
       "INSECT_CONTROL": "Дезинсекция",
       "RODENT_CONTROL": "Дератизация",

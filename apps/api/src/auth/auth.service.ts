@@ -18,6 +18,7 @@ import {
   ACCESS_COOKIE,
   clearAuthCookies,
   REFRESH_COOKIE,
+  REFRESH_COOKIE_MAX_AGE_SECONDS,
   setAuthCookies,
 } from "./cookies";
 import { loadActiveAreaIds, loadActiveAreas } from "./load-active-area-ids";
@@ -32,7 +33,6 @@ import { generateRefreshToken, hashRefreshToken } from "./token.util";
 
 const MAX_FAILED_LOGINS = 10;
 const LOCKOUT_MINUTES = 15;
-const FAMILY_MAX_AGE_DAYS = 90;
 const REFRESH_REUSE_GRACE_MS = 10_000;
 
 type SessionMeta = {
@@ -191,15 +191,6 @@ export class AuthService {
       throw new AppException(ErrorCode.UNAUTHENTICATED, "Refresh token revoked");
     }
 
-    if (session.expiresAt.getTime() <= Date.now()) {
-      throw new AppException(ErrorCode.UNAUTHENTICATED, "Refresh token expired");
-    }
-
-    const familyAgeMs = Date.now() - session.familyStartedAt.getTime();
-    if (familyAgeMs > FAMILY_MAX_AGE_DAYS * 24 * 60 * 60 * 1000) {
-      throw new AppException(ErrorCode.UNAUTHENTICATED, "Refresh family expired");
-    }
-
     if (!session.user.isActive) {
       throw new AppException(ErrorCode.UNAUTHENTICATED, "User deactivated");
     }
@@ -334,8 +325,8 @@ export class AuthService {
   }
 
   /**
-   * Deletes auth_sessions that expired more than `olderThanDays` days ago.
-   * Idempotent — safe to run repeatedly.
+   * Deletes rotated or revoked auth_sessions older than `olderThanDays`.
+   * Live sessions are kept. Idempotent — safe to run repeatedly.
    */
   async cleanupExpiredSessions(olderThanDays = 7): Promise<number> {
     return deleteExpiredAuthSessions(this.prisma, olderThanDays);
@@ -351,9 +342,6 @@ export class AuthService {
     }
     const session = await this.prisma.authSession.findUnique({ where: { id: payload.sid } });
     if (!session || session.revokedAt || session.rotatedAt) {
-      return null;
-    }
-    if (session.expiresAt.getTime() <= Date.now()) {
       return null;
     }
     const areaIds = await loadActiveAreaIds(this.prisma, user.id);
@@ -384,9 +372,7 @@ export class AuthService {
     const familyStartedAt = family?.familyStartedAt ?? new Date();
     const refreshToken = generateRefreshToken();
     const tokenHash = hashRefreshToken(refreshToken);
-    const expiresAt = new Date(
-      Date.now() + this.config.refreshTokenTtlDays * 24 * 60 * 60 * 1000,
-    );
+    const expiresAt = new Date(Date.now() + REFRESH_COOKIE_MAX_AGE_SECONDS * 1000);
 
     await this.prisma.authSession.create({
       data: {
@@ -416,7 +402,6 @@ export class AuthService {
       {
         isProduction: this.config.isProduction,
         accessTokenTtlSeconds: this.config.accessTokenTtlSeconds,
-        refreshTokenTtlDays: this.config.refreshTokenTtlDays,
       },
     );
   }

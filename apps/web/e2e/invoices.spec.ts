@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "./fixtures.js";
 
 const OFFICE = { email: "office@e2e.local", password: "E2eOfficePass1!" };
+const ADMIN = { email: "admin@e2e.local", password: "E2eAdminPass1!" };
 const FIELD = { email: "field@e2e.local", password: "E2eFieldPass1!" };
 
 async function login(page: Page, email: string, password: string) {
@@ -164,6 +165,108 @@ test.describe("invoices", () => {
 
       await page.goto(`/invoices/${invoiceId}`);
       await expect(page.getByTestId("invoice-issued")).toBeVisible();
+    });
+  });
+
+  test.describe("ADMIN issued lock override", () => {
+    test.use({
+      consoleGuard: {
+        allowApiFailures: [
+          { status: 409, url: /\/api\/invoices/ },
+          { status: 403, url: /\/api\/invoices/ },
+        ],
+      },
+    });
+
+    test("admin can edit and cancel an issued invoice; office cannot", async ({
+      page,
+    }, testInfo) => {
+      test.skip(
+        testInfo.project.name === "phone-390",
+        "intentional: role lock is covered on desktop",
+      );
+      test.setTimeout(120_000);
+
+      await login(page, ADMIN.email, ADMIN.password);
+      const clients = await page.request.get("/api/clients?page=1&pageSize=5&search=E2E T23");
+      expect(clients.ok()).toBeTruthy();
+      const clientId = ((await clients.json()) as { items: Array<{ id: string }> }).items[0]?.id;
+      expect(clientId).toBeTruthy();
+
+      const draft = await page.request.post("/api/invoices", {
+        data: {
+          clientId,
+          lines: [
+            {
+              description: "Заключена услуга",
+              quantity: "1.000",
+              unitPrice: "50.00",
+              vatRate: "20.00",
+            },
+          ],
+        },
+      });
+      expect(draft.ok()).toBeTruthy();
+      const invoiceId = ((await draft.json()) as { id: string }).id;
+      const issued = await page.request.post(`/api/invoices/${invoiceId}/issue`, { data: {} });
+      expect(issued.ok()).toBeTruthy();
+      const number = ((await issued.json()) as { number: string }).number;
+
+      await page.goto(`/invoices/${invoiceId}`);
+      await expect(page.getByTestId("invoice-issued")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("invoice-edit-open")).toBeVisible();
+      await page.getByTestId("invoice-edit-open").click();
+      await expect(page.getByTestId("invoice-form")).toBeVisible();
+      await page.getByTestId("invoice-line-description").fill("Поправена услуга");
+      const saveResp = page.waitForResponse(
+        (r) =>
+          r.url().includes(`/api/invoices/${invoiceId}`) &&
+          r.request().method() === "PATCH" &&
+          r.status() === 200,
+      );
+      await page.getByTestId("invoice-save").click();
+      const saved = await saveResp;
+      expect(((await saved.json()) as { number: string }).number).toBe(number);
+      await expect(page.getByTestId("invoice-issued")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("Поправена услуга")).toBeVisible();
+
+      await page.getByTestId("invoice-menu-more").click();
+      await expect(page.getByTestId("invoice-cancel-open")).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      await page.locator('header button[aria-haspopup="menu"]').click();
+      await page.getByRole("menuitem", { name: "Изход" }).click();
+      await expect(page).toHaveURL(/\/login/);
+
+      await login(page, OFFICE.email, OFFICE.password);
+      await page.goto(`/invoices/${invoiceId}`);
+      await expect(page.getByTestId("invoice-issued")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId("invoice-edit-open")).toHaveCount(0);
+      await expect(page.getByTestId("invoice-form")).toHaveCount(0);
+      await page.getByTestId("invoice-menu-more").click();
+      await expect(page.getByTestId("invoice-cancel-open")).toHaveCount(0);
+
+      const patchStatus = await page.evaluate(async (id) => {
+        const res = await fetch(`/api/invoices/${id}`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ notes: "office hack" }),
+        });
+        return res.status;
+      }, invoiceId);
+      expect(patchStatus).toBe(409);
+
+      const cancelStatus = await page.evaluate(async (id) => {
+        const res = await fetch(`/api/invoices/${id}/cancel`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ reason: "Опит от офис" }),
+        });
+        return res.status;
+      }, invoiceId);
+      expect(cancelStatus).toBe(403);
     });
   });
 

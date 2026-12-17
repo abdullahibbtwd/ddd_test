@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -17,10 +18,13 @@ import type { AuthRequestUser } from "../auth/auth.types";
 import { Can } from "../auth/decorators/can.decorator";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import {
+  ClientSignatureBodyDto,
+  ClientSignatureResultDto,
   ServiceReportEmailBodyDto,
   ServiceReportEmailResultDto,
   ServiceReportQueryDto,
 } from "./dto/products.dto";
+import { ClientSignatureService } from "./client-signature.service";
 import { ServiceReportService } from "./service-report.service";
 
 @ApiTags("service-reports")
@@ -28,6 +32,7 @@ import { ServiceReportService } from "./service-report.service";
 export class ServiceReportController {
   constructor(
     @Inject(ServiceReportService) private readonly reports: ServiceReportService,
+    @Inject(ClientSignatureService) private readonly signatures: ClientSignatureService,
   ) {}
 
   @Can("read", "Visit")
@@ -59,5 +64,45 @@ export class ServiceReportController {
     @Body() body: ServiceReportEmailBodyDto,
   ): Promise<ServiceReportEmailResultDto> {
     return this.reports.enqueueEmail(user, id, body);
+  }
+
+  @Can("read", "Visit")
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @Get(":id/client-signature")
+  async getSignature(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    const { buffer } = await this.signatures.readPng(user, id);
+    void reply
+      .header("Content-Type", "image/png")
+      .header("Cache-Control", "private, no-store")
+      .send(buffer);
+  }
+
+  @Can("update", "Visit")
+  @HttpCode(200)
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @ApiBody({ type: ClientSignatureBodyDto })
+  @ZodResponse({ type: ClientSignatureResultDto })
+  @Post(":id/client-signature")
+  async saveSignature(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: ClientSignatureBodyDto,
+  ): Promise<ClientSignatureResultDto> {
+    return this.signatures.save(user, id, body);
+  }
+
+  @Can("update", "Visit")
+  @HttpCode(204)
+  @ApiParam({ name: "id", type: String, format: "uuid" })
+  @Delete(":id/client-signature")
+  async removeSignature(
+    @CurrentUser() user: AuthRequestUser,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.signatures.remove(user, id);
   }
 }

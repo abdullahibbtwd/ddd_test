@@ -56,6 +56,7 @@ export class AppConfigService {
     return this.env.ACCESS_TOKEN_TTL_SECONDS;
   }
 
+  /** Kept so existing env files stay valid. Sessions are not ended from this value. */
   get refreshTokenTtlDays(): number {
     return this.env.REFRESH_TOKEN_TTL_DAYS;
   }

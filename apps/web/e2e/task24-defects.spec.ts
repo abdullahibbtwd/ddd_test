@@ -191,50 +191,19 @@ test.describe("Task 24 defects", () => {
   });
 
   // -------------------------------------------------------------------------
-  // D14 + D15 + D16 — «НЕОТ/ПОТ» copy, points input, «Райони», date input
+  // D14 + D16 — site drawer no longer asks for НЕОТ/ПОТ points; «Райони», date input
   // -------------------------------------------------------------------------
-  test("D14/D15: site drawer shows «НЕОТ/ПОТ» without developer text; the points input accepts 05→5, 0 and empty", async ({
-    page,
-  }) => {
+  test("site drawer does not ask for НЕОТ/ПОТ points", async ({ page }) => {
     test.setTimeout(90_000);
     await login(page, ADMIN);
     await page.goto("/sites");
     await page.getByRole("button", { name: "Нов обект" }).click();
     const drawer = page.getByRole("dialog");
     await expect(drawer).toBeVisible();
-
-    const section = drawer.getByTestId("site-monitoring-section");
-    await expect(section).toContainText("НЕОТ/ПОТ");
-    await expect(section).not.toContainText("PATCH");
-    await expect(section).not.toContainText("/api/");
-    await expect(section).not.toContainText("reconcile");
-    await expect(section).not.toContainText("NEOT");
-    await expect(drawer.getByText("Брой точки (НЕОТ/ПОТ)")).toBeVisible();
-
-    const points = drawer.getByTestId("site-monitoring-count");
-    await expect(points).toHaveAttribute("inputmode", "numeric");
-    await expect(points).toHaveValue("0");
-
-    // Cursor at the end of the default "0": typing 5 must give 5, not "05" stuck at 0.
-    await points.click();
-    await points.press("End");
-    await points.pressSequentially("5");
-    await expect(points).toHaveValue("5");
-
-    // Empty is allowed while editing.
-    await points.fill("");
-    await expect(points).toHaveValue("");
-
-    // "0" is a legal count, leading zeros collapse, non-digits are dropped.
-    await points.pressSequentially("0");
-    await expect(points).toHaveValue("0");
-    await points.fill("");
-    await points.pressSequentially("007");
-    await expect(points).toHaveValue("7");
-    await points.fill("");
-    await points.pressSequentially("1a2");
-    await expect(points).toHaveValue("12");
-    await expect(section).toContainText("Точки НЕОТ/ПОТ — 12");
+    await expect(drawer.getByTestId("site-monitoring-section")).toHaveCount(0);
+    await expect(drawer.getByTestId("site-monitoring-count")).toHaveCount(0);
+    await expect(drawer.getByText("НЕОТ/ПОТ")).toHaveCount(0);
+    await expect(drawer.getByText("Брой точки (НЕОТ/ПОТ)")).toHaveCount(0);
   });
 
   test("D14/D16: «Район/Райони» everywhere (no «Зона/Зони»); html lang=bg; date field is the masked DateInput", async ({

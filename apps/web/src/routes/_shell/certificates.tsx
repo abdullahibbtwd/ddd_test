@@ -5,7 +5,7 @@ import {
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -15,8 +15,12 @@ import {
   useClientEmployeesControllerErase,
   useClientEmployeesControllerExport,
   useClientEmployeesControllerList,
+  useClientEmployeesControllerUpdate,
 } from "@/api/generated/client-employees/client-employees";
-import { useHealthCertificatesControllerCreate } from "@/api/generated/health-certificates/health-certificates";
+import {
+  useHealthCertificatesControllerCreate,
+  useHealthCertificatesControllerUpdate,
+} from "@/api/generated/health-certificates/health-certificates";
 import { useSitesControllerList } from "@/api/generated/sites/sites";
 import { isApiRequestError } from "@/api/mutator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -93,6 +97,7 @@ function CertificatesPage() {
   const search = useSearch({ from: "/_shell/certificates" });
   const queryClient = useQueryClient();
   const isAdmin = user.role === Role.ADMIN;
+  const canExport = user.role === Role.ADMIN || user.role === Role.OFFICE;
 
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>(search.status ?? "all");
@@ -114,6 +119,11 @@ function CertificatesPage() {
 
   const [certLast, setCertLast] = useState("");
   const [certNext, setCertNext] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editJob, setEditJob] = useState("");
+  const [editSite, setEditSite] = useState("");
+  const [editLast, setEditLast] = useState("");
+  const [editNext, setEditNext] = useState("");
 
   const listParams = useMemo(
     () => ({
@@ -137,8 +147,10 @@ function CertificatesPage() {
     { query: { enabled: Boolean(clientId) } },
   );
   const createMutation = useClientEmployeesControllerCreate();
+  const updateMutation = useClientEmployeesControllerUpdate();
   const eraseMutation = useClientEmployeesControllerErase();
   const certCreateMutation = useHealthCertificatesControllerCreate();
+  const certUpdateMutation = useHealthCertificatesControllerUpdate();
   const exportQuery = useClientEmployeesControllerExport(selected?.id ?? "", {
     query: { enabled: false },
   });
@@ -150,10 +162,24 @@ function CertificatesPage() {
   const items = (listQuery.data?.data.items ?? []) as ClientEmployeeItem[];
   const total = listQuery.data?.data.total ?? 0;
   const sites = clientId ? (sitesQuery.data?.data.items ?? []) : [];
+  const editSitesQuery = useSitesControllerList(
+    { page: 1, pageSize: 100, clientId: selected?.clientId },
+    { query: { enabled: Boolean(selected?.clientId) } },
+  );
+  const editSites = selected ? (editSitesQuery.data?.data.items ?? []) : [];
+
+  useEffect(() => {
+    if (!selected) return;
+    setEditName(selected.fullName);
+    setEditJob(selected.jobTitle ?? "");
+    setEditSite(selected.siteId ?? "");
+    setEditLast(selected.latestCertificate?.lastCertifiedAt ?? "");
+    setEditNext(selected.latestCertificate?.nextRenewalAt ?? "");
+  }, [selected]);
 
   async function handleCreate() {
     try {
-      await createMutation.mutateAsync({
+      const created = await createMutation.mutateAsync({
         data: {
           clientId,
           fullName,
@@ -162,11 +188,70 @@ function CertificatesPage() {
           notes: notes || null,
         },
       });
+      await certCreateMutation.mutateAsync({
+        data: {
+          clientEmployeeId: created.data.id,
+          lastCertifiedAt: certLast,
+          nextRenewalAt: certNext,
+        },
+      });
       toast.success(t("toast.created"));
       setCreateOpen(false);
+      setCertLast("");
+      setCertNext("");
       void queryClient.invalidateQueries({
         queryKey: getClientEmployeesControllerListQueryKey(),
       });
+    } catch (error) {
+      if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
+    }
+  }
+
+  async function handleSaveEmployee() {
+    if (!selected || selected.erasedAt) return;
+    try {
+      const saved = await updateMutation.mutateAsync({
+        id: selected.id,
+        data: {
+          fullName: editName.trim(),
+          jobTitle: editJob.trim() || null,
+          siteId: editSite || null,
+        },
+      });
+      let nextSelected = saved.data as ClientEmployeeItem;
+      const certId = selected.latestCertificate?.id;
+      if (certId && editLast && editNext && nextSelected.latestCertificate) {
+        await certUpdateMutation.mutateAsync({
+          id: certId,
+          data: { lastCertifiedAt: editLast, nextRenewalAt: editNext },
+        });
+        nextSelected = {
+          ...nextSelected,
+          latestCertificate: {
+            ...nextSelected.latestCertificate,
+            lastCertifiedAt: editLast,
+            nextRenewalAt: editNext,
+          },
+        };
+      } else if (!certId && editLast && editNext) {
+        const created = await certCreateMutation.mutateAsync({
+          data: {
+            clientEmployeeId: selected.id,
+            lastCertifiedAt: editLast,
+            nextRenewalAt: editNext,
+          },
+        });
+        nextSelected = {
+          ...nextSelected,
+          latestCertificate: created.data,
+        };
+      }
+      toast.success(t("toast.updated"));
+      setSelected(nextSelected);
+      void queryClient.invalidateQueries({
+        queryKey: getClientEmployeesControllerListQueryKey(),
+      });
+      void certsQuery.refetch();
     } catch (error) {
       if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
     }
@@ -409,7 +494,24 @@ function CertificatesPage() {
           <FormField label={t("fields.notes")}>
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
           </FormField>
-          <Button type="button" onClick={() => void handleCreate()} disabled={!clientId || fullName.trim().length < 2}>
+          <FormField label={t("fields.lastCertifiedAt")}>
+            <DateInput value={certLast} onChange={setCertLast} />
+          </FormField>
+          <FormField label={t("fields.nextRenewalAt")}>
+            <DateInput value={certNext} onChange={setCertNext} />
+          </FormField>
+          <Button
+            type="button"
+            data-testid="certificates-save"
+            onClick={() => void handleCreate()}
+            disabled={
+              !clientId ||
+              !siteId ||
+              fullName.trim().length < 2 ||
+              !certLast ||
+              !certNext
+            }
+          >
             {t("save")}
           </Button>
         </div>
@@ -425,19 +527,69 @@ function CertificatesPage() {
         {selected ? (
           <div className="flex flex-col gap-4 p-4">
             <p className="text-sm text-ink-muted">
-              {selected.jobTitle ?? t("emDash")}
-              {t("sep")}
               {selected.clientName ?? t("emDash")}
             </p>
+            {!selected.erasedAt ? (
+              <div className="flex flex-col gap-3">
+                <FormField label={t("fields.fullName")}>
+                  <Input
+                    data-testid="certificate-edit-name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </FormField>
+                <FormField label={t("fields.jobTitle")}>
+                  <Input
+                    data-testid="certificate-edit-job"
+                    value={editJob}
+                    onChange={(e) => setEditJob(e.target.value)}
+                  />
+                </FormField>
+                <FormField label={t("fields.site")}>
+                  <Select
+                    value={editSite || "__none"}
+                    onValueChange={(v) => setEditSite(v === "__none" ? "" : v)}
+                  >
+                    <SelectTrigger data-testid="certificate-edit-site">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none">{t("emDash")}</SelectItem>
+                      {editSites.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField label={t("fields.lastCertifiedAt")}>
+                  <DateInput value={editLast} onChange={setEditLast} />
+                </FormField>
+                <FormField label={t("fields.nextRenewalAt")}>
+                  <DateInput value={editNext} onChange={setEditNext} />
+                </FormField>
+                <Button
+                  type="button"
+                  data-testid="certificate-edit-save"
+                  onClick={() => void handleSaveEmployee()}
+                  disabled={editName.trim().length < 2 || !editSite || !editLast || !editNext}
+                >
+                  {t("save")}
+                </Button>
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                data-testid="certificates-export"
-                onClick={() => void handleExport()}
-              >
-                {t("export")}
-              </Button>
+              {canExport ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-testid="certificates-export"
+                  onClick={() => void handleExport()}
+                >
+                  {t("export")}
+                </Button>
+              ) : null}
               {isAdmin && !selected.erasedAt ? (
                 <Button
                   type="button"

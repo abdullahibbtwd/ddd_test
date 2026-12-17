@@ -39,7 +39,7 @@ export class DefaultProcessor extends WorkerHost {
       async () => {
         if (job.name === AUTH_SESSIONS_CLEANUP_JOB) {
           const deleted = await deleteExpiredAuthSessions(this.prisma);
-          this.logger.log(`Deleted ${deleted} expired auth sessions`);
+          this.logger.log(`Deleted ${deleted} finished auth sessions`);
           return { deleted };
         }
 

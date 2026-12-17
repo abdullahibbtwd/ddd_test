@@ -82,7 +82,6 @@ import { SitesBulkSubscriptionDialog } from "./-sites-bulk-subscription-dialog";
 import { SitesSubscriptionPanel } from "./-sites-subscription-panel";
 import { SitesVisitsPanel } from "./-sites-visits-panel";
 import { extractValidationFieldErrors } from "@/lib/error-message";
-import { normalizePointsInput, parsePointsInput } from "@/lib/points-input";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -136,8 +135,8 @@ export function SitesPage() {
   const [contactPerson, setContactPerson] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [floorArea, setFloorArea] = useState("");
-  const [points, setPoints] = useState("0");
   const [notes, setNotes] = useState("");
+  const [excludeFromInvoicing, setExcludeFromInvoicing] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [geoError, setGeoError] = useState<string | null>(null);
   const [raceDuplicateName, setRaceDuplicateName] = useState<string | null>(null);
@@ -298,8 +297,8 @@ export function SitesPage() {
     setContactPerson("");
     setContactPhone("");
     setFloorArea("");
-    setPoints("0");
     setNotes("");
+    setExcludeFromInvoicing(false);
     setFieldErrors({});
     setGeoError(null);
     setRaceDuplicateName(null);
@@ -342,8 +341,8 @@ export function SitesPage() {
       setContactPerson(full.contactPerson ?? "");
       setContactPhone(full.contactPhone ?? "");
       setFloorArea(full.floorAreaM2 != null ? String(full.floorAreaM2) : "");
-      setPoints(String(full.monitoringPointsCount));
       setNotes(full.notes ?? "");
+      setExcludeFromInvoicing(full.excludeFromInvoicing === true);
       setFieldErrors({});
     })();
     // Intentionally omit resetForm: re-running when default area/type ids refresh would loop.
@@ -423,7 +422,6 @@ export function SitesPage() {
     if (clientTab === "new" && clientDupUi.saveBlocked) return;
 
     const floor = floorArea.trim() === "" ? null : Number(floorArea.replace(",", "."));
-    const pointsN = parsePointsInput(points);
     const base = {
       areaId: formAreaId,
       siteTypeId: formTypeId,
@@ -434,9 +432,8 @@ export function SitesPage() {
       contactPerson: contactPerson.trim() || null,
       contactPhone: contactPhone.trim() || null,
       floorAreaM2: floor != null && Number.isFinite(floor) ? floor : null,
-      // D15: empty → null → field omitted (create defaults to 0, edit keeps the count).
-      ...(pointsN === null ? {} : { monitoringPointsCount: pointsN }),
       notes: notes.trim() || null,
+      excludeFromInvoicing,
     };
 
     try {
@@ -623,7 +620,7 @@ export function SitesPage() {
 
       {view === "list" ? (
         isLoading ? (
-          <TableSkeleton rows={6} cols={6} label={t("empty")} />
+          <TableSkeleton rows={6} cols={5} label={t("empty")} />
         ) : isError || items.length === 0 ? (
           <EmptyState message={t("empty")} />
         ) : (
@@ -656,9 +653,6 @@ export function SitesPage() {
                   <TableHead>{t("columns.address")}</TableHead>
                   <TableHead>{t("columns.area")}</TableHead>
                   <TableHead className="hidden min-[640px]:table-cell">{t("columns.type")}</TableHead>
-                  <TableHead numeric className="hidden min-[640px]:table-cell">
-                    {t("columns.points")}
-                  </TableHead>
                   <TableHead>{t("columns.status")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -701,13 +695,15 @@ export function SitesPage() {
                     <TableCell className="hidden min-[640px]:table-cell">
                       <SoftPill>{row.type.name}</SoftPill>
                     </TableCell>
-                    <TableCell numeric className="num hidden min-[640px]:table-cell">
-                      {row.monitoringPointsCount}
-                    </TableCell>
                     <TableCell>
-                      <StatusBadge variant={row.status === SiteStatus.ACTIVE ? "ok" : "neutral"}>
-                        {t(`status.${row.status}`)}
-                      </StatusBadge>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge variant={row.status === SiteStatus.ACTIVE ? "ok" : "neutral"}>
+                          {t(`status.${row.status}`)}
+                        </StatusBadge>
+                        {row.excludeFromInvoicing ? (
+                          <SoftPill data-testid="site-no-invoice">{t("noInvoice")}</SoftPill>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -724,17 +720,19 @@ export function SitesPage() {
                           <p className="truncate font-semibold text-ink">{row.name}</p>
                           <p className="truncate text-xs text-ink-muted">{row.client.name}</p>
                         </div>
-                        <StatusBadge variant={row.status === SiteStatus.ACTIVE ? "ok" : "neutral"}>
-                          {t(`status.${row.status}`)}
-                        </StatusBadge>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <StatusBadge variant={row.status === SiteStatus.ACTIVE ? "ok" : "neutral"}>
+                            {t(`status.${row.status}`)}
+                          </StatusBadge>
+                          {row.excludeFromInvoicing ? (
+                            <SoftPill data-testid="site-no-invoice">{t("noInvoice")}</SoftPill>
+                          ) : null}
+                        </div>
                       </div>
                       <p className="mt-2 truncate text-sm text-ink-muted">{row.address}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
                         <SoftPill>{row.type.name}</SoftPill>
                         <span className="text-xs text-ink-muted">{row.area.name}</span>
-                        <span className="ml-auto text-xs tabular-nums text-ink-faint">
-                          {t("columns.points")}: {row.monitoringPointsCount}
-                        </span>
                       </div>
                     </MobileListCard>
                   </li>
@@ -1103,26 +1101,18 @@ export function SitesPage() {
                 data-testid="site-floor-area"
               />
             </FormField>
-            {canManage ? (
-              <section className="space-y-2 rounded-none" data-testid="site-monitoring-section">
-                <p className="text-sm text-ink-muted">
-                  {t("drawer.pointsSection", { count: points || "0" })}
-                </p>
-                <FormField label={t("drawer.points")}>
-                  <Input
-                    value={points}
-                    onChange={(e) => setPoints(normalizePointsInput(e.target.value))}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="off"
-                    className="num"
-                    disabled={readOnly}
-                    data-testid="site-monitoring-count"
-                  />
-                </FormField>
-                <p className="text-xs text-ink-muted">{t("drawer.pointsHint")}</p>
-              </section>
-            ) : null}
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm text-ink">
+                <Checkbox
+                  checked={excludeFromInvoicing}
+                  disabled={readOnly}
+                  onCheckedChange={(value) => setExcludeFromInvoicing(value === true)}
+                  data-testid="site-exclude-from-invoicing"
+                />
+                {t("drawer.excludeFromInvoicing")}
+              </label>
+              <p className="text-sm text-ink-muted">{t("drawer.excludeFromInvoicingHint")}</p>
+            </div>
             {editing ? (
               <SiteCertificatesSection
                 siteId={editing.id}

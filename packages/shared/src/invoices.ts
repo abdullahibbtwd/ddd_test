@@ -374,11 +374,14 @@ export type BatchCreateBody = z.infer<typeof BatchCreateBodySchema>;
 export const BatchDueSkipReason = {
   NOT_DUE: "NOT_DUE",
   NO_ACTIVE_SUBSCRIPTION: "NO_ACTIVE_SUBSCRIPTION",
+  /** Site is marked "Без фактура" (`sites.exclude_from_invoicing`). */
+  NOT_INVOICED: "NOT_INVOICED",
 } as const;
 
 export const BatchDueSkipReasonSchema = z.enum([
   BatchDueSkipReason.NOT_DUE,
   BatchDueSkipReason.NO_ACTIVE_SUBSCRIPTION,
+  BatchDueSkipReason.NOT_INVOICED,
 ]);
 
 export type BatchDueSkipReason = z.infer<typeof BatchDueSkipReasonSchema>;

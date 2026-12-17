@@ -1,5 +1,6 @@
 import {
   ClientKind,
+  ClientService,
   createId,
   defineAbilityFor,
   ErrorCode,
@@ -49,6 +50,7 @@ type SiteWithRelations = {
   contactPhone: string | null;
   floorAreaM2: Decimal | null;
   monitoringPointsCount: number;
+  excludeFromInvoicing: boolean;
   notes: string | null;
   terminatedAt: Date | null;
   createdAt: Date;
@@ -88,6 +90,7 @@ export class SitesService {
       type: { id: row.siteType.id, name: row.siteType.name },
       client: { id: row.client.id, name: row.client.name },
       monitoringPointsCount: row.monitoringPointsCount,
+      excludeFromInvoicing: row.excludeFromInvoicing,
       latitude: this.toNumber(row.latitude),
       longitude: this.toNumber(row.longitude),
     };
@@ -117,6 +120,7 @@ export class SitesService {
       contactPhone: row.contactPhone,
       floorAreaM2: this.toNumber(row.floorAreaM2),
       monitoringPointsCount: row.monitoringPointsCount,
+      excludeFromInvoicing: row.excludeFromInvoicing,
       notes: row.notes,
       terminatedAt: row.terminatedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
@@ -292,12 +296,24 @@ export class SitesService {
               },
             }
           : {
-              subscriptions: {
-                none: {
-                  startDate: { lte: today },
-                  OR: [{ endDate: null }, { endDate: { gte: today } }],
+              AND: [
+                {
+                  subscriptions: {
+                    none: {
+                      startDate: { lte: today },
+                      OR: [{ endDate: null }, { endDate: { gte: today } }],
+                    },
+                  },
                 },
-              },
+                // Health-certificates-only (and other non-pest) clients are not
+                // unserviced pest-control sites. Empty services still are.
+                {
+                  OR: [
+                    { client: { services: { isEmpty: true } } },
+                    { client: { services: { has: ClientService.PEST_CONTROL } } },
+                  ],
+                },
+              ],
             };
     return {
       AND: [
@@ -533,6 +549,7 @@ export class SitesService {
           floorAreaM2: body.floorAreaM2 ?? null,
           // Count is owned by the monitoring_points sync trigger after reconcile.
           monitoringPointsCount: 0,
+          excludeFromInvoicing: body.excludeFromInvoicing ?? false,
           notes: body.notes ?? null,
           status: SiteStatus.ACTIVE,
           terminatedAt: null,
@@ -604,6 +621,7 @@ export class SitesService {
             contactPhone,
             floorAreaM2: body.floorAreaM2 ?? null,
             monitoringPointsCount: 0,
+            excludeFromInvoicing: body.excludeFromInvoicing ?? false,
             notes: body.notes ?? null,
             status: SiteStatus.ACTIVE,
             terminatedAt: null,
@@ -663,6 +681,9 @@ export class SitesService {
       data.contactPhone = this.normalizeOptionalPhone(body.contactPhone) ?? null;
     }
     if (body.floorAreaM2 !== undefined) data.floorAreaM2 = body.floorAreaM2;
+    if (body.excludeFromInvoicing !== undefined) {
+      data.excludeFromInvoicing = body.excludeFromInvoicing;
+    }
     // monitoringPointsCount is applied via reconcile (UI uses PATCH site OR
     // POST …/monitoring-points/reconcile). Do not write the denormalized column
     // directly — the monitoring_points trigger owns it.

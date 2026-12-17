@@ -1,4 +1,4 @@
-import { Role, todayInSofia } from "@ddcrm/shared";
+import { normalizeMoneyInput, Role, todayInSofia } from "@ddcrm/shared";
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { Fragment, useMemo, useState } from "react";
@@ -34,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { translateApiError } from "@/lib/error-message";
+import { extractValidationFieldErrors, translateApiError } from "@/lib/error-message";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 
 export const Route = createFileRoute("/_shell/cash")({
@@ -213,6 +213,7 @@ function CashLedgerPage() {
           open={handoverOpen}
           onOpenChange={setHandoverOpen}
           defaultReceiverId={user.id}
+          employees={employees}
           onDone={() => void ledgerQuery.refetch()}
           te={te}
           t={t}
@@ -226,6 +227,7 @@ function HandoverDrawer({
   open,
   onOpenChange,
   defaultReceiverId,
+  employees,
   onDone,
   t,
   te,
@@ -233,6 +235,7 @@ function HandoverDrawer({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultReceiverId: string;
+  employees: Array<{ employeeId: string; outstanding: string }>;
   onDone: () => void;
   t: TFunction<"cash">;
   te: TFunction<"errors">;
@@ -263,13 +266,34 @@ function HandoverDrawer({
   const [handedOverAt, setHandedOverAt] = useState(todayInSofia(new Date()));
   const [receivedByUserId, setReceivedByUserId] = useState(defaultReceiverId);
   const [notes, setNotes] = useState("");
+  const [fieldError, setFieldError] = useState<string | null>(null);
+
+  const selectedOutstanding = employees.find((e) => e.employeeId === employeeId)?.outstanding;
 
   async function handleSave() {
+    setFieldError(null);
+    if (!employeeId) {
+      setFieldError(t("employeeRequired"));
+      return;
+    }
+    if (!receivedByUserId) {
+      setFieldError(t("receivedByRequired"));
+      return;
+    }
+    const normalizedAmount = normalizeMoneyInput(amount);
+    if (!/^\d+(\.\d{1,2})?$/.test(normalizedAmount) || !(Number(normalizedAmount) > 0)) {
+      setFieldError(t("amountInvalid"));
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(handedOverAt)) {
+      setFieldError(t("dateInvalid"));
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         data: {
           employeeId,
-          amount,
+          amount: normalizedAmount,
           handedOverAt,
           receivedByUserId,
           notes: notes || null,
@@ -279,10 +303,25 @@ function HandoverDrawer({
       onOpenChange(false);
       onDone();
     } catch (error) {
-      if (
-        isApiRequestError(error) &&
-        (error.status === 400 || error.status === 422)
-      ) {
+      const fields = extractValidationFieldErrors(error);
+      if (fields.amount) {
+        setFieldError(t("amountInvalid"));
+        return;
+      }
+      if (fields.employeeId) {
+        setFieldError(t("employeeRequired"));
+        return;
+      }
+      if (fields.handedOverAt) {
+        setFieldError(t("dateInvalid"));
+        return;
+      }
+      if (fields.receivedByUserId) {
+        setFieldError(t("receivedByRequired"));
+        return;
+      }
+      if (isApiRequestError(error) && (error.status === 400 || error.status === 422)) {
+        setFieldError(translateApiError(te, error.code));
         return;
       }
       toast.error(
@@ -317,7 +356,13 @@ function HandoverDrawer({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             inputMode="decimal"
+            aria-invalid={fieldError ? true : undefined}
           />
+          {selectedOutstanding != null ? (
+            <p className="text-xs text-ink-muted" data-testid="handover-outstanding-hint">
+              {t("outstandingHint", { amount: formatMoney(Number(selectedOutstanding)) })}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1">
           <Label htmlFor="handover-date">{t("fields.handedOverAt")}</Label>
@@ -354,6 +399,11 @@ function HandoverDrawer({
             onChange={(e) => setNotes(e.target.value)}
           />
         </div>
+        {fieldError ? (
+          <p role="alert" className="text-sm text-bad-ink" data-testid="handover-field-error">
+            {fieldError}
+          </p>
+        ) : null}
         <Button
           className="w-full"
           data-testid="handover-save"

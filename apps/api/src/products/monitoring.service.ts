@@ -34,11 +34,16 @@ import type {
   Prisma,
 } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
+import { clearClientSignature, forgetSignatureObject } from "./client-signature";
 import { mapVisitChildWriteError } from "./sql-errors";
 
 @Injectable()
 export class MonitoringService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(StorageService) private readonly storage: StorageService,
+  ) {}
 
   private abilityFor(user: AuthRequestUser) {
     return defineAbilityFor({
@@ -399,20 +404,25 @@ export class MonitoringService {
       : isoDateToDate(dateToIsoDate(visit.visitDate));
 
     try {
-      const row = await this.prisma.monitoringPointCheck.create({
-        data: {
-          id: createId(),
-          pointId: body.pointId,
-          visitId,
-          checkedAt,
-          status: body.status,
-          notes: body.notes ?? null,
-          photoFileId: null,
-          createdById: user.id,
-        },
-        include: this.checkInclude,
+      const written = await this.prisma.transaction(async (tx) => {
+        const row = await tx.monitoringPointCheck.create({
+          data: {
+            id: createId(),
+            pointId: body.pointId,
+            visitId,
+            checkedAt,
+            status: body.status,
+            notes: body.notes ?? null,
+            photoFileId: null,
+            createdById: user.id,
+          },
+          include: this.checkInclude,
+        });
+        const storageKey = await clearClientSignature(tx, visitId);
+        return { row, storageKey };
       });
-      return this.toCheckItem(row, false);
+      await forgetSignatureObject(this.storage, written.storageKey);
+      return this.toCheckItem(written.row, false);
     } catch (error) {
       mapVisitChildWriteError(error, "check");
     }
@@ -440,7 +450,7 @@ export class MonitoringService {
     const checkedAt = isoDateToDate(dateToIsoDate(visit.visitDate));
 
     try {
-      await this.prisma.transaction(async (tx) => {
+      const storageKey = await this.prisma.transaction(async (tx) => {
         for (const check of body.checks) {
           const existing = await tx.monitoringPointCheck.findUnique({
             where: {
@@ -471,7 +481,9 @@ export class MonitoringService {
             });
           }
         }
+        return clearClientSignature(tx, visitId);
       });
+      await forgetSignatureObject(this.storage, storageKey);
     } catch (error) {
       mapVisitChildWriteError(error, "check");
     }
@@ -507,16 +519,21 @@ export class MonitoringService {
     }
 
     try {
-      const row = await this.prisma.monitoringPointCheck.update({
-        where: { id },
-        data: {
-          status: body.status,
-          notes: body.notes === undefined ? undefined : body.notes,
-          checkedAt: body.checkedAt ? isoDateToDate(body.checkedAt) : undefined,
-        },
-        include: this.checkInclude,
+      const written = await this.prisma.transaction(async (tx) => {
+        const row = await tx.monitoringPointCheck.update({
+          where: { id },
+          data: {
+            status: body.status,
+            notes: body.notes === undefined ? undefined : body.notes,
+            checkedAt: body.checkedAt ? isoDateToDate(body.checkedAt) : undefined,
+          },
+          include: this.checkInclude,
+        });
+        const storageKey = await clearClientSignature(tx, existing.visitId);
+        return { row, storageKey };
       });
-      return this.toCheckItem(row, false);
+      await forgetSignatureObject(this.storage, written.storageKey);
+      return this.toCheckItem(written.row, false);
     } catch (error) {
       mapVisitChildWriteError(error, "check");
     }
@@ -543,7 +560,11 @@ export class MonitoringService {
     }
 
     try {
-      await this.prisma.monitoringPointCheck.delete({ where: { id } });
+      const storageKey = await this.prisma.transaction(async (tx) => {
+        await tx.monitoringPointCheck.delete({ where: { id } });
+        return clearClientSignature(tx, existing.visitId);
+      });
+      await forgetSignatureObject(this.storage, storageKey);
     } catch (error) {
       mapVisitChildWriteError(error, "check");
     }

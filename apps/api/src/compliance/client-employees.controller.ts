@@ -76,7 +76,7 @@ export class ClientEmployeesController {
     return this.employees.export(user, id);
   }
 
-  @Can("manage", "HealthCertificate")
+  @Can("read", "HealthCertificate")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ZodResponse({ type: HealthCertificatePageDto })
   @Get(":id/certificates")

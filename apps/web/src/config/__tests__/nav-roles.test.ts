@@ -29,7 +29,16 @@ describe("nav filtering by role", () => {
 
   it("FIELD sees dashboard, sites, month, visits, cash; no invoices/payments/products; home is /", () => {
     const keys = navItemsForRole(Role.FIELD).map((i) => i.key);
-    expect(keys.sort()).toEqual(["cash", "dashboard", "month", "sites", "visits"]);
+    expect(keys.sort()).toEqual([
+      "agreements",
+      "cash",
+      "certificates",
+      "dashboard",
+      "food",
+      "month",
+      "sites",
+      "visits",
+    ]);
     expect(homePathForRole(Role.FIELD)).toBe("/");
     expect(canAccessPath(Role.FIELD, "/settings")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/")).toBe(true);
@@ -39,9 +48,9 @@ describe("nav filtering by role", () => {
     expect(canAccessPath(Role.FIELD, "/cash")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/visits")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/products")).toBe(false);
-    expect(canAccessPath(Role.FIELD, "/certificates")).toBe(false);
-    expect(canAccessPath(Role.FIELD, "/agreements")).toBe(false);
-    expect(canAccessPath(Role.FIELD, "/food")).toBe(false);
+    expect(canAccessPath(Role.FIELD, "/certificates")).toBe(true);
+    expect(canAccessPath(Role.FIELD, "/agreements")).toBe(true);
+    expect(canAccessPath(Role.FIELD, "/food")).toBe(true);
     expect(canAccessPath(Role.FIELD, "/payments")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/invoices")).toBe(false);
     expect(canAccessPath(Role.FIELD, "/invoices/new")).toBe(false);

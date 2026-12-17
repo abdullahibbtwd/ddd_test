@@ -15,6 +15,7 @@ import {
   useAgreementsControllerCreate,
   useAgreementsControllerList,
   useAgreementsControllerRenew,
+  useAgreementsControllerUpdate,
 } from "@/api/generated/agreements/agreements";
 import type {
   AgreementCreateBodyDto,
@@ -106,6 +107,10 @@ function AgreementsPage() {
   );
   const [createOpen, setCreateOpen] = useState(false);
   const [renewTarget, setRenewTarget] = useState<AgreementItem | null>(null);
+  const [editTarget, setEditTarget] = useState<AgreementItem | null>(null);
+  const [editSigned, setEditSigned] = useState("");
+  const [editExpires, setEditExpires] = useState("");
+  const [editValue, setEditValue] = useState("");
 
   const [clientId, setClientId] = useState("");
   const [clientLabel, setClientLabel] = useState("");
@@ -143,6 +148,7 @@ function AgreementsPage() {
   );
   const createMutation = useAgreementsControllerCreate();
   const renewMutation = useAgreementsControllerRenew();
+  const updateMutation = useAgreementsControllerUpdate();
 
   const items = (listQuery.data?.data.items ?? []) as AgreementItem[];
   const total = listQuery.data?.data.total ?? 0;
@@ -173,6 +179,35 @@ function AgreementsPage() {
     } catch (error) {
       if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
     }
+  }
+
+  async function handleSaveEdit() {
+    if (!editTarget || updateMutation.isPending) return;
+    try {
+      await updateMutation.mutateAsync({
+        id: editTarget.id,
+        data: {
+          signedAt: editSigned,
+          expiresAt: editExpires,
+          contractValue: editValue,
+        },
+      });
+      toast.success(t("toast.updated"));
+      setEditTarget(null);
+      void queryClient.invalidateQueries({
+        queryKey: getAgreementsControllerListQueryKey(),
+      });
+    } catch (error) {
+      if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
+    }
+  }
+
+  function openEdit(item: AgreementItem) {
+    if (item.storedStatus !== AgreementStatus.ACTIVE) return;
+    setEditSigned(item.signedAt);
+    setEditExpires(item.expiresAt);
+    setEditValue(item.contractValue);
+    setEditTarget(item);
   }
 
   async function handleRenew() {
@@ -300,6 +335,8 @@ function AgreementsPage() {
                 key={item.id}
                 data-testid={`agreement-row-${item.id}`}
                 data-selected={search.agreementId === item.id ? "true" : undefined}
+                interactive
+                onClick={() => openEdit(item)}
               >
                 <TableCell className="font-medium text-ink">{item.clientName ?? t("emDash")}</TableCell>
                 <TableCell>{item.siteName ?? t("emDash")}</TableCell>
@@ -323,7 +360,10 @@ function AgreementsPage() {
                       variant="secondary"
                       size="sm"
                       data-testid="agreements-renew"
-                      onClick={() => setRenewTarget(item)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setRenewTarget(item);
+                      }}
                     >
                       {t("renew")}
                     </Button>
@@ -341,6 +381,7 @@ function AgreementsPage() {
                   key={item.id}
                   data-selected={search.agreementId === item.id ? "true" : undefined}
                   className="rounded-xl border border-[#E2E8F0] bg-[#ffffff] p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04)]"
+                  onClick={() => openEdit(item)}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <p className="min-w-0 truncate font-semibold text-[#0F172A]">
@@ -374,7 +415,10 @@ function AgreementsPage() {
                       size="sm"
                       className="mt-3 w-full"
                       data-testid="agreements-renew-mobile"
-                      onClick={() => setRenewTarget(item)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setRenewTarget(item);
+                      }}
                     >
                       {t("renew")}
                     </Button>
@@ -442,6 +486,38 @@ function AgreementsPage() {
             <Input value={contractValue} onChange={(e) => setContractValue(e.target.value)} />
           </FormField>
           <Button type="button" onClick={() => void handleCreate()}>
+            {t("save")}
+          </Button>
+        </div>
+      </Drawer>
+
+      <Drawer
+        open={!!editTarget}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null);
+        }}
+        title={editTarget?.clientName ?? t("title")}
+      >
+        <div className="flex flex-col gap-3 p-4">
+          <FormField label={t("fields.signedAt")}>
+            <DateInput value={editSigned} onChange={setEditSigned} />
+          </FormField>
+          <FormField label={t("fields.expiresAt")}>
+            <DateInput value={editExpires} onChange={setEditExpires} />
+          </FormField>
+          <FormField label={t("fields.contractValue")}>
+            <Input
+              data-testid="agreement-edit-value"
+              value={editValue}
+              onChange={(e) => setEditValue(e.target.value)}
+            />
+          </FormField>
+          <Button
+            type="button"
+            data-testid="agreement-edit-save"
+            onClick={() => void handleSaveEdit()}
+            disabled={!editSigned || !editExpires || !editValue}
+          >
             {t("save")}
           </Button>
         </div>

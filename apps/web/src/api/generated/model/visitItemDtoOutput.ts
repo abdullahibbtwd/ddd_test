@@ -5,6 +5,7 @@
  * DD CRM backend API
  * OpenAPI spec version: 0.0.0
  */
+import type { VisitItemDtoOutputClientSignature } from "./visitItemDtoOutputClientSignature";
 import type { VisitItemDtoOutputEmployeesItem } from "./visitItemDtoOutputEmployeesItem";
 import type { VisitItemDtoOutputInvoice } from "./visitItemDtoOutputInvoice";
 import type { VisitItemDtoOutputPaymentMethod } from "./visitItemDtoOutputPaymentMethod";
@@ -77,4 +78,6 @@ export interface VisitItemDtoOutput {
    * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
    */
   paymentId?: string | null;
+  /** @nullable */
+  clientSignature?: VisitItemDtoOutputClientSignature;
 }

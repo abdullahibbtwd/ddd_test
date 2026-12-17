@@ -28,8 +28,10 @@
     "area": "Район",
     "type": "Вид",
     "points": "Точки",
-    "status": "Статус"
+    "status": "Статус",
+    "invoice": "Фактура"
   },
+  "noInvoice": "Без фактура",
   "status": {
     "ACTIVE": "Активен",
     "TERMINATED": "Прекратен"
@@ -75,6 +77,8 @@
     "certificatesFieldRow": "{{name}}{{renewal}}{{title}}",
     "certificatesFieldRenewal": " · {{date}}",
     "certificatesFieldTitle": " · {{title}}",
+    "excludeFromInvoicing": "Без фактура",
+    "excludeFromInvoicingHint": "Обектът не влиза в месечното фактуриране и посещенията му не се предлагат за фактура. Другите обекти на клиента се фактурират както досега.",
     "notes": "Бележки",
     "terminate": "Прекрати обекта",
     "activate": "Активирай обекта"

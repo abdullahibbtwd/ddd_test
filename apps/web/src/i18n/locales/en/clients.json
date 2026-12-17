@@ -22,7 +22,8 @@
     "kind": "Type",
     "phone": "Phone",
     "sites": "Sites",
-    "status": "Status"
+    "status": "Status",
+    "services": "Services"
   },
   "tabs": {
     "data": "Details",
@@ -35,6 +36,12 @@
   "kind": {
     "COMPANY": "Company",
     "INDIVIDUAL": "Individual"
+  },
+  "services": {
+    "PEST_CONTROL": "Pest control (DDD)",
+    "HEALTH_CERTIFICATES": "Health certificates",
+    "SMS": "Self-monitoring",
+    "FOOD_SAMPLING": "Food sampling"
   },
   "status": {
     "active": "Active",
@@ -51,6 +58,9 @@
     "createTitle": "New client",
     "editTitle": "Edit client",
     "sectionBasics": "Basic information",
+    "sectionServices": "Services",
+    "servicesHint": "Choose the services this client uses. Health certificates can be the only service, with no pest-control subscription. With nothing selected, the client is still treated as pest control.",
+    "servicesExempt": "This client has no pest control. Their sites are left off the unserviced and overdue pest-control lists.",
     "sectionContacts": "Contacts and payment",
     "kind": "Type",
     "nameCompany": "Company name",

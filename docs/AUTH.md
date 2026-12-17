@@ -2,19 +2,20 @@
 
 ## Token model
 
-- **access_token** — short-lived JWT (HS256 only), default TTL 15 minutes (`ACCESS_TOKEN_TTL_SECONDS`). Cookie name `access_token`, path `/api`, `httpOnly`, `SameSite=Strict`, `Secure` when `NODE_ENV=production`.
-- **refresh_token** — opaque 32-byte random value (base64url). Cookie name `refresh_token`, path `/api/auth`, same cookie flags, default TTL 30 days. Only the **SHA-256 hash** is stored in `auth_sessions.token_hash`.
+- **access_token** — short-lived JWT (HS256 only), default TTL 15 minutes (`ACCESS_TOKEN_TTL_SECONDS`). Cookie name `access_token`, path `/api`, `httpOnly`, `SameSite=Strict`, `Secure` when `NODE_ENV=production`. The web app refreshes it silently, including when `/api/auth/me` returns 401, so this TTL does not sign the user out.
+- **refresh_token** — opaque 32-byte random value (base64url). Cookie name `refresh_token`, path `/api/auth`, same cookie flags, persistent `Max-Age` of 400 days (renewed on every login and refresh). Only the **SHA-256 hash** is stored in `auth_sessions.token_hash`.
+- A session lasts until the user logs out or an admin deactivates the account. Inactivity, closing the browser, and reopening the home-screen app do not end it. `REFRESH_TOKEN_TTL_DAYS` is ignored and kept only so existing env files stay valid. `auth_sessions.expires_at` records the cookie window and is not an authentication cutoff.
 - Tokens are never returned in JSON bodies and must never be read from `localStorage` or JS memory.
 
 ## Refresh rotation
 
 Atomic rules on `POST /api/auth/refresh`:
 
-1. Unknown, revoked, expired, or family older than 90 days → 401.
+1. Unknown or revoked → 401. Age of the token or of the family does not reject the refresh.
 2. Already rotated less than 10 seconds ago → 401 **without** revoking the family (concurrent tabs).
 3. Already rotated more than 10 seconds ago → reuse attack: revoke the **whole** family, then 401.
 4. Otherwise: `updateMany` where `rotated_at IS NULL`, create a new session in the same family, set new cookies.
-5. Deactivated users can never refresh.
+5. Deactivated users can never refresh. An open access token is rejected on the next request because the user row is inactive and deactivation revokes every session.
 
 ## Guards
 

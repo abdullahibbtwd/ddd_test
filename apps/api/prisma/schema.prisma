@@ -64,6 +64,14 @@ enum AgreementServiceType {
   OTHER
 }
 
+/// Lines of business recorded on the client. Pest control stays on the site subscription.
+enum ClientService {
+  PEST_CONTROL
+  HEALTH_CERTIFICATES
+  SMS
+  FOOD_SAMPLING
+}
+
 enum VisitStatus {
   ACTIVE
   CANCELLED
@@ -256,6 +264,7 @@ model UserArea {
 }
 
 /// Append-only session rows (no updated_at). Soft state via rotated_at / revoked_at.
+/// expires_at records the refresh-cookie window. It does not end a session.
 model AuthSession {
   id              String    @id @db.Uuid
   userId          String    @map("user_id") @db.Uuid
@@ -293,6 +302,8 @@ model Client {
   notes                   String?
   /// Agreement-expiry email to this client. Off unless the office turns it on.
   notifyByEmail           Boolean         @default(false) @map("notify_by_email")
+  /// Empty means pest control is still expected (clients created before this column).
+  services                ClientService[] @default([])
   isActive                Boolean         @default(true) @map("is_active")
   /// Set when created/updated by a RamboBook import batch (rollback key).
   importBatchId           String?         @map("import_batch_id") @db.Uuid
@@ -337,6 +348,8 @@ model Site {
   contactPhone           String?    @map("contact_phone")
   floorAreaM2            Decimal?   @map("floor_area_m2") @db.Decimal(10, 2)
   monitoringPointsCount  Int        @default(0) @map("monitoring_points_count")
+  /// When true, monthly batch invoicing skips this site and its treatments are not offered for an invoice.
+  excludeFromInvoicing   Boolean    @default(false) @map("exclude_from_invoicing")
   notes                  String?
   status                 SiteStatus @default(ACTIVE)
   terminatedAt           DateTime?  @map("terminated_at") @db.Timestamptz
@@ -408,6 +421,10 @@ model Visit {
   /// Optional collection recorded on the visit (H6). Both null, or both set.
   amountCollected        Decimal?       @map("amount_collected") @db.Decimal(12, 2)
   paymentMethod          PaymentMethod? @map("payment_method")
+  /// On-screen client signature for the service report. All three null, or all three set.
+  clientSignedName       String?        @map("client_signed_name")
+  clientSignedAt         DateTime?      @map("client_signed_at") @db.Timestamptz
+  clientSignatureFileId  String?        @unique @map("client_signature_file_id") @db.Uuid
 
   site         Site            @relation(fields: [siteId], references: [id], onDelete: Restrict)
   subscription Subscription?   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
@@ -419,6 +436,7 @@ model Visit {
   pointChecks  MonitoringPointCheck[]
   emailEvents  EmailEvent[]
   payments     Payment[]
+  clientSignatureFile StoredFile? @relation("VisitClientSignature", fields: [clientSignatureFileId], references: [id], onDelete: Restrict)
 
   @@unique([createdById, clientMutationId], map: "visits_created_by_client_mutation_id_key")
   @@index([siteId, visitDate(sort: Desc)], map: "visits_site_id_visit_date_idx")
@@ -797,6 +815,7 @@ model StoredFile {
   healthCertificates  HealthCertificate[]
   foodSampleRecords   FoodSampleRecord[]
   companyProfiles     CompanyProfile[]
+  visitClientSignatures Visit[]         @relation("VisitClientSignature")
 
   @@map("stored_files")
 }

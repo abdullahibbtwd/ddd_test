@@ -149,7 +149,7 @@ describe("Task 31 final QA fixes", () => {
     fieldCookies = await login("field-t31@test.local");
   });
 
-  it("M6: POST /api/invoices/:id/cancel cancels an issued invoice with reason (ADMIN/OFFICE only)", async () => {
+  it("M6: POST /api/invoices/:id/cancel cancels an issued invoice with reason (ADMIN only)", async () => {
     const created = await ctx.inject({
       method: "POST",
       url: "/api/invoices",
@@ -187,20 +187,29 @@ describe("Task 31 final QA fixes", () => {
     });
     expect(forbidden.statusCode).toBe(403);
 
+    // OFFICE cannot cancel an issued invoice
+    const officeDenied = await ctx.inject({
+      method: "POST",
+      url: `/api/invoices/${invoiceId}/cancel`,
+      headers: hdr(officeCookies),
+      payload: { reason: "Дублирана фактура по грешка" },
+    });
+    expect(officeDenied.statusCode).toBe(403);
+
     // Reason is required (>= 3 chars)
     const badReason = await ctx.inject({
       method: "POST",
       url: `/api/invoices/${invoiceId}/cancel`,
-      headers: hdr(officeCookies),
+      headers: hdr(adminCookies),
       payload: { reason: "ab" },
     });
     expect(badReason.statusCode).toBe(400);
 
-    // OFFICE can cancel with a valid reason
+    // ADMIN can cancel with a valid reason
     const cancelled = await ctx.inject({
       method: "POST",
       url: `/api/invoices/${invoiceId}/cancel`,
-      headers: hdr(officeCookies),
+      headers: hdr(adminCookies),
       payload: { reason: "Дублирана фактура по грешка" },
     });
     expect(cancelled.statusCode).toBe(200);
@@ -208,7 +217,7 @@ describe("Task 31 final QA fixes", () => {
     expect(body.status).toBe(InvoiceStatus.CANCELLED);
     expect(body.cancelReason).toBe("Дублирана фактура по грешка");
     expect(body.cancelledAt).toBeTruthy();
-    expect(body.cancelledBy).toBe(officeId);
+    expect(body.cancelledBy).toBe(adminId);
 
     // Cancelling again returns 409 CONFLICT
     const second = await ctx.inject({

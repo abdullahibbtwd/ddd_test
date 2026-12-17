@@ -101,7 +101,9 @@ describe("myPOS payment links (Task 32)", () => {
   let ctx: AuthTestContext;
   let office: Record<string, string>;
   let field: Record<string, string>;
+  let admin: Record<string, string>;
   let officeId: string;
+  let adminId: string;
   let clientId: string;
   const saved = {
     pack: process.env.MYPOS_CONFIG_PACK,
@@ -132,6 +134,7 @@ describe("myPOS payment links (Task 32)", () => {
   beforeEach(async () => {
     await ctx.db.resetDb();
     officeId = createId();
+    adminId = createId();
     clientId = createId();
     const hash = await hashPassword(password);
     await ctx.db.prisma.client.create({
@@ -166,14 +169,24 @@ describe("myPOS payment links (Task 32)", () => {
           passwordHash: hash,
           passwordChangedAt: new Date(),
         },
+        {
+          id: adminId,
+          email: "admin-link@test.local",
+          name: "Admin Link",
+          role: Role.ADMIN,
+          passwordHash: hash,
+          passwordChangedAt: new Date(),
+        },
       ],
     });
     await configureCompanyProfile(ctx.db.prisma, { updatedById: officeId });
     office = await login(ctx, "office-link@test.local");
     field = await login(ctx, "field-link@test.local");
+    admin = await login(ctx, "admin-link@test.local");
   });
 
   const asOffice = () => ({ ...ORIGIN, cookie: cookieHeader(office) });
+  const asAdmin = () => ({ ...ORIGIN, cookie: cookieHeader(admin) });
 
   /** 100.00 net + 20% VAT = 120.00 gross. */
   async function createInvoice(issue = true) {
@@ -418,7 +431,7 @@ describe("myPOS payment links (Task 32)", () => {
     const cancel = await ctx.inject({
       method: "POST",
       url: `/api/invoices/${inv.id}/cancel`,
-      headers: asOffice(),
+      headers: asAdmin(),
       payload: { reason: "тест анулиране" },
     });
     expect(cancel.statusCode).toBe(200);
@@ -740,7 +753,7 @@ describe("myPOS payment links (Task 32)", () => {
     const cancel = await ctx.inject({
       method: "POST",
       url: `/api/invoices/${inv.id}/cancel`,
-      headers: asOffice(),
+      headers: asAdmin(),
       payload: { reason: "Грешка при издаване" },
     });
     expect(cancel.statusCode).toBeLessThan(300);

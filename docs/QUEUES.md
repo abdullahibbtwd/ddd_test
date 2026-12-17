@@ -115,7 +115,7 @@ await queue.upsertJobScheduler(
 
 | Scheduler id | Job name | When | What |
 |--------------|----------|------|------|
-| `auth-sessions-cleanup` | `auth-sessions-cleanup` | 03:00 Europe/Sofia daily | Delete `auth_sessions` with `expires_at` older than 7 days (idempotent) |
+| `auth-sessions-cleanup` | `auth-sessions-cleanup` | 03:00 Europe/Sofia daily | Delete rotated or revoked `auth_sessions` older than 7 days. Live sessions are kept (idempotent) |
 | `notification-sweep-daily` | `notification-sweep-daily` | 07:00 Europe/Sofia daily (`tz: Europe/Sofia` on the scheduler, not the process TZ) | Create notification rows, then enqueue `send-notification-email` |
 
 ### `notifications` jobs

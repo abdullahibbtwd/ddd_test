@@ -13,6 +13,52 @@ export const ClientKindSchema = z.enum([ClientKind.COMPANY, ClientKind.INDIVIDUA
 
 export type ClientKind = z.infer<typeof ClientKindSchema>;
 
+/** Lines of business on the client. Pest-control visits still live on the site subscription. */
+export const ClientService = {
+  PEST_CONTROL: "PEST_CONTROL",
+  HEALTH_CERTIFICATES: "HEALTH_CERTIFICATES",
+  SMS: "SMS",
+  FOOD_SAMPLING: "FOOD_SAMPLING",
+} as const;
+
+export const ClientServiceSchema = z.enum([
+  ClientService.PEST_CONTROL,
+  ClientService.HEALTH_CERTIFICATES,
+  ClientService.SMS,
+  ClientService.FOOD_SAMPLING,
+]);
+
+export type ClientService = z.infer<typeof ClientServiceSchema>;
+
+export const CLIENT_SERVICE_ORDER = [
+  ClientService.PEST_CONTROL,
+  ClientService.HEALTH_CERTIFICATES,
+  ClientService.SMS,
+  ClientService.FOOD_SAMPLING,
+] as const;
+
+/** Stable order, duplicates dropped. Unknown values are ignored. */
+export function normalizeClientServices(values: readonly string[]): ClientService[] {
+  const set = new Set(values);
+  return CLIENT_SERVICE_ORDER.filter((service) => set.has(service));
+}
+
+/**
+ * A client is outside the pest-control schedule when they have at least one
+ * recorded service and pest control is not among them (for example only
+ * health certificates). An empty list stays on the schedule: those clients
+ * were created before services were recorded and are still expected to have
+ * a pest-control subscription.
+ */
+export function isExemptFromPestControlSchedule(services: readonly string[]): boolean {
+  return services.length > 0 && !services.includes(ClientService.PEST_CONTROL);
+}
+
+export const ClientServicesSchema = z
+  .array(ClientServiceSchema)
+  .max(CLIENT_SERVICE_ORDER.length)
+  .transform((values) => normalizeClientServices(values));
+
 /** Bulgarian and Latin look-alike legal-form tokens stripped during name normalization. */
 const LEGAL_FORMS = [
   "ЕООД",
@@ -135,6 +181,8 @@ export const ClientItemSchema = z.object({
   notes: z.string().nullable(),
   /** When true, agreement-expiry emails may be sent to this client's email. Default off. */
   notifyByEmail: z.boolean(),
+  /** Recorded lines of business. Empty means pest control is still expected. */
+  services: z.array(ClientServiceSchema),
   isActive: z.boolean(),
   /** Count of sites with status ACTIVE for this client. */
   activeSiteCount: z.number().int().nonnegative(),
@@ -212,6 +260,7 @@ const CreateClientBaseSchema = z.object({
   preferredPaymentMethod: PaymentMethodSchema.nullable().optional(),
   notes: optionalText(2000),
   notifyByEmail: z.boolean().optional(),
+  services: ClientServicesSchema.optional(),
 });
 
 export const CreateClientBodySchema = CreateClientBaseSchema.superRefine((value, ctx) => {

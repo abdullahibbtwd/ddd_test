@@ -1,6 +1,6 @@
 import { ErrorCode } from "@ddcrm/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError, apiFetch, mapErrorResponse } from "@/api/mutator";
+import { ApiRequestError, apiFetch, mapErrorResponse, resetRefreshState } from "@/api/mutator";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -10,6 +10,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 afterEach(() => {
+  resetRefreshState();
   vi.unstubAllGlobals();
 });
 
@@ -94,5 +95,35 @@ describe("apiFetch", () => {
     const error = await apiFetch("/api/health", { method: "GET" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiRequestError);
     expect(error).toMatchObject({ code: ErrorCode.INTERNAL, status: 0 });
+  });
+
+  it("refreshes a 401 from /api/auth/me and retries", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(401, { code: "UNAUTHENTICATED", message: "Missing access token" }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, {}))
+      .mockResolvedValueOnce(jsonResponse(200, { user: { email: "a@b.c" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await apiFetch<{ data: { user: { email: string } } }>("/api/auth/me");
+
+    expect(result.data.user.email).toBe("a@b.c");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/api/auth/refresh");
+  });
+
+  it("does not refresh a failed login", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(401, { code: "UNAUTHENTICATED", message: "Invalid" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await apiFetch("/api/auth/login", { method: "POST", body: "{}" }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

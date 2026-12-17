@@ -449,4 +449,165 @@ describe("compliance / GDPR (Task 19)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().items.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("FIELD adds and edits certificates, agreements, and food samples only in assigned areas", async () => {
+    const otherAreaId = createId();
+    const otherSiteId = createId();
+    const siteType = await ctx.db.prisma.siteType.findFirstOrThrow();
+    await ctx.db.prisma.area.create({
+      data: { id: otherAreaId, name: "Other area", isActive: true },
+    });
+    await ctx.db.prisma.site.create({
+      data: {
+        id: otherSiteId,
+        clientId,
+        areaId: otherAreaId,
+        siteTypeId: siteType.id,
+        name: "Other site",
+        address: "ул. Друга 1",
+        monitoringPointsCount: 0,
+        status: "ACTIVE",
+      },
+    });
+
+    const employee = await ctx.inject({
+      method: "POST",
+      url: "/api/client-employees",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        clientId,
+        siteId,
+        fullName: "Иван Полев",
+        jobTitle: "Готвач",
+      },
+    });
+    expect(employee.statusCode).toBe(201);
+    const empId = employee.json().id as string;
+
+    const cert = await ctx.inject({
+      method: "POST",
+      url: "/api/health-certificates",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        clientEmployeeId: empId,
+        lastCertifiedAt: "2026-01-01",
+        nextRenewalAt: "2026-12-01",
+      },
+    });
+    expect(cert.statusCode).toBe(201);
+    const certId = cert.json().id as string;
+
+    const editedEmployee = await ctx.inject({
+      method: "PATCH",
+      url: `/api/client-employees/${empId}`,
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: { jobTitle: "Главен готвач" },
+    });
+    expect(editedEmployee.statusCode).toBe(200);
+    expect(editedEmployee.json().jobTitle).toBe("Главен готвач");
+
+    const editedCert = await ctx.inject({
+      method: "PATCH",
+      url: `/api/health-certificates/${certId}`,
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: { nextRenewalAt: "2027-01-15" },
+    });
+    expect(editedCert.statusCode).toBe(200);
+    expect(editedCert.json().nextRenewalAt).toBe("2027-01-15");
+
+    const certAudit = await ctx.db.prisma.auditLog.findFirst({
+      where: { entityType: "health_certificates", entityId: certId, action: "UPDATE" },
+    });
+    expect(certAudit?.actorUserId).toBe(fieldId);
+
+    const outsideEmployee = await ctx.inject({
+      method: "POST",
+      url: "/api/client-employees",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        clientId,
+        siteId: otherSiteId,
+        fullName: "Чужд служител",
+        jobTitle: "Готвач",
+      },
+    });
+    expect(outsideEmployee.statusCode).toBe(404);
+
+    const agreement = await ctx.inject({
+      method: "POST",
+      url: "/api/agreements",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        clientId,
+        siteId,
+        serviceType: AgreementServiceType.SMS,
+        signedAt: "2026-01-01",
+        expiresAt: "2027-01-01",
+        contractValue: "100.00",
+      },
+    });
+    expect(agreement.statusCode).toBe(201);
+    const agreementEdit = await ctx.inject({
+      method: "PATCH",
+      url: `/api/agreements/${agreement.json().id}`,
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: { contractValue: "150.00" },
+    });
+    expect(agreementEdit.statusCode).toBe(200);
+
+    const outsideAgreement = await ctx.inject({
+      method: "POST",
+      url: "/api/agreements",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        clientId,
+        siteId: otherSiteId,
+        serviceType: AgreementServiceType.FOOD_SAMPLING,
+        signedAt: "2026-01-01",
+        expiresAt: "2027-01-01",
+        contractValue: "10.00",
+      },
+    });
+    expect(outsideAgreement.statusCode).toBe(404);
+
+    const sample = await ctx.inject({
+      method: "POST",
+      url: "/api/food-records",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        siteId,
+        collectedAt: "2026-06-01",
+        sampleDescription: "Проба от кухня",
+      },
+    });
+    expect(sample.statusCode).toBe(201);
+    const sampleEdit = await ctx.inject({
+      method: "PATCH",
+      url: `/api/food-records/${sample.json().id}`,
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: { sampleDescription: "Проба от хладилник" },
+    });
+    expect(sampleEdit.statusCode).toBe(200);
+
+    const sampleAudit = await ctx.db.prisma.auditLog.findFirst({
+      where: {
+        entityType: "food_sample_records",
+        entityId: sample.json().id as string,
+        action: "UPDATE",
+      },
+    });
+    expect(sampleAudit?.actorUserId).toBe(fieldId);
+
+    const outsideSample = await ctx.inject({
+      method: "POST",
+      url: "/api/food-records",
+      headers: { cookie: fieldCookie, origin: "http://localhost:5173" },
+      payload: {
+        siteId: otherSiteId,
+        collectedAt: "2026-06-01",
+        sampleDescription: "Чужда проба",
+      },
+    });
+    expect(outsideSample.statusCode).toBe(404);
+  });
 });

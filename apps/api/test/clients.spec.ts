@@ -1,5 +1,6 @@
 import {
   ClientKind,
+  ClientService,
   createId,
   DuplicateReason,
   ErrorCode,
@@ -166,6 +167,37 @@ describe("clients", () => {
       });
       expectInvalidEik(res);
     }
+  });
+
+  it("creates a client with only health certificates and no pest-control subscription", async () => {
+    const admin = await adminSession(ctx);
+    const created = await ctx.inject({
+      method: "POST",
+      url: "/api/clients",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(admin.cookies) },
+      payload: {
+        kind: ClientKind.COMPANY,
+        name: "Само книжки ООД",
+        eik: EIK_VALID.short[2],
+        services: [ClientService.HEALTH_CERTIFICATES],
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const body = created.json() as { id: string; services: string[] };
+    expect(body.services).toEqual([ClientService.HEALTH_CERTIFICATES]);
+
+    const loaded = await ctx.inject({
+      method: "GET",
+      url: `/api/clients/${body.id}`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(admin.cookies) },
+    });
+    expect(loaded.statusCode).toBe(200);
+    expect(loaded.json().services).toEqual([ClientService.HEALTH_CERTIFICATES]);
+
+    const subs = await ctx.db.prisma.subscription.count({
+      where: { site: { clientId: body.id } },
+    });
+    expect(subs).toBe(0);
   });
 
   it("duplicate EIK → 409 DUPLICATE_EIK with existing client details (incl. archived)", async () => {

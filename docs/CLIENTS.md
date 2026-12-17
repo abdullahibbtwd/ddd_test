@@ -18,6 +18,7 @@ Domain model and rules for the `clients` table and `/api/clients` API.
 | `email` | text, nullable | Lowercased in API validation. |
 | `preferred_payment_method` | enum, nullable | `CASH`, `BANK_TRANSFER`, `CARD`, `OTHER` (`PaymentMethod` in `@ddcrm/shared`). |
 | `notes` | text, nullable | Internal notes. |
+| `services` | `ClientService[]` | Lines of business for this client: `PEST_CONTROL`, `HEALTH_CERTIFICATES`, `SMS`, `FOOD_SAMPLING`. Empty by default. A non-empty list with no `PEST_CONTROL` (for example only health certificates) does not require a pest-control subscription and is excluded from unserviced / overdue pest-control lists. An empty list still expects pest control. |
 | `is_active` | boolean | `true` by default; `false` = archived (soft archive, not deleted). |
 | `created_at`, `updated_at` | timestamptz | Standard row timestamps. |
 

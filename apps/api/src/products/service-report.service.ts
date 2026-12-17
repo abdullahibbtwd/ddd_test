@@ -23,6 +23,11 @@ import { loadCompanyProfileOrThrow } from "../company-profile/company-profile.se
 import type { CompanyProfile, Prisma } from "../generated/prisma/client";
 import { PdfService } from "../pdf/pdf.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
+import {
+  clientRepresentativeBlock,
+  signatureSignedOnLabel,
+} from "./client-signature";
 
 export const SERVICE_REPORT_EMAIL_JOB = "send-service-report-email";
 
@@ -105,6 +110,7 @@ const visitReportInclude = {
     include: { point: { select: { label: true, type: true } } },
     orderBy: { point: { label: "asc" as const } },
   },
+  clientSignatureFile: { select: { storageKey: true } },
 } satisfies Prisma.VisitInclude;
 
 @Injectable()
@@ -112,6 +118,7 @@ export class ServiceReportService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(PdfService) private readonly pdf: PdfService,
+    @Inject(StorageService) private readonly storage: StorageService,
     @InjectQueue(QUEUE_NAMES.SERVICE_REPORT_EMAIL)
     private readonly serviceReportEmailQueue: Queue<ServiceReportEmailJobData>,
   ) {}
@@ -184,6 +191,9 @@ export class ServiceReportService {
     visitDate: Date;
     treatmentType: string;
     visitProductsSnapshot: unknown;
+    clientSignedName: string | null;
+    clientSignedAt: Date | null;
+    clientSignatureFile: { storageKey: string } | null;
     site: {
       name: string;
       address: string;
@@ -236,7 +246,22 @@ export class ServiceReportService {
 
     try {
       const profile = await loadCompanyProfileOrThrow(this.prisma);
-      const html = this.pdf.renderTemplate(this.buildContent(visit, products, profile));
+      let pngDataUrl: string | null = null;
+      if (visit.clientSignatureFile && visit.clientSignedName && visit.clientSignedAt) {
+        const bytes = await this.storage.getBuffer(visit.clientSignatureFile.storageKey);
+        pngDataUrl = `data:image/png;base64,${bytes.toString("base64")}`;
+      }
+      const clientBlock = clientRepresentativeBlock({
+        pngDataUrl,
+        signedName: pngDataUrl ? visit.clientSignedName : null,
+        signedOn:
+          pngDataUrl && visit.clientSignedAt
+            ? signatureSignedOnLabel(visit.clientSignedAt)
+            : null,
+      });
+      const html = this.pdf.renderTemplate(
+        this.buildContent(visit, products, profile, clientBlock),
+      );
       const buffer = await this.pdf.fromHtml(html, { footer: false });
       const visitDate = dateToIsoDate(visit.visitDate);
       const filename = `service-report-${slugify(visit.site.name)}-${visitDate}.pdf`;
@@ -367,6 +392,7 @@ export class ServiceReportService {
     },
     products: VisitProductSnapshotEntry[],
     profile: CompanyProfile,
+    clientBlock: string,
   ): string {
     const visitDate = dateToIsoDate(visit.visitDate);
     const treatment = TREATMENT_LABELS[visit.treatmentType] ?? visit.treatmentType;
@@ -472,8 +498,8 @@ export class ServiceReportService {
   ${recBlock}
 
   <div style="margin-top:36px;display:flex;justify-content:space-between;gap:24px">
-    <div style="flex:1;border-top:1px solid #111827;padding-top:6px">Представител на клиента</div>
-    <div style="flex:1;border-top:1px solid #111827;padding-top:6px">Служител</div>
+    ${clientBlock}
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end"><div style="border-top:1px solid #111827;padding-top:6px">Служител</div></div>
   </div>
 </section>`;
   }

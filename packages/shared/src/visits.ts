@@ -53,6 +53,14 @@ export const VisitInvoiceSummarySchema = z.object({
 
 export type VisitInvoiceSummary = z.infer<typeof VisitInvoiceSummarySchema>;
 
+/** Present when the client signed the service report on screen. */
+export const ClientSignatureSummarySchema = z.object({
+  signedName: z.string(),
+  signedAt: z.string().datetime(),
+});
+
+export type ClientSignatureSummary = z.infer<typeof ClientSignatureSummarySchema>;
+
 export const VisitItemSchema = z.object({
   id: z.uuid(),
   siteId: z.uuid(),
@@ -95,6 +103,8 @@ export const VisitItemSchema = z.object({
   paymentMethod: PaymentRecordMethodSchema.nullable().optional(),
   /** Payment row created with the visit, when amountCollected was set. */
   paymentId: z.uuid().nullable().optional(),
+  /** Client signature on the service report. Null when the report is unsigned. */
+  clientSignature: ClientSignatureSummarySchema.nullable().optional(),
 });
 
 export type VisitItem = z.infer<typeof VisitItemSchema>;
@@ -130,6 +140,23 @@ export const ServiceReportEmailResultSchema = z.object({
 });
 
 export type ServiceReportEmailResult = z.infer<typeof ServiceReportEmailResultSchema>;
+
+/** PNG data URL drawn on the visit screen, plus the representative's name. */
+export const ClientSignatureBodySchema = z
+  .object({
+    signedName: z.string().trim().min(1).max(200),
+    image: z.string().trim().min(32).max(400_000),
+  })
+  .strict();
+
+export type ClientSignatureBody = z.infer<typeof ClientSignatureBodySchema>;
+
+export const ClientSignatureResultSchema = z.object({
+  signedName: z.string(),
+  signedAt: z.string().datetime(),
+});
+
+export type ClientSignatureResult = z.infer<typeof ClientSignatureResultSchema>;
 
 export const VisitListQuerySchema = PageQuerySchema.extend({
   siteId: z.uuid().optional(),

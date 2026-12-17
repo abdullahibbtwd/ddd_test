@@ -10,6 +10,7 @@ import {
   ErrorCode,
   formatInvoiceNumber,
   InvoiceStatus,
+  Role,
   VisitStatus,
   firstDayOfMonth,
   issueDataComplete,
@@ -35,6 +36,7 @@ import type {
 } from "../generated/prisma/client";
 import type { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import {
+  allowIssuedInvoiceMutation,
   lockInvoiceCounterForUpdate,
   lockInvoiceForUpdate,
   readInvoiceCounterValue,
@@ -532,9 +534,8 @@ export class InvoicesService {
         treatmentType: true,
         chargedAmount: true,
         siteId: true,
-        site: { select: { name: true, clientId: true, areaId: true } },
+        site: { select: { name: true, clientId: true, areaId: true, excludeFromInvoicing: true } },
         invoiceLinks: {
-          where: excludeInvoiceId ? { invoiceId: { not: excludeInvoiceId } } : undefined,
           select: { invoiceId: true },
           take: 1,
         },
@@ -551,14 +552,24 @@ export class InvoicesService {
           { visitId },
         );
       }
-      if (visit.invoiceLinks.length > 0) {
+      const linkedInvoiceId = visit.invoiceLinks[0]?.invoiceId;
+      const linkedToThisInvoice =
+        excludeInvoiceId !== undefined && linkedInvoiceId === excludeInvoiceId;
+      if (linkedInvoiceId && !linkedToThisInvoice) {
         throw new AppException(
           ErrorCode.VISIT_ALREADY_INVOICED,
           "Visit is already linked to an invoice",
           {
             visitId,
-            conflictingInvoiceId: visit.invoiceLinks[0]!.invoiceId,
+            conflictingInvoiceId: linkedInvoiceId,
           },
+        );
+      }
+      if (visit.site.excludeFromInvoicing && !linkedToThisInvoice) {
+        throw new AppException(
+          ErrorCode.SITE_EXCLUDED_FROM_INVOICING,
+          "Обектът е маркиран без фактура",
+          { siteId: visit.siteId, visitId },
         );
       }
     }
@@ -749,10 +760,17 @@ export class InvoicesService {
     if (body.siteId) {
       const site = await this.prisma.site.findUnique({
         where: { id: body.siteId },
-        select: { id: true, clientId: true, areaId: true },
+        select: { id: true, clientId: true, areaId: true, excludeFromInvoicing: true },
       });
       if (!site || site.clientId !== body.clientId) {
         throw new AppException(ErrorCode.NOT_FOUND, "Site not found for client");
+      }
+      if (site.excludeFromInvoicing) {
+        throw new AppException(
+          ErrorCode.SITE_EXCLUDED_FROM_INVOICING,
+          "Обектът е маркиран без фактура",
+          { siteId: site.id },
+        );
       }
       siteId = site.id;
       areaId = site.areaId;
@@ -866,7 +884,11 @@ export class InvoicesService {
     if (!existing) {
       throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
     }
-    if (existing.status !== InvoiceStatus.DRAFT) {
+    const isIssued = existing.status === InvoiceStatus.ISSUED;
+    if (!isIssued && existing.status !== InvoiceStatus.DRAFT) {
+      throw new AppException(ErrorCode.INVOICE_ALREADY_ISSUED, "Invoice is already issued");
+    }
+    if (isIssued && user.role !== Role.ADMIN) {
       throw new AppException(ErrorCode.INVOICE_ALREADY_ISSUED, "Invoice is already issued");
     }
 
@@ -905,6 +927,10 @@ export class InvoicesService {
       linesToWrite = body.lines ?? [];
     }
 
+    if (isIssued && linesToWrite !== null && linesToWrite.length === 0) {
+      throw new AppException(ErrorCode.EMPTY_INVOICE, "Invoice has no lines");
+    }
+
     try {
       const derivedVisitSite =
         replaceVisits && !existing.siteId && visitsForWrite && visitsForWrite.length > 0
@@ -912,6 +938,54 @@ export class InvoicesService {
           : null;
 
       const row = await this.prisma.transaction(async (tx) => {
+        if (isIssued) {
+          await allowIssuedInvoiceMutation(tx);
+        }
+
+        const locked = await lockInvoiceForUpdate(tx, id);
+        if (!locked) {
+          throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
+        }
+        if (isIssued && locked.status !== InvoiceStatus.ISSUED) {
+          throw new AppException(ErrorCode.INVOICE_ALREADY_ISSUED, "Invoice is already issued");
+        }
+        if (!isIssued && locked.status !== InvoiceStatus.DRAFT) {
+          throw new AppException(ErrorCode.INVOICE_ALREADY_ISSUED, "Invoice is already issued");
+        }
+
+        let clientSnapshot: {
+          clientLegalName: string;
+          clientEik: string;
+          clientVatNumber: string;
+          clientRegisteredAddress: string;
+          clientLegalRepresentative: string;
+          clientEmail: string | null;
+          clientPhone: string | null;
+        } | null = null;
+        if (isIssued) {
+          const client = await tx.client.findUniqueOrThrow({
+            where: { id: clientId },
+            select: {
+              name: true,
+              eik: true,
+              vatNumber: true,
+              registeredAddress: true,
+              legalRepresentative: true,
+              email: true,
+              phone: true,
+            },
+          });
+          clientSnapshot = {
+            clientLegalName: client.name,
+            clientEik: client.eik ?? "",
+            clientVatNumber: client.vatNumber ?? "",
+            clientRegisteredAddress: client.registeredAddress ?? "",
+            clientLegalRepresentative: client.legalRepresentative ?? "",
+            clientEmail: client.email,
+            clientPhone: client.phone,
+          };
+        }
+
         await tx.invoice.update({
           where: { id },
           data: {
@@ -923,6 +997,7 @@ export class InvoicesService {
                   areaId: derivedVisitSite.site.areaId,
                 }
               : {}),
+            ...(clientSnapshot ?? {}),
           },
         });
 
@@ -1131,8 +1206,8 @@ export class InvoicesService {
   }
 
   /**
-   * Direct invoice cancellation (M6): ADMIN/OFFICE only, requires a reason.
-   * Transitions DRAFT or ISSUED → CANCELLED and records reason / timestamp / actor.
+   * Direct invoice cancellation: requires a reason, keeps the original number,
+   * and never deletes the row. Drafts: ADMIN/OFFICE. Issued: ADMIN only.
    */
   async cancel(
     user: AuthRequestUser,
@@ -1163,6 +1238,12 @@ export class InvoicesService {
           throw new AppException(
             ErrorCode.CONFLICT,
             "Invoice is already cancelled",
+          );
+        }
+        if (locked.status === InvoiceStatus.ISSUED && user.role !== Role.ADMIN) {
+          throw new AppException(
+            ErrorCode.FORBIDDEN,
+            "Only an administrator can cancel an issued invoice",
           );
         }
 

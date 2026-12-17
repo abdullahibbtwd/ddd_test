@@ -69,6 +69,7 @@ Legal/financial/snapshot columns never change after issue.
 - `POST /api/invoices/batch` `{ month: YYYY-MM, areaId?, dryRun? }` → creates **DRAFT** invoices (never issues).
 - One draft per ACTIVE site with a current subscription; auto-line from subscription rate/services. If `rate_includes_vat` the rate is the **gross**: unit price = net (`rate / 1.20`, half-up), VAT = gross − net, invoice gross = rate (90.00 incl. 20% → 75.00 + 15.00 = 90.00). Otherwise the rate is net and VAT is added (90.00 excl. → 90.00 + 18.00 = 108.00).
 - Idempotent by `(site_id, billing_month)` (partial unique).
+- A site with **Без фактура** (`sites.exclude_from_invoicing`, off by default) is skipped. The batch reports it in `dueSkipped` with reason `NOT_INVOICED`. Other sites of the same client are invoiced. Its treatments are not offered on the invoice form or via `POST /api/visits/:id/issue-invoice` (409 `SITE_EXCLUDED_FROM_INVOICING`). Recording a treatment, a service report, or a payment is unchanged.
 - `POST /api/invoices/batch/issue` issues selected drafts **each in its own transaction**; partial failure does **not** roll back successes.
 
 ## Lines and VAT
@@ -116,7 +117,7 @@ Singleton `company_profile` row (`id = 'default'`). ADMIN edits it in Settings �
 | `QUARTERLY` | 3 | 02, 05, 08, 11 (a start in March gives 03, 06, 09, 12) | mid-year start is legal |
 | `ON_DEMAND` | — | never | never auto-billed |
 
-Before `start_date` and after `end_date` nothing is due. `POST /api/invoices/batch` (preview and create) returns `dueSkipped: [{ siteId, siteName, clientName, reason }]` with `reason` `NOT_DUE` (frequency says no) or `NO_ACTIVE_SUBSCRIPTION`; `skipped` counts them. The drawer shows «Месецът не е дължим» / «Няма активен абонамент». `createdItems` carries `{ invoiceId, siteId, clientName, siteName }` (the UI never prints raw ids outside the collapsed technical block).
+Before `start_date` and after `end_date` nothing is due. `POST /api/invoices/batch` (preview and create) returns `dueSkipped: [{ siteId, siteName, clientName, reason }]` with `reason` `NOT_DUE` (frequency says no), `NO_ACTIVE_SUBSCRIPTION`, or `NOT_INVOICED` (the site is marked Без фактура); `skipped` counts them. The drawer shows «Месецът не е дължим» / «Няма активен абонамент» / «Без фактура». `createdItems` carries `{ invoiceId, siteId, clientName, siteName }` (the UI never prints raw ids outside the collapsed technical block).
 
 ### Subscription invoice vs visits (D4, Q28)
 

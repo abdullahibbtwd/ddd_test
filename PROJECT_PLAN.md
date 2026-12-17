@@ -119,7 +119,7 @@ Every line comes from the requirements document. "Target" is the phase where it 
 - [ ] **R-4.4-02** Product register: permit details, formulation, active substances, antidote, ventilation and exposure periods, recommendations · P9
 - [ ] **R-4.4-03** NEOT/POT monitoring logs by point, with status of each point · P9
 - [ ] **R-4.4-04** PDF generation for printing and email · P9 (engine already proven in Task 4)
-- [ ] **R-4.4-05** Optional on-screen client signature · Optional
+- [x] **R-4.4-05** Optional on-screen client signature · Optional
 
 ### 4.5 Invoicing (critical)
 

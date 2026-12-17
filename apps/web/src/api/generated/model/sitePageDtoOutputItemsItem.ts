@@ -24,6 +24,7 @@ export type SitePageDtoOutputItemsItem = {
    * @maximum 9007199254740991
    */
   monitoringPointsCount: number;
+  excludeFromInvoicing: boolean;
   /** @nullable */
   latitude: number | null;
   /** @nullable */

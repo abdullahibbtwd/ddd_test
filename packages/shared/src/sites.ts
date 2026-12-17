@@ -109,7 +109,11 @@ export const SiteListQuerySchema = PageQuerySchema.extend({
   areaId: z.uuid().optional(),
   siteTypeId: z.uuid().optional(),
   clientId: z.uuid().optional(),
-  /** When false, only sites with no subscription covering Sofia today. */
+  /**
+   * When false, sites with no pest-control subscription covering Sofia today.
+   * Clients recorded with only non-pest services (for example health certificates)
+   * are omitted. When true, sites that have a covering subscription.
+   */
   hasSubscription: booleanQuery,
   status: z
     .union([SiteStatusSchema, z.literal("ALL")])
@@ -158,6 +162,7 @@ export const SiteListItemSchema = z.object({
   type: SiteRefSchema,
   client: SiteRefSchema,
   monitoringPointsCount: z.number().int().nonnegative(),
+  excludeFromInvoicing: z.boolean(),
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
 });
@@ -216,6 +221,7 @@ export const SiteItemSchema = z.object({
   contactPhone: z.string().nullable(),
   floorAreaM2: z.number().nullable(),
   monitoringPointsCount: z.number().int().nonnegative(),
+  excludeFromInvoicing: z.boolean(),
   notes: z.string().nullable(),
   terminatedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
@@ -312,6 +318,8 @@ const CreateSiteFieldsSchema = z
     // (boolean exclusiveMinimum breaks Orval validation).
     floorAreaM2: z.number().min(0.01).nullable().optional(),
     monitoringPointsCount: z.number().int().nonnegative().optional(),
+    /** "Без фактура". Omitted means off. */
+    excludeFromInvoicing: z.boolean().optional(),
     notes: optionalText(2000),
   })
   .superRefine((value, ctx) => {
@@ -369,6 +377,7 @@ export const UpdateSiteBodySchema = z
       .optional(),
     floorAreaM2: z.number().min(0.01).nullable().optional(),
     monitoringPointsCount: z.number().int().nonnegative().optional(),
+    excludeFromInvoicing: z.boolean().optional(),
     notes: optionalText(2000),
     status: SiteStatusSchema.optional(),
   })

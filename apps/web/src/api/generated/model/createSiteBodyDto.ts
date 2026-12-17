@@ -54,6 +54,7 @@ export interface CreateSiteBodyDto {
    * @maximum 9007199254740991
    */
   monitoringPointsCount?: number;
+  excludeFromInvoicing?: boolean;
   /**
    * @maxLength 2000
    * @nullable

@@ -7,6 +7,7 @@ import {
   expiresWithin,
   Role,
   todayInSofia,
+  type AppAbility,
   type ClientEmployeeCreateBody,
   type ClientEmployeeExport,
   type ClientEmployeeItem,
@@ -29,10 +30,11 @@ import type {
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import { auditReadPii } from "./pii-audit";
+import { assertRecordArea, restrictedSiteWhere } from "./site-scope";
 
 type EmployeeWithRelations = ClientEmployee & {
   client?: { name: string } | null;
-  site?: { name: string } | null;
+  site?: { name: string; areaId?: string } | null;
   certificates?: HealthCertificate[];
 };
 
@@ -52,7 +54,7 @@ export class ClientEmployeesService {
     });
   }
 
-  private assertOfficeRead(user: AuthRequestUser): void {
+  private assertOfficeRead(user: AuthRequestUser): AppAbility {
     const ability = this.abilityFor(user);
     if (
       !ability.can("read", "ClientEmployee") &&
@@ -61,18 +63,22 @@ export class ClientEmployeesService {
     ) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
     }
+    return ability;
   }
 
-  private assertWrite(user: AuthRequestUser): void {
+  private assertWrite(
+    user: AuthRequestUser,
+    action: "create" | "update",
+  ): AppAbility {
     const ability = this.abilityFor(user);
     if (
-      !ability.can("create", "ClientEmployee") &&
-      !ability.can("update", "ClientEmployee") &&
+      !ability.can(action, "ClientEmployee") &&
       !ability.can("manage", "ClientEmployee") &&
       !ability.can("manage", "all")
     ) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
     }
+    return ability;
   }
 
   private toCertificateItem(
@@ -123,13 +129,15 @@ export class ClientEmployeesService {
     user: AuthRequestUser,
     query: ClientEmployeeListQuery,
   ): Promise<ClientEmployeePage> {
-    this.assertOfficeRead(user);
+    const ability = this.assertOfficeRead(user);
     const asOf = todayInSofia(new Date());
 
     const where: Prisma.ClientEmployeeWhereInput = {};
     if (query.clientId) where.clientId = query.clientId;
     if (query.siteId) where.siteId = query.siteId;
     if (!query.includeErased) where.erasedAt = null;
+    const site = restrictedSiteWhere(ability);
+    if (site) where.site = site;
 
     const [total, rows] = await Promise.all([
       this.prisma.clientEmployee.count({ where }),
@@ -179,13 +187,13 @@ export class ClientEmployeesService {
   }
 
   async findOne(user: AuthRequestUser, id: string): Promise<ClientEmployeeItem> {
-    this.assertOfficeRead(user);
+    const ability = this.assertOfficeRead(user);
     const asOf = todayInSofia(new Date());
     const row = await this.prisma.clientEmployee.findUnique({
       where: { id },
       include: {
         client: { select: { name: true } },
-        site: { select: { name: true } },
+        site: { select: { name: true, areaId: true } },
         certificates: { orderBy: { nextRenewalAt: "desc" } },
       },
     });
@@ -195,6 +203,7 @@ export class ClientEmployeesService {
         "Client employee not found",
       );
     }
+    assertRecordArea(ability, "read", "ClientEmployee", row.site?.areaId);
     await auditReadPii(this.audit, {
       table: "client_employees",
       entityIds: [row.id],
@@ -207,7 +216,7 @@ export class ClientEmployeesService {
     user: AuthRequestUser,
     body: ClientEmployeeCreateBody,
   ): Promise<ClientEmployeeItem> {
-    this.assertWrite(user);
+    const ability = this.assertWrite(user, "create");
     const asOf = todayInSofia(new Date());
     const client = await this.prisma.client.findUnique({
       where: { id: body.clientId },
@@ -215,12 +224,15 @@ export class ClientEmployeesService {
     if (!client) {
       throw new AppException(ErrorCode.NOT_FOUND, "Client not found");
     }
+    let areaId: string | null = null;
     if (body.siteId) {
       const site = await this.prisma.site.findUnique({ where: { id: body.siteId } });
       if (!site || site.clientId !== body.clientId) {
         throw new AppException(ErrorCode.NOT_FOUND, "Site not found for client");
       }
+      areaId = site.areaId;
     }
+    assertRecordArea(ability, "create", "ClientEmployee", areaId);
     const row = await this.prisma.clientEmployee.create({
       data: {
         id: createId(),
@@ -245,15 +257,19 @@ export class ClientEmployeesService {
     id: string,
     body: ClientEmployeeUpdateBody,
   ): Promise<ClientEmployeeItem> {
-    this.assertWrite(user);
+    const ability = this.assertWrite(user, "update");
     const asOf = todayInSofia(new Date());
-    const existing = await this.prisma.clientEmployee.findUnique({ where: { id } });
+    const existing = await this.prisma.clientEmployee.findUnique({
+      where: { id },
+      include: { site: { select: { areaId: true } } },
+    });
     if (!existing) {
       throw new AppException(
         ErrorCode.CLIENT_EMPLOYEE_NOT_FOUND,
         "Client employee not found",
       );
     }
+    assertRecordArea(ability, "update", "ClientEmployee", existing.site?.areaId);
     if (existing.erasedAt) {
       throw new AppException(
         ErrorCode.CONFLICT,
@@ -265,6 +281,9 @@ export class ClientEmployeesService {
       if (!site || site.clientId !== existing.clientId) {
         throw new AppException(ErrorCode.NOT_FOUND, "Site not found for client");
       }
+      assertRecordArea(ability, "update", "ClientEmployee", site.areaId);
+    } else if (body.siteId === null) {
+      assertRecordArea(ability, "update", "ClientEmployee", null);
     }
     const row = await this.prisma.clientEmployee.update({
       where: { id },

@@ -71,6 +71,7 @@ export type VisitFormProps = {
 
 export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   const { t } = useTranslation("visits");
+  const { t: tp } = useTranslation("products");
   const { t: te } = useTranslation("errors");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -134,6 +135,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [dropSignatureOpen, setDropSignatureOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
 
   // When site loads and we are creating with a subscription, copy amount/VAT.
@@ -214,8 +216,22 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     return buildVisitEmployees(leadId!, assistIds);
   };
 
-  const handleSave = async () => {
+  const reportFieldsChanged = () => {
+    if (!visit) return false;
+    if (visitDate !== visit.visitDate || treatmentType !== visit.treatmentType) return true;
+    const key = (rows: { userId: string; role: string }[]) =>
+      [...rows].map((row) => `${row.userId}:${row.role}`).sort().join("|");
+    return key(buildEmployees()) !== key(visit.employees);
+  };
+
+  const handleSave = async (acknowledgeSignatureDrop = false) => {
     if (readOnly || !validate()) return;
+    const droppingSignature =
+      mode === "edit" && visit?.clientSignature != null && reportFieldsChanged();
+    if (droppingSignature && !acknowledgeSignatureDrop) {
+      setDropSignatureOpen(true);
+      return;
+    }
     try {
       if (mode === "create") {
         await createMutation.mutateAsync({
@@ -259,6 +275,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
           },
         });
       }
+      if (droppingSignature) toast.success(tp("signature.cleared"));
       await invalidate();
       goBackToVisitsTab();
     } catch (err) {
@@ -605,6 +622,18 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
       </div>
 
       <ConfirmDialog
+        open={dropSignatureOpen}
+        onOpenChange={setDropSignatureOpen}
+        title={tp("signature.dropTitle")}
+        description={tp("signature.dropDescription")}
+        confirmLabel={tp("signature.dropConfirm")}
+        onConfirm={() => {
+          setDropSignatureOpen(false);
+          void handleSave(true);
+        }}
+      />
+
+      <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         title={t("cancelTitle")}
@@ -636,6 +665,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
           siteId={siteId}
           canEmailServiceReport={visit.canEmailServiceReport === true}
           defaultEmailTo={visit.clientEmail ?? null}
+          clientSignature={visit.clientSignature ?? null}
         />
       ) : null}
     </div>

@@ -113,6 +113,12 @@
       "QUARTERLY": "Every 3 months",
       "ON_DEMAND": "On demand"
     },
+    "ClientService": {
+      "PEST_CONTROL": "Pest control",
+      "HEALTH_CERTIFICATES": "Health certificates",
+      "SMS": "Self-monitoring",
+      "FOOD_SAMPLING": "Food sampling"
+    },
     "ServiceType": {
       "INSECT_CONTROL": "Insect control",
       "RODENT_CONTROL": "Rodent control",

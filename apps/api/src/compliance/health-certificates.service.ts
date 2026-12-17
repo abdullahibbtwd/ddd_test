@@ -8,6 +8,8 @@ import {
   redactPersonForField,
   Role,
   todayInSofia,
+  type AppAbility,
+  type AppAction,
   type CertificateCreateBody,
   type CertificateExpiringQuery,
   type CertificateUpdateBody,
@@ -26,6 +28,7 @@ import type { HealthCertificate, Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import { auditReadPii } from "./pii-audit";
+import { assertRecordArea, restrictedSiteWhere } from "./site-scope";
 
 @Injectable()
 export class HealthCertificatesService {
@@ -41,6 +44,17 @@ export class HealthCertificatesService {
       role: user.role,
       areaIds: user.areaIds,
     });
+  }
+
+  private assertAction(
+    user: AuthRequestUser,
+    action: Extract<AppAction, "create" | "read" | "update">,
+  ): AppAbility {
+    const ability = this.abilityFor(user);
+    if (!ability.can(action, "HealthCertificate") && !ability.can("manage", "all")) {
+      throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
+    }
+    return ability;
   }
 
   private assertManage(user: AuthRequestUser): void {
@@ -86,10 +100,11 @@ export class HealthCertificatesService {
     user: AuthRequestUser,
     employeeId: string,
   ): Promise<HealthCertificatePage> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "read");
     const asOf = todayInSofia(new Date());
     const employee = await this.prisma.clientEmployee.findUnique({
       where: { id: employeeId },
+      include: { site: { select: { areaId: true } } },
     });
     if (!employee) {
       throw new AppException(
@@ -97,6 +112,7 @@ export class HealthCertificatesService {
         "Client employee not found",
       );
     }
+    assertRecordArea(ability, "read", "HealthCertificate", employee.site?.areaId);
     await auditReadPii(this.audit, {
       table: "client_employees",
       entityIds: [employeeId],
@@ -121,10 +137,11 @@ export class HealthCertificatesService {
     user: AuthRequestUser,
     body: CertificateCreateBody,
   ): Promise<HealthCertificateItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "create");
     const asOf = todayInSofia(new Date());
     const employee = await this.prisma.clientEmployee.findUnique({
       where: { id: body.clientEmployeeId },
+      include: { site: { select: { areaId: true } } },
     });
     if (!employee || employee.erasedAt) {
       throw new AppException(
@@ -132,6 +149,7 @@ export class HealthCertificatesService {
         "Client employee not found",
       );
     }
+    assertRecordArea(ability, "create", "HealthCertificate", employee.site?.areaId);
     if (body.documentFileId) {
       const file = await this.prisma.storedFile.findUnique({
         where: { id: body.documentFileId },
@@ -163,10 +181,11 @@ export class HealthCertificatesService {
     id: string,
     body: CertificateUpdateBody,
   ): Promise<HealthCertificateItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "update");
     const asOf = todayInSofia(new Date());
     const existing = await this.prisma.healthCertificate.findUnique({
       where: { id },
+      include: { clientEmployee: { include: { site: { select: { areaId: true } } } } },
     });
     if (!existing) {
       throw new AppException(
@@ -174,6 +193,12 @@ export class HealthCertificatesService {
         "Certificate not found",
       );
     }
+    assertRecordArea(
+      ability,
+      "update",
+      "HealthCertificate",
+      existing.clientEmployee.site?.areaId,
+    );
 
     const last =
       body.lastCertifiedAt !== undefined
@@ -212,16 +237,20 @@ export class HealthCertificatesService {
     user: AuthRequestUser,
     query: CertificateExpiringQuery,
   ): Promise<HealthCertificatePage> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "read");
     const asOf = todayInSofia(new Date());
     const limit = addCalendarDays(asOf, query.days);
+    const site = restrictedSiteWhere(ability);
 
     const where: Prisma.HealthCertificateWhereInput = {
       nextRenewalAt: {
         gte: isoDateToDate(asOf),
         lte: isoDateToDate(limit),
       },
-      clientEmployee: { erasedAt: null },
+      clientEmployee: {
+        erasedAt: null,
+        ...(site ? { site } : {}),
+      },
     };
 
     const [total, rows] = await Promise.all([

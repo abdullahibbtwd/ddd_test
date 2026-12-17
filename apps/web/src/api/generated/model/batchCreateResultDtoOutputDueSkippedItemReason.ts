@@ -12,4 +12,5 @@ export type BatchCreateResultDtoOutputDueSkippedItemReason =
 export const BatchCreateResultDtoOutputDueSkippedItemReason = {
   NOT_DUE: "NOT_DUE",
   NO_ACTIVE_SUBSCRIPTION: "NO_ACTIVE_SUBSCRIPTION",
+  NOT_INVOICED: "NOT_INVOICED",
 } as const;

@@ -11,7 +11,7 @@ import {
   ReceiptText,
   Wallet,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -83,7 +83,8 @@ export const Route = createFileRoute("/_shell/invoices_/$id")({
 function InvoiceDetailPage() {
   const { id } = Route.useParams();
   const { user } = useRouteContext({ from: "/_shell" });
-  const canCancelInvoice = user?.role === Role.ADMIN || user?.role === Role.OFFICE;
+  const isAdmin = user?.role === Role.ADMIN;
+  const isOfficeStaff = user?.role === Role.ADMIN || user?.role === Role.OFFICE;
   const { t } = useTranslation("invoices");
   const { t: te } = useTranslation("errors");
   const queryClient = useQueryClient();
@@ -107,6 +108,7 @@ function InvoiceDetailPage() {
   const [reminderForce, setReminderForce] = useState(false);
   // Signed myPOS form from this session's "send payment link" (never persisted).
   const [paymentLink, setPaymentLink] = useState<PaymentLinkResultDtoOutput | null>(null);
+  const [editingIssued, setEditingIssued] = useState(false);
   const { t: tp } = useTranslation("payments");
 
   const detailQuery = useInvoicesControllerGetOne(id);
@@ -123,7 +125,7 @@ function InvoiceDetailPage() {
       invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE);
 
   const canOfferPayLink =
-    canCancelInvoice &&
+    isOfficeStaff &&
     invoice?.status === InvoiceStatus.ISSUED &&
     invoice.documentType === "INVOICE";
   const payLinkStatusQuery = useInvoicePaymentLinkControllerPaymentLinkStatus(id, {
@@ -161,6 +163,10 @@ function InvoiceDetailPage() {
     ]);
   }
 
+  useEffect(() => {
+    setEditingIssued(false);
+  }, [id]);
+
   const handlePaymentLinkPaid = useCallback(() => {
     void Promise.all([
       queryClient.invalidateQueries({
@@ -192,7 +198,10 @@ function InvoiceDetailPage() {
         },
       });
       await invalidate();
-      toast.success(t("saveDraft"));
+      setEditingIssued(false);
+      toast.success(
+        invoice?.status === InvoiceStatus.ISSUED ? t("savedIssued") : t("saveDraft"),
+      );
     } catch (err) {
       if (isApiRequestError(err)) {
         toast.error(translateApiError(te, err.code));
@@ -291,6 +300,48 @@ function InvoiceDetailPage() {
     invoice.status === InvoiceStatus.CANCELLED ||
     invoice.status === InvoiceStatus.CANCELLED_BY_CREDIT_NOTE;
 
+  if (
+    editingIssued &&
+    isAdmin &&
+    invoice.status === InvoiceStatus.ISSUED
+  ) {
+    return (
+      <div data-testid="invoice-issued-edit">
+        <PageHeader
+          title={
+            <span className="font-mono text-3xl tracking-tight">
+              {invoice.number ?? t("draftLabel")}
+            </span>
+          }
+          description={<StatusBadge variant="neutral">{t("status.ISSUED")}</StatusBadge>}
+          actions={
+            <Button asChild variant="secondary">
+              <Link to="/invoices">{t("back")}</Link>
+            </Button>
+          }
+        />
+        <InvoiceForm
+          key={invoice.updatedAt}
+          mode="edit"
+          initial={invoice}
+          saving={updateMutation.isPending}
+          primaryLabel={t("saveIssued")}
+          onSubmit={handleSave}
+          secondaryAction={
+            <Button
+              type="button"
+              variant="secondary"
+              data-testid="invoice-edit-cancel"
+              onClick={() => setEditingIssued(false)}
+            >
+              {t("discardIssuedEdit")}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
   if (isLegalDocument) {
     const snapshot = invoice.snapshot;
     const issuedDate = invoice.issuedAt
@@ -360,6 +411,16 @@ function InvoiceDetailPage() {
               >
                 {t("sendEmail")}
               </Button>
+              {isAdmin && invoice.status === InvoiceStatus.ISSUED ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-testid="invoice-edit-open"
+                  onClick={() => setEditingIssued(true)}
+                >
+                  {t("editIssued")}
+                </Button>
+              ) : null}
               {canCollectPayment ? (
                 <ActionMenu
                   label={t("menuPayment")}
@@ -372,7 +433,7 @@ function InvoiceDetailPage() {
                   >
                     {tp("addPayment")}
                   </ActionMenuItem>
-                  {canCancelInvoice && outstandingAmount !== "0.00" ? (
+                  {isOfficeStaff && outstandingAmount !== "0.00" ? (
                     <ActionMenuItem
                       data-testid="invoice-payment-link-open"
                       onSelect={() => setPaymentLinkOpen(true)}
@@ -407,7 +468,7 @@ function InvoiceDetailPage() {
                         {t("debitNote")}
                       </Link>
                     </ActionMenuItem>
-                    {canCancelInvoice ? (
+                    {isAdmin ? (
                       <>
                         <ActionMenuSeparator />
                         <ActionMenuItem
@@ -695,7 +756,7 @@ function InvoiceDetailPage() {
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {canCancelInvoice && invoice.status === InvoiceStatus.ISSUED ? (
+                  {isOfficeStaff && invoice.status === InvoiceStatus.ISSUED ? (
                     <InvoicePaymentLinkPanel
                       invoiceId={id}
                       result={paymentLink}
@@ -993,7 +1054,7 @@ function InvoiceDetailPage() {
             >
               {t("issue")}
             </Button>
-            {canCancelInvoice ? (
+            {isOfficeStaff ? (
               <Button
                 type="button"
                 variant="secondary"

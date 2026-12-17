@@ -16,6 +16,8 @@ import type { AuthRequestUser } from "../auth/auth.types";
 import { AppException } from "../common/errors/app.exception";
 import type { MeasurementUnit, Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
+import { clearClientSignature, forgetSignatureObject } from "./client-signature";
 import { mapVisitChildWriteError } from "./sql-errors";
 
 type VisitProductRow = {
@@ -33,7 +35,10 @@ type VisitProductRow = {
 
 @Injectable()
 export class VisitProductsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(StorageService) private readonly storage: StorageService,
+  ) {}
 
   private abilityFor(user: AuthRequestUser) {
     return defineAbilityFor({
@@ -159,33 +164,34 @@ export class VisitProductsService {
     });
 
     try {
-      if (existing) {
-        const nextQty = (Number(existing.quantity) + Number(body.quantity)).toFixed(3);
-        const row = await this.prisma.visitProduct.update({
-          where: { id: existing.id },
-          data: {
-            quantity: nextQty,
-            unit: body.unit,
-            notes: body.notes === undefined ? existing.notes : body.notes,
-          },
-          include: this.include,
-        });
-        return this.toItem(row, false);
-      }
-
-      const row = await this.prisma.visitProduct.create({
-        data: {
-          id: createId(),
-          visitId,
-          productId: body.productId,
-          quantity: body.quantity,
-          unit: body.unit,
-          notes: body.notes ?? null,
-          createdById: user.id,
-        },
-        include: this.include,
+      const written = await this.prisma.transaction(async (tx) => {
+        const row = existing
+          ? await tx.visitProduct.update({
+              where: { id: existing.id },
+              data: {
+                quantity: (Number(existing.quantity) + Number(body.quantity)).toFixed(3),
+                unit: body.unit,
+                notes: body.notes === undefined ? existing.notes : body.notes,
+              },
+              include: this.include,
+            })
+          : await tx.visitProduct.create({
+              data: {
+                id: createId(),
+                visitId,
+                productId: body.productId,
+                quantity: body.quantity,
+                unit: body.unit,
+                notes: body.notes ?? null,
+                createdById: user.id,
+              },
+              include: this.include,
+            });
+        const storageKey = await clearClientSignature(tx, visitId);
+        return { row, storageKey };
       });
-      return this.toItem(row, false);
+      await forgetSignatureObject(this.storage, written.storageKey);
+      return this.toItem(written.row, false);
     } catch (error) {
       mapVisitChildWriteError(error, "product");
     }
@@ -219,16 +225,21 @@ export class VisitProductsService {
     }
 
     try {
-      const row = await this.prisma.visitProduct.update({
-        where: { id },
-        data: {
-          quantity: body.quantity,
-          unit: body.unit,
-          notes: body.notes === undefined ? undefined : body.notes,
-        },
-        include: this.include,
+      const written = await this.prisma.transaction(async (tx) => {
+        const row = await tx.visitProduct.update({
+          where: { id },
+          data: {
+            quantity: body.quantity,
+            unit: body.unit,
+            notes: body.notes === undefined ? undefined : body.notes,
+          },
+          include: this.include,
+        });
+        const storageKey = await clearClientSignature(tx, existing.visitId);
+        return { row, storageKey };
       });
-      return this.toItem(row, false);
+      await forgetSignatureObject(this.storage, written.storageKey);
+      return this.toItem(written.row, false);
     } catch (error) {
       mapVisitChildWriteError(error, "product");
     }
@@ -255,7 +266,11 @@ export class VisitProductsService {
     }
 
     try {
-      await this.prisma.visitProduct.delete({ where: { id } });
+      const storageKey = await this.prisma.transaction(async (tx) => {
+        await tx.visitProduct.delete({ where: { id } });
+        return clearClientSignature(tx, existing.visitId);
+      });
+      await forgetSignatureObject(this.storage, storageKey);
     } catch (error) {
       mapVisitChildWriteError(error, "product");
     }

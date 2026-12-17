@@ -36,7 +36,7 @@ export class FoodSchedulesController {
     @Inject(FoodSamplingService) private readonly food: FoodSamplingService,
   ) {}
 
-  @Can("manage", "FoodSchedule")
+  @Can("read", "FoodSchedule")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "siteId", required: false, type: String })
@@ -50,7 +50,7 @@ export class FoodSchedulesController {
     return this.food.findSchedules(user, query);
   }
 
-  @Can("manage", "FoodSchedule")
+  @Can("read", "FoodSchedule")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "asOf", required: true, type: String })
@@ -63,7 +63,7 @@ export class FoodSchedulesController {
     return this.food.findDue(user, query);
   }
 
-  @Can("manage", "FoodSchedule")
+  @Can("create", "FoodSchedule")
   @ApiBody({ type: FoodScheduleCreateBodyDto })
   @ZodResponse({ type: FoodScheduleItemDto })
   @Post()
@@ -74,7 +74,7 @@ export class FoodSchedulesController {
     return this.food.createSchedule(user, body);
   }
 
-  @Can("manage", "FoodSchedule")
+  @Can("update", "FoodSchedule")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ApiBody({ type: FoodScheduleUpdateBodyDto })
   @ZodResponse({ type: FoodScheduleItemDto })
@@ -95,7 +95,7 @@ export class FoodRecordsController {
     @Inject(FoodSamplingService) private readonly food: FoodSamplingService,
   ) {}
 
-  @Can("manage", "FoodRecord")
+  @Can("read", "FoodRecord")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "siteId", required: false, type: String })
@@ -110,7 +110,7 @@ export class FoodRecordsController {
     return this.food.findRecords(user, query);
   }
 
-  @Can("manage", "FoodRecord")
+  @Can("create", "FoodRecord")
   @ApiBody({ type: FoodRecordCreateBodyDto })
   @ZodResponse({ type: FoodRecordItemDto })
   @Post()
@@ -121,7 +121,7 @@ export class FoodRecordsController {
     return this.food.createRecord(user, body);
   }
 
-  @Can("manage", "FoodRecord")
+  @Can("update", "FoodRecord")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ApiBody({ type: FoodRecordUpdateBodyDto })
   @ZodResponse({ type: FoodRecordItemDto })

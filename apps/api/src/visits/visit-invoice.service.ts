@@ -85,6 +85,7 @@ export class VisitInvoiceService {
             name: true,
             clientId: true,
             areaId: true,
+            excludeFromInvoicing: true,
             client: {
               select: {
                 id: true,
@@ -120,6 +121,14 @@ export class VisitInvoiceService {
       throw new AppException(
         ErrorCode.VISIT_NOT_OWNED,
         "Можете да издавате фактура само за посещения, които сте записали или водите като водещ",
+      );
+    }
+
+    if (visit.site.excludeFromInvoicing) {
+      throw new AppException(
+        ErrorCode.SITE_EXCLUDED_FROM_INVOICING,
+        "Обектът е маркиран без фактура",
+        { siteId: visit.site.id, visitId },
       );
     }
 
@@ -338,8 +347,10 @@ export class VisitInvoiceService {
     createdById: string;
     status: string;
     hasInvoice: boolean;
+    excludeFromInvoicing: boolean;
     employees: Array<{ userId: string; roleOnVisit: string }>;
   }): boolean {
+    if (input.excludeFromInvoicing) return false;
     if (input.hasInvoice) return false;
     if (input.status !== VisitStatus.ACTIVE) return false;
     const ability = this.abilityFor(input.user);

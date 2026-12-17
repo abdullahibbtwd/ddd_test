@@ -31,7 +31,7 @@ export class HealthCertificatesController {
     private readonly certificates: HealthCertificatesService,
   ) {}
 
-  @Can("manage", "HealthCertificate")
+  @Can("read", "HealthCertificate")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "days", required: false, type: Number })
@@ -44,7 +44,7 @@ export class HealthCertificatesController {
     return this.certificates.findExpiring(user, query);
   }
 
-  @Can("manage", "HealthCertificate")
+  @Can("create", "HealthCertificate")
   @ApiBody({ type: CertificateCreateBodyDto })
   @ZodResponse({ type: HealthCertificateItemDto })
   @Post()
@@ -55,7 +55,7 @@ export class HealthCertificatesController {
     return this.certificates.create(user, body);
   }
 
-  @Can("manage", "HealthCertificate")
+  @Can("update", "HealthCertificate")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ApiBody({ type: CertificateUpdateBodyDto })
   @ZodResponse({ type: HealthCertificateItemDto })

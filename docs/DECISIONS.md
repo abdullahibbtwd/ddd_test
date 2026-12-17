@@ -141,6 +141,7 @@ One line of reasoning each. Newest themes last.
 - **Status computed server-side once** — `computeScheduleStatus` runs in the API; list, summary tiles, and calendar all read the same payloads. The web never re-implements the rules.
 - **One filter, three views** — `GET /api/scheduling/month` (+ `/month/days` for calendar buckets); no separate dashboard route; no revenue/amounts on this screen.
 - **No-subscription sites excluded from `/month` and counted separately** — `summary.withoutSubscription`; UI muted link to `/sites?hasSubscription=false`.
+- **Non-pest clients are not unserviced DDD sites** — a client with recorded services and no `PEST_CONTROL` (health certificates only, for example) is omitted from `withoutSubscription`, `/sites?hasSubscription=false`, and overdue buckets. Empty `services` still counts as expecting pest control. A real subscription still schedules the site.
 - **Employee filter = LEAD of last ACTIVE visit this month, else `created_by` of most recent ACTIVE visit ever** — ASSIST-only does not match; out-of-scope filter values return empty (200), not 404.
 - **Cancelled visits ignored** as schedule inputs (same as Task 12 engine contract).
 - **`computeScheduleStatus` unchanged** — ON_DEMAND stays ON_DEMAND even with a visit this month (engine priority before SERVICED).
@@ -188,7 +189,7 @@ One line of reasoning each. Newest themes last.
 - **Snapshot = JSONB on visits** — `visit_products_snapshot` written inside the invoice issue transaction (AFTER UPDATE on invoices → visits only). No separate snapshot table; no never-to-be-invoiced confirm path in this model (snapshots only on issue). PDF reads snapshot if present, else live rows.
 - **Count sync via trigger** — `monitoring_points` AFTER trigger maintains `sites.monitoring_points_count` (cannot drift). Site PATCH count wires to the reconcile helper; UI uses PATCH site.
 - **Checks are visit-scoped only** — no standalone inspection model. `photo_file_id` reserved, unused in P9.
-- **Service report: no series, no email, no storage** — one PDF per visit on demand; minimum data = site + date + treatment_type + ≥1 employee.
+- **Service report: no series, no email, no PDF storage** — one PDF per visit on demand; minimum data = site + date + treatment_type + ≥1 employee. An optional client signature PNG is stored (`stored_files` + `visits.client_signature_*`) and embedded at render time. Changing the date, treatment, team, products, or point checks clears it. Email was added later (Task 25); the PDF is still not stored.
 - **Pins:** none new for Task 18; `minimumReleaseAge` unchanged. No new PDF library (reuse Task 4 Gotenberg stack).
 
 ## Compliance / GDPR (Task 19 / Phase 10)
@@ -267,3 +268,19 @@ One line of reasoning each. Newest themes last.
 - **D4 — Dashboard notifications card.** Muted «Известия» card on home for all roles; data from `GET /api/notifications/me?unreadOnly=true&pageSize=5` (same as the bell). Static load (no dedicated poll); click marks read + navigates. Empty: «Няма нови известия». **Pins:** none; `minimumReleaseAge` unchanged.
 
 **Schema note:** Task brief said “no schema changes”; `EmailEventKind.SERVICE_REPORT` + `email_events.visit_id` (+ check-constraint update) were required for the email_events row to reference a visit. No domain-table changes.
+
+## Compliance records
+
+- **Office and field can maintain certificates, agreements, and food samples.** FIELD is limited to sites in assigned areas (404 outside them). Employee erase and export stay with admin and office as before. The site certificate summary stays redacted for field. Writes already go through the audit trigger.
+
+## Site invoicing
+
+- **Без фактура is per site.** `sites.exclude_from_invoicing` defaults to false. When it is on, monthly batch invoicing skips that site (`NOT_INVOICED`) and its treatments are not offered for an invoice. Other sites of the same client are unchanged. Treatments, service reports, and payments still record.
+
+## Site points
+
+- **NEOT/POT point count is hidden on client and site screens.** Create, edit, and view no longer show or send the count. Stored `monitoring_points_count` and monitoring points stay in the database. Visit monitoring logs are unchanged.
+
+## Sessions
+
+- **Sessions do not expire.** A user stays signed in until they log out or an admin deactivates them. The refresh cookie is persistent (400 days, renewed on each login and refresh — the browser cap) so closing the browser or the home-screen app does not sign them out. The access JWT stays short and is refreshed silently, including on `/api/auth/me`. Deactivation still revokes every session and the next request is 401. The daily job deletes only rotated or revoked rows older than 7 days.

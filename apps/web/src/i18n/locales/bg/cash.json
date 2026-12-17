@@ -24,6 +24,11 @@
     "handedOver": "Предадено"
   },
   "handoverSuccess": "Предаването е записано.",
+  "amountInvalid": "Сума: въведете положителна сума, например 10,00.",
+  "employeeRequired": "Изберете служител.",
+  "dateInvalid": "Дата: въведете валидна дата (не в бъдеще).",
+  "receivedByRequired": "Изберете кой получава касата.",
+  "outstandingHint": "Налична каса за този служител: {{amount}}",
   "emDash": "—",
   "dayDetailSep": " — ",
   "reverse": "Реверсирай",

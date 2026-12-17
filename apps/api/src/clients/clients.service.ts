@@ -56,6 +56,7 @@ export class ClientsService {
       preferredPaymentMethod: row.preferredPaymentMethod,
       notes: row.notes,
       notifyByEmail: row.notifyByEmail,
+      services: row.services,
       isActive: row.isActive,
       activeSiteCount: row._count?.sites ?? 0,
       createdAt: row.createdAt.toISOString(),
@@ -234,6 +235,7 @@ export class ClientsService {
           preferredPaymentMethod: body.preferredPaymentMethod ?? null,
           notes: body.notes ?? null,
           notifyByEmail: body.notifyByEmail ?? false,
+          services: body.services ?? [],
           isActive: true,
         },
         include: this.activeSiteCountInclude,
@@ -317,6 +319,7 @@ export class ClientsService {
     }
     if (body.notes !== undefined) data.notes = body.notes;
     if (body.notifyByEmail !== undefined) data.notifyByEmail = body.notifyByEmail;
+    if (body.services !== undefined) data.services = body.services;
     if (archiving || reactivating) data.isActive = body.isActive;
 
     try {

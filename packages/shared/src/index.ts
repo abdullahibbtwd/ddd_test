@@ -207,6 +207,7 @@ export {
   agingBuckets,
   computeEmployeeCash,
   defaultDueDateFromIssued,
+  normalizeMoneyInput,
 } from "./payments";
 export type {
   PaymentRecordMethod as PaymentRecordMethodType,
@@ -353,6 +354,9 @@ export {
   IssueVisitInvoiceResultSchema,
   ServiceReportEmailBodySchema,
   ServiceReportEmailResultSchema,
+  ClientSignatureSummarySchema,
+  ClientSignatureBodySchema,
+  ClientSignatureResultSchema,
 } from "./visits";
 export type {
   VisitEmployeeInput,
@@ -369,6 +373,9 @@ export type {
   IssueVisitInvoiceResult,
   ServiceReportEmailBody,
   ServiceReportEmailResult,
+  ClientSignatureSummary,
+  ClientSignatureBody,
+  ClientSignatureResult,
 } from "./visits";
 
 export {
@@ -639,6 +646,12 @@ export { validateEik, validateVatNumber } from "./eik";
 export {
   ClientKind,
   ClientKindSchema,
+  ClientService,
+  ClientServiceSchema,
+  CLIENT_SERVICE_ORDER,
+  normalizeClientServices,
+  isExemptFromPestControlSchedule,
+  ClientServicesSchema,
   normalizeClientName,
   collapseClientDisplayName,
   ClientListQuerySchema,
@@ -655,6 +668,7 @@ export {
 } from "./clients";
 export type {
   ClientKind as ClientKindType,
+  ClientService as ClientServiceType,
   ClientListQuery,
   ClientItem,
   ClientPage,

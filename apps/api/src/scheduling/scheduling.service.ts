@@ -3,6 +3,7 @@ import {
   compareMonthRows,
   computeScheduleStatus,
   defineAbilityFor,
+  isExemptFromPestControlSchedule,
   emptyMonthSummary,
   EmployeeRoleOnVisit,
   firstDayOfMonth,
@@ -54,7 +55,7 @@ type SiteRow = {
   id: string;
   name: string;
   areaId: string;
-  client: { name: string };
+  client: { name: string; services: string[] };
   area: { id: string; name: string };
   subscriptions: SubRow[];
   visits: VisitRow[];
@@ -226,7 +227,7 @@ export class SchedulingService {
         id: true,
         name: true,
         areaId: true,
-        client: { select: { name: true } },
+        client: { select: { name: true, services: true } },
         area: { select: { id: true, name: true } },
         subscriptions: {
           select: {
@@ -274,6 +275,11 @@ export class SchedulingService {
     for (const site of sites) {
       const sub = pickSubscription(site.subscriptions, asOf, month);
       if (!sub) {
+        // A client whose only services are outside pest control (health
+        // certificates, SMS, food sampling) is not an unserviced DDD site.
+        if (isExemptFromPestControlSchedule(site.client.services)) {
+          continue;
+        }
         summary.withoutSubscription += 1;
         built.push({
           row: {

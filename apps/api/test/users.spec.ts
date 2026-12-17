@@ -218,6 +218,13 @@ describe("users", () => {
       },
     });
     expect(refreshFail.statusCode).toBe(401);
+
+    const openSession = await ctx.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: cookieHeader(userCookies) },
+    });
+    expect(openSession.statusCode).toBe(401);
   });
 
   it("reset password sets mustChangePassword and revokes other sessions", async () => {

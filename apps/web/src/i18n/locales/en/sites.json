@@ -28,8 +28,10 @@
     "area": "Area",
     "type": "Type",
     "points": "Points",
-    "status": "Status"
+    "status": "Status",
+    "invoice": "Invoice"
   },
+  "noInvoice": "No invoice",
   "status": {
     "ACTIVE": "Active",
     "TERMINATED": "Terminated"
@@ -75,6 +77,8 @@
     "certificatesFieldRow": "{{name}}{{renewal}}{{title}}",
     "certificatesFieldRenewal": " · {{date}}",
     "certificatesFieldTitle": " · {{title}}",
+    "excludeFromInvoicing": "No invoice",
+    "excludeFromInvoicingHint": "This site is left out of monthly invoicing, and its treatments are not offered for an invoice. Other sites of the same client are invoiced as usual.",
     "notes": "Notes",
     "terminate": "Terminate site",
     "activate": "Activate site"

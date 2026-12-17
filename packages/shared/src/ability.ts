@@ -117,13 +117,15 @@ export type AbilityUser = {
  *   read Product (register browse); manage VisitProduct / MonitoringPointCheck
  *   for own unfrozen visits (ownership + freeze enforced in API);
  *   read MonitoringPoint; read Scheduling;
- *   read HealthCertificate (redacted certified-employees on assigned sites only;
- *   job title → '[скрито]'); no ClientEmployee manage/erase/export;
+ *   create/read/update HealthCertificate, ClientEmployee, Agreement (incl. renew),
+ *   FoodSchedule, and FoodRecord on sites in assigned areas (API enforces
+ *   siteAreaId). The site certified-employees route stays redacted.
+ *   No ClientEmployee erase/export.
  *   Invoice: no general create/issue/read; only `issueForOwnVisit` (API enforces
  *   created_by OR LEAD on visit_employees + area). ServiceReport: `email` for
  *   own visits only (API);
  *   no Outstanding / CashHandover; no Product create/update/archive;
- *   no MonitoringPoint manage; no Agreement / FoodSchedule / FoodRecord;
+ *   no MonitoringPoint manage;
  *   no Report; read + update Notification (own bell only — scoped in the API);
  *   no summary
  *
@@ -133,6 +135,8 @@ export type AbilityUser = {
  *
  * Invoice scope is role-only (all invoices visible to ADMIN/OFFICE).
  * No accessibleInvoiceWhere yet.
+ * Issued lock: OFFICE/FIELD cannot PATCH or cancel an ISSUED invoice (API).
+ * ADMIN may amend or cancel ISSUED invoices; the number never changes.
  *
  * Own-profile read/update stays on `/auth/*` (authenticated-only), not CASL.
  */
@@ -217,8 +221,24 @@ export function defineAbilityFor(user: AbilityUser): AppAbility {
     can("read", "MonitoringPoint");
     can("manage", "MonitoringPointCheck");
     can("read", "Scheduling");
-    // Redacted certificate view for sites in assigned areas (API enforces).
+    // Certificates, agreements, and food samples: own areas only (API enforces).
+    // Erase and export stay off. The site summary route still redacts job titles.
+    can("create", "ClientEmployee", { siteAreaId: { $in: areaIds } });
+    can("read", "ClientEmployee", { siteAreaId: { $in: areaIds } });
+    can("update", "ClientEmployee", { siteAreaId: { $in: areaIds } });
+    can("create", "HealthCertificate", { siteAreaId: { $in: areaIds } });
     can("read", "HealthCertificate", { siteAreaId: { $in: areaIds } });
+    can("update", "HealthCertificate", { siteAreaId: { $in: areaIds } });
+    can("create", "Agreement", { siteAreaId: { $in: areaIds } });
+    can("read", "Agreement", { siteAreaId: { $in: areaIds } });
+    can("update", "Agreement", { siteAreaId: { $in: areaIds } });
+    can("renew", "Agreement", { siteAreaId: { $in: areaIds } });
+    can("create", "FoodSchedule", { siteAreaId: { $in: areaIds } });
+    can("read", "FoodSchedule", { siteAreaId: { $in: areaIds } });
+    can("update", "FoodSchedule", { siteAreaId: { $in: areaIds } });
+    can("create", "FoodRecord", { siteAreaId: { $in: areaIds } });
+    can("read", "FoodRecord", { siteAreaId: { $in: areaIds } });
+    can("update", "FoodRecord", { siteAreaId: { $in: areaIds } });
     // Narrow invoice path (API enforces eligibility + area):
     // visit.created_by = actor OR actor is LEAD on visit_employees.
     // Deliberately does NOT grant create/issue/read Invoice.

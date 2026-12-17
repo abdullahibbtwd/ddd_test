@@ -1,4 +1,6 @@
 import {
+  ClientSignatureBodySchema,
+  ClientSignatureResultSchema,
   MonitoringPointCheckBatchBodySchema,
   MonitoringPointCheckCreateBodySchema,
   MonitoringPointCheckItemSchema,
@@ -76,3 +78,5 @@ export class ServiceReportEmailBodyDto extends createZodDto(ServiceReportEmailBo
 export class ServiceReportEmailResultDto extends createZodDto(
   ServiceReportEmailResultSchema,
 ) {}
+export class ClientSignatureBodyDto extends createZodDto(ClientSignatureBodySchema) {}
+export class ClientSignatureResultDto extends createZodDto(ClientSignatureResultSchema) {}

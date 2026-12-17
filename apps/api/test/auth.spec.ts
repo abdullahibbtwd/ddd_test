@@ -117,6 +117,7 @@ describe("auth", () => {
     expect(refresh).toMatch(/HttpOnly/i);
     expect(refresh).toMatch(/SameSite=Strict/i);
     expect(refresh).toMatch(/Path=\/api\/auth/i);
+    expect(refresh).toMatch(/Max-Age=34560000/i);
     expect(access).not.toMatch(/Secure/i); // NODE_ENV=test
   });
 
@@ -131,14 +132,14 @@ describe("auth", () => {
     const reply = {
       setCookie: (name: string, value: string, opts: Record<string, unknown>) => {
         cookies.push(
-          `${name}=${value}; Path=${opts.path}; ${opts.httpOnly ? "HttpOnly; " : ""}${opts.secure ? "Secure; " : ""}SameSite=${opts.sameSite}`,
+          `${name}=${value}; Path=${opts.path}; Max-Age=${opts.maxAge}; ${opts.httpOnly ? "HttpOnly; " : ""}${opts.secure ? "Secure; " : ""}SameSite=${opts.sameSite}`,
         );
       },
     };
     setAuthCookies(
       reply as never,
       { accessToken: "a", refreshToken: "b" },
-      { isProduction: true, accessTokenTtlSeconds: 900, refreshTokenTtlDays: 30 },
+      { isProduction: true, accessTokenTtlSeconds: 900 },
     );
     expect(cookies.join("\n")).toMatch(/Secure/);
     process.env.NODE_ENV = prev;
@@ -298,21 +299,33 @@ describe("auth", () => {
     expect(failures).toHaveLength(19);
   });
 
-  it("rejects expired refresh token and deactivated user on refresh", async () => {
-    const user = await createUser(ctx, { email: "admin@example.com", password });
+  it("keeps a session past the old expiry and a long-lived family", async () => {
+    await createUser(ctx, { email: "admin@example.com", password });
     const cookies = await loginCookies("admin@example.com", password);
 
     await ctx.db.prisma.authSession.updateMany({
-      data: { expiresAt: new Date(Date.now() - 1000) },
+      data: {
+        expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        familyStartedAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000),
+      },
     });
-    const expired = await ctx.inject({
+
+    const me = await ctx.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: cookieHeader(cookies) },
+    });
+    expect(me.statusCode).toBe(200);
+
+    const refreshed = await ctx.inject({
       method: "POST",
       url: "/api/auth/refresh",
       headers: { cookie: `${REFRESH_COOKIE}=${cookies[REFRESH_COOKIE]}` },
     });
-    expect(expired.statusCode).toBe(401);
+    expect(refreshed.statusCode).toBe(200);
+  });
 
-    await ctx.db.resetDb();
+  it("deactivated user cannot refresh or use an existing access token", async () => {
     await createUser(ctx, { email: "admin@example.com", password });
     const fresh = await loginCookies("admin@example.com", password);
     const dbUser = await ctx.db.prisma.user.findUniqueOrThrow({
@@ -322,13 +335,20 @@ describe("auth", () => {
       where: { id: dbUser.id },
       data: { isActive: false },
     });
+
+    const me = await ctx.inject({
+      method: "GET",
+      url: "/api/auth/me",
+      headers: { cookie: cookieHeader(fresh) },
+    });
+    expect(me.statusCode).toBe(401);
+
     const deactivated = await ctx.inject({
       method: "POST",
       url: "/api/auth/refresh",
       headers: { cookie: `${REFRESH_COOKIE}=${fresh[REFRESH_COOKIE]}` },
     });
     expect(deactivated.statusCode).toBe(401);
-    void user;
   });
 
   it("logout revokes the family; change-password revokes other sessions; forced change blocks endpoints", async () => {

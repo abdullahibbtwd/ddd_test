@@ -10,6 +10,26 @@ type QueryRawClient = {
   ) => Promise<T>;
 };
 
+type ExecuteRawClient = {
+  $executeRaw: (
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<unknown>;
+};
+
+/**
+ * Transaction-local flag read by invoices_reject_issued_mutation /
+ * invoice_lines_reject_issued_mutation. ADMIN-only API paths set this before
+ * amending an ISSUED invoice. Number / identity stay immutable.
+ */
+export async function allowIssuedInvoiceMutation(
+  tx: ExecuteRawClient,
+): Promise<void> {
+  await tx.$executeRaw`
+    SELECT set_config('app.allow_issued_invoice_mutation', 'true', true)
+  `;
+}
+
 export async function lockInvoiceForUpdate(
   tx: QueryRawClient,
   invoiceId: string,

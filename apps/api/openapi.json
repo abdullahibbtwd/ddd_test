@@ -1447,6 +1447,91 @@
         ]
       }
     },
+    "/api/visits/{id}/client-signature": {
+      "get": {
+        "operationId": "ServiceReportController_getSignature",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "service-reports"
+        ]
+      },
+      "post": {
+        "operationId": "ServiceReportController_saveSignature",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientSignatureBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSignatureResultDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "service-reports"
+        ]
+      },
+      "delete": {
+        "operationId": "ServiceReportController_removeSignature",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "service-reports"
+        ]
+      }
+    },
     "/api/client-employees": {
       "get": {
         "operationId": "ClientEmployeesController_list",
@@ -5859,6 +5944,18 @@
                 "notifyByEmail": {
                   "type": "boolean"
                 },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "PEST_CONTROL",
+                      "HEALTH_CERTIFICATES",
+                      "SMS",
+                      "FOOD_SAMPLING"
+                    ]
+                  }
+                },
                 "isActive": {
                   "type": "boolean"
                 },
@@ -5892,6 +5989,7 @@
                 "preferredPaymentMethod",
                 "notes",
                 "notifyByEmail",
+                "services",
                 "isActive",
                 "activeSiteCount",
                 "createdAt",
@@ -6041,6 +6139,18 @@
           "notifyByEmail": {
             "type": "boolean"
           },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PEST_CONTROL",
+                "HEALTH_CERTIFICATES",
+                "SMS",
+                "FOOD_SAMPLING"
+              ]
+            }
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -6074,6 +6184,7 @@
           "preferredPaymentMethod",
           "notes",
           "notifyByEmail",
+          "services",
           "isActive",
           "activeSiteCount",
           "createdAt",
@@ -6140,6 +6251,19 @@
           },
           "notifyByEmail": {
             "type": "boolean"
+          },
+          "services": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PEST_CONTROL",
+                "HEALTH_CERTIFICATES",
+                "SMS",
+                "FOOD_SAMPLING"
+              ]
+            }
           }
         },
         "required": [
@@ -6206,6 +6330,19 @@
           },
           "notifyByEmail": {
             "type": "boolean"
+          },
+          "services": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PEST_CONTROL",
+                "HEALTH_CERTIFICATES",
+                "SMS",
+                "FOOD_SAMPLING"
+              ]
+            }
           },
           "isActive": {
             "type": "boolean"
@@ -7861,6 +7998,44 @@
         },
         "required": [
           "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "ClientSignatureBodyDto": {
+        "type": "object",
+        "properties": {
+          "signedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "image": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 400000
+          }
+        },
+        "required": [
+          "signedName",
+          "image"
+        ],
+        "additionalProperties": false
+      },
+      "ClientSignatureResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "signedName": {
+            "type": "string"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "signedName",
+          "signedAt"
         ],
         "additionalProperties": false
       },
@@ -10332,6 +10507,9 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "excludeFromInvoicing": {
+                  "type": "boolean"
+                },
                 "latitude": {
                   "type": "number",
                   "nullable": true
@@ -10350,6 +10528,7 @@
                 "type",
                 "client",
                 "monitoringPointsCount",
+                "excludeFromInvoicing",
                 "latitude",
                 "longitude"
               ],
@@ -10587,6 +10766,9 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "excludeFromInvoicing": {
+            "type": "boolean"
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -10725,6 +10907,7 @@
           "contactPhone",
           "floorAreaM2",
           "monitoringPointsCount",
+          "excludeFromInvoicing",
           "notes",
           "terminatedAt",
           "createdAt",
@@ -10827,6 +11010,9 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "excludeFromInvoicing": {
+            "type": "boolean"
+          },
           "notes": {
             "type": "string",
             "maxLength": 2000,
@@ -10893,6 +11079,9 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "excludeFromInvoicing": {
+            "type": "boolean"
           },
           "notes": {
             "type": "string",
@@ -11972,6 +12161,25 @@
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                   "nullable": true
+                },
+                "clientSignature": {
+                  "type": "object",
+                  "properties": {
+                    "signedName": {
+                      "type": "string"
+                    },
+                    "signedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "signedName",
+                    "signedAt"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
@@ -12235,6 +12443,25 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          },
+          "clientSignature": {
+            "type": "object",
+            "properties": {
+              "signedName": {
+                "type": "string"
+              },
+              "signedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "signedName",
+              "signedAt"
+            ],
+            "additionalProperties": false,
             "nullable": true
           }
         },
@@ -12648,7 +12875,8 @@
                   "type": "string",
                   "enum": [
                     "NOT_DUE",
-                    "NO_ACTIVE_SUBSCRIPTION"
+                    "NO_ACTIVE_SUBSCRIPTION",
+                    "NOT_INVOICED"
                   ]
                 },
                 "siteName": {

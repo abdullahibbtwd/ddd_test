@@ -1,5 +1,6 @@
 import {
   ClientKind,
+  ClientService,
   createId,
   EmployeeRoleOnVisit,
   Role,
@@ -515,6 +516,95 @@ describe("scheduling /month", () => {
     if (firstOverdue !== -1 && firstUpcoming !== -1) {
       expect(firstOverdue).toBeLessThan(firstUpcoming);
     }
+  });
+
+  it("health-certificates-only client is not unserviced or overdue for pest control", async () => {
+    const baseline = await getMonth(officeCookies, `month=${MONTH}&pageSize=100`);
+    const baselineCount = baseline.body.summary.withoutSubscription;
+
+    const certClientId = createId();
+    await ctx.db.prisma.client.create({
+      data: {
+        id: certClientId,
+        kind: ClientKind.COMPANY,
+        name: "Само книжки",
+        nameNormalized: "samo knizhki",
+        eik: "175074752",
+        services: [ClientService.HEALTH_CERTIFICATES],
+        isActive: true,
+      },
+    });
+    const certSiteId = createId();
+    await ctx.db.prisma.site.create({
+      data: {
+        id: certSiteId,
+        clientId: certClientId,
+        areaId: areaA,
+        siteTypeId,
+        name: "ZZZ Certificates Only",
+        address: "ул. Книжки 1",
+        status: SiteStatus.ACTIVE,
+      },
+    });
+
+    const afterCert = await getMonth(officeCookies, `month=${MONTH}&pageSize=100`);
+    expect(afterCert.body.rows.find((r) => r.siteId === certSiteId)).toBeUndefined();
+    expect(afterCert.body.summary.withoutSubscription).toBe(baselineCount);
+
+    const days = await getDays(officeCookies, `month=${MONTH}`);
+    expect(days.body.days.every((day) => !day.overdueSiteIds.includes(certSiteId))).toBe(true);
+    expect(days.body.days.every((day) => !day.dueSiteIds.includes(certSiteId))).toBe(true);
+
+    const unserviced = await ctx.inject({
+      method: "GET",
+      url: "/api/sites?hasSubscription=false&status=ACTIVE&pageSize=100",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+    });
+    expect(unserviced.statusCode).toBe(200);
+    const unservicedIds = (
+      unserviced.json() as { items: Array<{ id: string }> }
+    ).items.map((item) => item.id);
+    expect(unservicedIds).not.toContain(certSiteId);
+    expect(unservicedIds).toContain(siteIds.noSub);
+
+    const mixedClientId = createId();
+    await ctx.db.prisma.client.create({
+      data: {
+        id: mixedClientId,
+        kind: ClientKind.INDIVIDUAL,
+        name: "ДДД и книжки",
+        nameNormalized: "ddd i knizhki",
+        services: [ClientService.PEST_CONTROL, ClientService.HEALTH_CERTIFICATES],
+        isActive: true,
+      },
+    });
+    const mixedSiteId = createId();
+    await ctx.db.prisma.site.create({
+      data: {
+        id: mixedSiteId,
+        clientId: mixedClientId,
+        areaId: areaA,
+        siteTypeId,
+        name: "ZZZ Mixed No Sub",
+        address: "ул. ДДД 2",
+        status: SiteStatus.ACTIVE,
+      },
+    });
+
+    const afterMixed = await getMonth(officeCookies, `month=${MONTH}&pageSize=100`);
+    expect(afterMixed.body.rows.find((r) => r.siteId === mixedSiteId)).toBeUndefined();
+    expect(afterMixed.body.summary.withoutSubscription).toBe(baselineCount + 1);
+
+    const unservicedMixed = await ctx.inject({
+      method: "GET",
+      url: "/api/sites?hasSubscription=false&status=ACTIVE&pageSize=100",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+    });
+    const mixedIds = (
+      unservicedMixed.json() as { items: Array<{ id: string }> }
+    ).items.map((item) => item.id);
+    expect(mixedIds).toContain(mixedSiteId);
+    expect(mixedIds).not.toContain(certSiteId);
   });
 
   it("calendar days cover the month; buckets match list invariant", async () => {

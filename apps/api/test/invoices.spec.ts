@@ -6,6 +6,7 @@ import {
   SiteStatus,
   todayInSofia,
 } from "@ddcrm/shared";
+import { extractText, getDocumentProxy } from "unpdf";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password";
 import {
@@ -519,5 +520,146 @@ describe("invoices", () => {
     expect(items[0]!.id).toBe(draft.id);
     expect(items[0]!.status).toBe("DRAFT");
     expect(items.some((i) => i.status === "ISSUED")).toBe(true);
+  });
+
+  it("ADMIN can PATCH an issued invoice under the same number; OFFICE cannot", async () => {
+    const draft = await createDraft({
+      lines: [
+        {
+          description: "Оригинална услуга",
+          quantity: "1",
+          unitPrice: "100.00",
+          vatRate: "20",
+        },
+      ],
+    });
+    const issued = await ctx.inject({
+      method: "POST",
+      url: `/api/invoices/${draft.id}/issue`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: {},
+    });
+    expect(issued.statusCode).toBe(200);
+    const number = issued.json().number as string;
+    expect(number).toMatch(/^\d{10}$/);
+
+    const officePatch = await ctx.inject({
+      method: "PATCH",
+      url: `/api/invoices/${draft.id}`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: { notes: "office hack" },
+    });
+    expect(officePatch.statusCode).toBe(409);
+    expect(officePatch.json().code).toBe(ErrorCode.INVOICE_ALREADY_ISSUED);
+
+    const adminPatch = await ctx.inject({
+      method: "PATCH",
+      url: `/api/invoices/${draft.id}`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(adminCookies) },
+      payload: {
+        notes: "Корекция от администратор",
+        lines: [
+          {
+            description: "Коригирана услуга",
+            quantity: "1",
+            unitPrice: "80.00",
+            vatRate: "20",
+          },
+        ],
+      },
+    });
+    expect(adminPatch.statusCode).toBe(200);
+    const patched = adminPatch.json();
+    expect(patched.number).toBe(number);
+    expect(patched.status).toBe("ISSUED");
+    expect(patched.notes).toBe("Корекция от администратор");
+    expect(patched.lines[0].description).toBe("Коригирана услуга");
+    expect(patched.grossAmount).toBe("96.00");
+
+    const pdfRes = await ctx.inject({
+      method: "GET",
+      url: `/api/invoices/${draft.id}/pdf`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(adminCookies) },
+    });
+    expect(pdfRes.statusCode).toBe(200);
+    const pdfDoc = await getDocumentProxy(new Uint8Array(Buffer.from(pdfRes.rawPayload)));
+    const extracted = await extractText(pdfDoc, { mergePages: true });
+    const text = Array.isArray(extracted.text) ? extracted.text.join(" ") : extracted.text;
+    expect(text).toContain("Коригирана услуга");
+    expect(text).toContain(number);
+
+    const audits = await ctx.db.prisma.auditLog.findMany({
+      where: { entityType: "invoices", entityId: draft.id, action: "UPDATE" },
+      orderBy: { occurredAt: "asc" },
+    });
+    const notesChange = audits.find((row) => {
+      const before = row.before as Record<string, unknown> | null;
+      const after = row.after as Record<string, unknown> | null;
+      return (
+        after?.notes === "Корекция от администратор" &&
+        before?.notes !== "Корекция от администратор"
+      );
+    });
+    expect(notesChange?.actorUserId).toBe(adminId);
+    const after = notesChange?.after as Record<string, unknown> | null;
+    expect(after?.number).toBe(number);
+  });
+
+  it("ADMIN can cancel an issued invoice with a reason; OFFICE cannot; number is kept", async () => {
+    const draft = await createDraft({
+      lines: [
+        { description: "За анулиране", quantity: "1", unitPrice: "10.00", vatRate: "20" },
+      ],
+    });
+    const issued = await ctx.inject({
+      method: "POST",
+      url: `/api/invoices/${draft.id}/issue`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: {},
+    });
+    expect(issued.statusCode).toBe(200);
+    const number = issued.json().number as string;
+
+    const officeCancel = await ctx.inject({
+      method: "POST",
+      url: `/api/invoices/${draft.id}/cancel`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: { reason: "Опит от офис" },
+    });
+    expect(officeCancel.statusCode).toBe(403);
+    expect(officeCancel.json().code).toBe(ErrorCode.FORBIDDEN);
+
+    const cancelled = await ctx.inject({
+      method: "POST",
+      url: `/api/invoices/${draft.id}/cancel`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(adminCookies) },
+      payload: { reason: "Дублирана фактура" },
+    });
+    expect(cancelled.statusCode).toBe(200);
+    expect(cancelled.json().status).toBe("CANCELLED");
+    expect(cancelled.json().number).toBe(number);
+    expect(cancelled.json().cancelReason).toBe("Дублирана фактура");
+    expect(cancelled.json().cancelledBy).toBe(adminId);
+
+    const stillThere = await ctx.db.prisma.invoice.findUniqueOrThrow({
+      where: { id: draft.id },
+    });
+    expect(stillThere.status).toBe("CANCELLED");
+    expect(stillThere.number).toBe(number);
+
+    const cancelAudits = await ctx.db.prisma.auditLog.findMany({
+      where: { entityType: "invoices", entityId: draft.id, action: "UPDATE" },
+      orderBy: { occurredAt: "asc" },
+    });
+    const cancelRow = cancelAudits.find((row) => {
+      const after = row.after as Record<string, unknown> | null;
+      return after?.status === "CANCELLED";
+    });
+    expect(cancelRow?.actorUserId).toBe(adminId);
+    const before = cancelRow?.before as Record<string, unknown> | null;
+    expect(before?.status).toBe("ISSUED");
+    expect((cancelRow?.after as Record<string, unknown> | null)?.cancel_reason).toBe(
+      "Дублирана фактура",
+    );
   });
 });

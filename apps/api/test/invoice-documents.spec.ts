@@ -1,4 +1,5 @@
 import {
+  BatchDueSkipReason,
   ClientKind,
   createId,
   ErrorCode,
@@ -6,6 +7,7 @@ import {
   ServiceType,
   SiteStatus,
   SubscriptionFrequency,
+  todayInSofia,
 } from "@ddcrm/shared";
 import { getQueueToken } from "@nestjs/bullmq";
 import { QUEUE_NAMES } from "@ddcrm/shared";
@@ -482,5 +484,113 @@ describe("invoice documents (Task 16)", () => {
       expect(res.statusCode).toBe(403);
       expect(res.json().code).toBe(ErrorCode.FIELD_INVOICE_FORBIDDEN);
     }
+  });
+
+  it("skips a Без фактура site in the monthly batch and still records a treatment and payment", async () => {
+    const billedId = createId();
+    const excludedId = createId();
+    await ctx.db.prisma.site.createMany({
+      data: [
+        {
+          id: billedId,
+          clientId,
+          areaId,
+          siteTypeId,
+          name: "Обект с фактура",
+          address: "ул. Фактура 1",
+          status: SiteStatus.ACTIVE,
+          excludeFromInvoicing: false,
+        },
+        {
+          id: excludedId,
+          clientId,
+          areaId,
+          siteTypeId,
+          name: "Обект без фактура",
+          address: "ул. Без фактура 2",
+          status: SiteStatus.ACTIVE,
+          excludeFromInvoicing: true,
+        },
+      ],
+    });
+    for (const sid of [billedId, excludedId]) {
+      await ctx.db.prisma.subscription.create({
+        data: {
+          id: createId(),
+          siteId: sid,
+          services: [ServiceType.INSECT_CONTROL],
+          frequency: SubscriptionFrequency.MONTHLY,
+          rate: "40.00",
+          rateIncludesVat: false,
+          startDate: new Date("2026-01-01"),
+          endDate: null,
+        },
+      });
+    }
+
+    const batch = await ctx.inject({
+      method: "POST",
+      url: "/api/invoices/batch",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: { month: "2026-11" },
+    });
+    expect(batch.statusCode).toBe(201);
+    const body = batch.json() as {
+      created: number;
+      siteIds: string[];
+      dueSkipped?: Array<{ siteId: string; reason: string }>;
+    };
+    expect(body.siteIds).toEqual([billedId]);
+    expect(body.created).toBe(1);
+    expect(body.dueSkipped).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          siteId: excludedId,
+          reason: BatchDueSkipReason.NOT_INVOICED,
+        }),
+      ]),
+    );
+    const excludedInvoice = await ctx.db.prisma.invoice.findFirst({
+      where: { siteId: excludedId },
+    });
+    expect(excludedInvoice).toBeNull();
+
+    const visit = await ctx.inject({
+      method: "POST",
+      url: "/api/visits",
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: {
+        siteId: excludedId,
+        visitDate: todayInSofia(new Date()),
+        treatmentType: ServiceType.INSECT_CONTROL,
+        clientMutationId: createId(),
+        amountCollected: 25,
+        paymentMethod: "CASH",
+      },
+    });
+    expect(visit.statusCode).toBe(201);
+    const visitBody = visit.json() as { id: string; amountCollected: number; paymentId: string };
+    expect(visitBody.amountCollected).toBe(25);
+    const payment = await ctx.db.prisma.payment.findUniqueOrThrow({
+      where: { id: visitBody.paymentId },
+    });
+    expect(payment.visitId).toBe(visitBody.id);
+    expect(payment.invoiceId).toBeNull();
+
+    const issue = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${visitBody.id}/issue-invoice`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+      payload: {},
+    });
+    expect(issue.statusCode).toBe(409);
+    expect(issue.json().code).toBe(ErrorCode.SITE_EXCLUDED_FROM_INVOICING);
+
+    const report = await ctx.inject({
+      method: "GET",
+      url: `/api/visits/${visitBody.id}/service-report`,
+      headers: { origin: "http://localhost:5173", cookie: cookieHeader(officeCookies) },
+    });
+    expect(report.statusCode).toBe(200);
   });
 });

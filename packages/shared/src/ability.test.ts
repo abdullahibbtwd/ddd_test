@@ -148,11 +148,40 @@ describe("defineAbilityFor", () => {
       ability.can("read", subject("HealthCertificate", { siteAreaId: "area-a" })),
     ).toBe(true);
     expect(
-      ability.can("read", subject("HealthCertificate", { siteAreaId: "area-c" })),
+      ability.can("create", subject("HealthCertificate", { siteAreaId: "area-a" })),
+    ).toBe(true);
+    expect(
+      ability.can("update", subject("HealthCertificate", { siteAreaId: "area-c" })),
+    ).toBe(false);
+    expect(ability.can("manage", "HealthCertificate")).toBe(false);
+    expect(
+      ability.can("create", subject("ClientEmployee", { siteAreaId: "area-a" })),
+    ).toBe(true);
+    expect(
+      ability.can("update", subject("ClientEmployee", { siteAreaId: "area-c" })),
     ).toBe(false);
     expect(ability.can("manage", "ClientEmployee")).toBe(false);
     expect(ability.can("erase", "ClientEmployee")).toBe(false);
+    expect(ability.can("export", "ClientEmployee")).toBe(false);
+    expect(ability.can("create", subject("Agreement", { siteAreaId: "area-a" }))).toBe(
+      true,
+    );
+    expect(ability.can("renew", subject("Agreement", { siteAreaId: "area-b" }))).toBe(
+      true,
+    );
+    expect(ability.can("update", subject("Agreement", { siteAreaId: "area-c" }))).toBe(
+      false,
+    );
     expect(ability.can("manage", "Agreement")).toBe(false);
+    expect(
+      ability.can("create", subject("FoodSchedule", { siteAreaId: "area-a" })),
+    ).toBe(true);
+    expect(
+      ability.can("update", subject("FoodRecord", { siteAreaId: "area-a" })),
+    ).toBe(true);
+    expect(ability.can("read", subject("FoodRecord", { siteAreaId: "area-c" }))).toBe(
+      false,
+    );
     expect(ability.can("manage", "FoodSchedule")).toBe(false);
     expect(ability.can("manage", "FoodRecord")).toBe(false);
 

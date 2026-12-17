@@ -69,6 +69,13 @@ not a scheduling row. Those sites are **excluded from the list** and counted
 separately as `summary.withoutSubscription`. The UI shows a muted line
 «Без абонамент: N» linking to `/sites?hasSubscription=false`.
 
+A client who uses only a non-pest service (health certificates, self-monitoring,
+or food sampling — `services` is non-empty and does not include `PEST_CONTROL`)
+is not an unserviced or overdue pest-control site. Their sites are omitted from
+`withoutSubscription`, from `/sites?hasSubscription=false`, and from the month
+overdue buckets, unless the site actually has a pest-control subscription.
+Clients with an empty `services` list stay in the count.
+
 ### Employee filter
 
 A site matches employee **E** when:

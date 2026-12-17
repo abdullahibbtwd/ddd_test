@@ -21,6 +21,7 @@
   "INVOICE_NOT_FOUND": "The invoice was not found.",
   "VISIT_ALREADY_INVOICED": "The visit is already included in another invoice.",
   "VISIT_NOT_INVOICEABLE": "The visit cannot be invoiced (cancelled or invalid).",
+  "SITE_EXCLUDED_FROM_INVOICING": "This site is marked “No invoice” and is not invoiced.",
   "EMPTY_INVOICE": "The invoice must have at least one line before it can be issued.",
   "INVOICE_NUMBER_COUNTER_CORRUPTED": "Invoice numbering error. Contact an administrator.",
   "CREDIT_NOTE_ALREADY_EXISTS": "A credit note already exists for this invoice.",

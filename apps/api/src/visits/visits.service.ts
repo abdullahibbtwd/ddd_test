@@ -33,7 +33,9 @@ import type {
   VisitStatus as PrismaVisitStatus,
 } from "../generated/prisma/client";
 import type { Decimal } from "../generated/prisma/internal/prismaNamespace";
+import { clearClientSignature, forgetSignatureObject } from "../products/client-signature";
 import { PrismaService } from "../prisma/prisma.service";
+import { StorageService } from "../storage/storage.service";
 import { VisitInvoiceService } from "./visit-invoice.service";
 
 type VisitEmployeeRow = {
@@ -61,12 +63,15 @@ type VisitRow = {
   clientMutationId: string;
   amountCollected: Decimal | null;
   paymentMethod: string | null;
+  clientSignedName: string | null;
+  clientSignedAt: Date | null;
   payments?: Array<{ id: string }>;
   site: {
     id: string;
     name: string;
     clientId?: string;
     areaId?: string;
+    excludeFromInvoicing?: boolean;
     client?: { name: string; email?: string | null } | null;
     area?: { name: string } | null;
   };
@@ -110,6 +115,7 @@ export class VisitsService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(VisitInvoiceService)
     private readonly visitInvoice: VisitInvoiceService,
+    @Inject(StorageService) private readonly storage: StorageService,
   ) {}
 
   private abilityFor(user: AuthRequestUser) {
@@ -127,6 +133,7 @@ export class VisitsService {
         name: true,
         clientId: true,
         areaId: true,
+        excludeFromInvoicing: true,
         client: { select: { name: true, email: true } },
         area: { select: { name: true } },
       },
@@ -210,6 +217,13 @@ export class VisitsService {
           ? row.paymentMethod
           : null,
       paymentId: row.payments?.[0]?.id ?? null,
+      clientSignature:
+        row.clientSignedName && row.clientSignedAt
+          ? {
+              signedName: row.clientSignedName,
+              signedAt: row.clientSignedAt.toISOString(),
+            }
+          : null,
     };
   }
 
@@ -421,6 +435,7 @@ export class VisitsService {
         createdById: visitRow.createdById,
         status: visitRow.status,
         hasInvoice,
+        excludeFromInvoicing: visitRow.site.excludeFromInvoicing === true,
         employees: visitRow.employees.map((e) => ({
           userId: e.userId,
           roleOnVisit: e.roleOnVisit,
@@ -660,8 +675,18 @@ export class VisitsService {
       body.paymentMethod !== undefined &&
       existing.amountCollected == null;
 
+    const reportChanged =
+      (body.visitDate !== undefined &&
+        body.visitDate !== dateToIsoDate(existing.visitDate)) ||
+      (body.treatmentType !== undefined && body.treatmentType !== existing.treatmentType) ||
+      (body.employees !== undefined &&
+        employeeSetKey(body.employees) !==
+          employeeSetKey(
+            existing.employees.map((e) => ({ userId: e.userId, role: e.roleOnVisit })),
+          ));
+
     try {
-      const row = await this.prisma.transaction(async (tx) => {
+      const written = await this.prisma.transaction(async (tx) => {
         await tx.visit.update({
           where: { id },
           data: {
@@ -728,12 +753,15 @@ export class VisitsService {
         void nextDate;
         void nextSubId;
 
-        return tx.visit.findUniqueOrThrow({
+        const storageKey = reportChanged ? await clearClientSignature(tx, id) : null;
+        const row = await tx.visit.findUniqueOrThrow({
           where: { id },
           include: this.include,
         });
+        return { row, storageKey };
       });
-      return this.toItem(row as unknown as VisitRow);
+      await forgetSignatureObject(this.storage, written.storageKey);
+      return this.toItem(written.row as unknown as VisitRow);
     } catch (error) {
       if (this.isSubscriptionWindowViolation(error)) {
         throw new AppException(
@@ -776,17 +804,22 @@ export class VisitsService {
       throw new AppException(ErrorCode.FORBIDDEN, "Visit is invoiced and cannot be cancelled");
     }
 
-    const row = await this.prisma.visit.update({
-      where: { id },
-      data: {
-        status: VisitStatus.CANCELLED,
-        cancelledAt: new Date(),
-        cancelledById: user.id,
-        cancelReason: body.cancelReason.trim(),
-      },
-      include: this.include,
+    const written = await this.prisma.transaction(async (tx) => {
+      const storageKey = await clearClientSignature(tx, id);
+      const row = await tx.visit.update({
+        where: { id },
+        data: {
+          status: VisitStatus.CANCELLED,
+          cancelledAt: new Date(),
+          cancelledById: user.id,
+          cancelReason: body.cancelReason.trim(),
+        },
+        include: this.include,
+      });
+      return { row, storageKey };
     });
-    return this.toItem(row as unknown as VisitRow);
+    await forgetSignatureObject(this.storage, written.storageKey);
+    return this.toItem(written.row as unknown as VisitRow);
   }
 
   isUniqueMutationViolation(error: unknown): boolean {

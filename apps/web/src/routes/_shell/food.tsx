@@ -14,6 +14,7 @@ import {
   getFoodRecordsControllerListQueryKey,
   useFoodRecordsControllerCreate,
   useFoodRecordsControllerList,
+  useFoodRecordsControllerUpdate,
 } from "@/api/generated/food-records/food-records";
 import {
   getFoodSchedulesControllerListQueryKey,
@@ -83,6 +84,8 @@ function FoodPage() {
   const [tab, setTab] = useState("schedules");
   const [page, setPage] = useState(1);
   const [selectedRecord, setSelectedRecord] = useState<FoodRecordItem | null>(null);
+  const [editCollected, setEditCollected] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [createScheduleOpen, setCreateScheduleOpen] = useState(false);
   const [createRecordOpen, setCreateRecordOpen] = useState(false);
 
@@ -119,6 +122,7 @@ function FoodPage() {
   const createSchedule = useFoodSchedulesControllerCreate();
   const updateSchedule = useFoodSchedulesControllerUpdate();
   const createRecord = useFoodRecordsControllerCreate();
+  const updateRecord = useFoodRecordsControllerUpdate();
 
   const schedules = (schedulesQuery.data?.data.items ?? []) as FoodScheduleItem[];
   const records = (recordsQuery.data?.data.items ?? []) as FoodRecordItem[];
@@ -154,6 +158,32 @@ function FoodPage() {
       });
       void queryClient.invalidateQueries({
         queryKey: getFoodSchedulesControllerListQueryKey(),
+      });
+    } catch (error) {
+      if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
+    }
+  }
+
+  function openRecord(row: FoodRecordItem) {
+    setSelectedRecord(row);
+    setEditCollected(row.collectedAt);
+    setEditDescription(row.sampleDescription);
+  }
+
+  async function handleSaveRecord() {
+    if (!selectedRecord || selectedRecord.resultStatus !== FoodResultStatus.PENDING) return;
+    try {
+      await updateRecord.mutateAsync({
+        id: selectedRecord.id,
+        data: {
+          collectedAt: editCollected,
+          sampleDescription: editDescription,
+        },
+      });
+      toast.success(t("toast.updated"));
+      setSelectedRecord(null);
+      void queryClient.invalidateQueries({
+        queryKey: getFoodRecordsControllerListQueryKey(),
       });
     } catch (error) {
       if (isApiRequestError(error)) toast.error(translateApiError(te, error.code));
@@ -346,7 +376,7 @@ function FoodPage() {
                   <TableRow
                     key={row.id}
                     interactive
-                    onClick={() => setSelectedRecord(row)}
+                    onClick={() => openRecord(row)}
                   >
                     <TableCell className="font-medium text-[#0F172A]">{row.siteName ?? t("emDash")}</TableCell>
                     <TableCell>{formatIsoDate(row.collectedAt)}</TableCell>
@@ -365,7 +395,7 @@ function FoodPage() {
                 <ul className="space-y-3">
                   {records.map((row) => (
                     <li key={row.id}>
-                      <MobileListCard onClick={() => setSelectedRecord(row)}>
+                      <MobileListCard onClick={() => openRecord(row)}>
                         <div className="flex items-start justify-between gap-3">
                           <p className="min-w-0 truncate font-semibold text-[#0F172A]">
                             {row.siteName ?? t("emDash")}
@@ -518,9 +548,30 @@ function FoodPage() {
                 {t(`result.${selectedRecord.resultStatus}`)}
               </StatusBadge>
             </p>
-            {selectedRecord.resultStatus !== FoodResultStatus.PENDING ? (
+            {selectedRecord.resultStatus === FoodResultStatus.PENDING ? (
+              <>
+                <FormField label={t("fields.collectedAt")}>
+                  <DateInput value={editCollected} onChange={setEditCollected} />
+                </FormField>
+                <FormField label={t("fields.sampleDescription")}>
+                  <Textarea
+                    data-testid="food-edit-description"
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                  />
+                </FormField>
+                <Button
+                  type="button"
+                  data-testid="food-edit-save"
+                  onClick={() => void handleSaveRecord()}
+                  disabled={!editCollected || editDescription.trim().length < 2}
+                >
+                  {t("save")}
+                </Button>
+              </>
+            ) : (
               <p className="text-ink-muted">{t("frozen")}</p>
-            ) : null}
+            )}
             {selectedRecord.resultUrl ? (
               <a
                 href={selectedRecord.resultUrl}

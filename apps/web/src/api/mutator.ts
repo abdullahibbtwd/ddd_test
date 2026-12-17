@@ -6,7 +6,7 @@ import { queryClient } from "@/lib/query-client";
  * Custom Orval mutator. Every generated hook goes through `apiFetch`.
  * - credentials: include (httpOnly cookies)
  * - same-origin `/api/...` (Vite proxy in dev, Caddy in prod)
- * - single-flight refresh on 401 (except `/auth/*`)
+ * - single-flight refresh on 401 (except login, logout, and refresh)
  */
 
 export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? "";
@@ -83,8 +83,9 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-function isAuthPath(url: string): boolean {
-  return /\/api\/auth(\/|$)/.test(url) || /(?:^|\/)auth(\/|$)/.test(url);
+/** Login, logout, and the refresh call itself must not trigger another refresh. */
+function skipsSessionRefresh(url: string): boolean {
+  return /\/auth\/(?:login|logout|refresh)(?:\/|$|\?)/.test(url);
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -160,13 +161,13 @@ async function apiFetchInternal<T>(
     });
   }
 
-  if (response.status === 401 && allowRefresh && !isAuthPath(url)) {
+  if (response.status === 401 && allowRefresh && !skipsSessionRefresh(url)) {
     const refreshed = await refreshSession();
     if (refreshed) {
       return apiFetchInternal(url, options, false);
     }
     redirectToLogin();
-    throw mapErrorResponse(401, { code: ErrorCode.UNAUTHENTICATED, message: "Session expired" });
+    throw mapErrorResponse(401, { code: ErrorCode.UNAUTHENTICATED, message: "Not signed in" });
   }
 
   const data = await readBody(response);

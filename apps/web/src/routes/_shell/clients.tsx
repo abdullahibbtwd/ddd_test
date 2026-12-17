@@ -1,8 +1,11 @@
 import {
+  CLIENT_SERVICE_ORDER,
   ClientKind,
   CreateClientBodySchema,
   ErrorCode,
   formatPhone,
+  isExemptFromPestControlSchedule,
+  normalizeClientServices,
   PaymentMethod,
   PhoneValidationError,
   SiteStatus,
@@ -12,6 +15,7 @@ import {
   type ClientDuplicateCandidate,
   type ClientItem,
   type ClientListQuery,
+  type ClientService,
   type CreateClientBody,
   type DuplicateEikDetails,
   type PaymentMethod as PaymentMethodType,
@@ -32,6 +36,7 @@ import {
 } from "@/api/generated/clients/clients";
 import { useSitesControllerList } from "@/api/generated/sites/sites";
 import { isApiRequestError } from "@/api/mutator";
+import { CheckboxGroup } from "@/components/checkbox-group";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Drawer } from "@/components/drawer";
 import { EmptyState } from "@/components/empty-state";
@@ -85,6 +90,21 @@ const PAYMENT_METHODS = [
 
 type DrawerTarget = { mode: "create" } | { mode: "edit"; item: ClientItem };
 
+function ClientServicePills({ services }: { services: readonly string[] | undefined }) {
+  const { t } = useTranslation("clients");
+  const recorded = normalizeClientServices(services ?? []);
+  if (recorded.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {recorded.map((service) => (
+        <SoftPill key={service} data-testid={`client-service-pill-${service}`}>
+          {t(`services.${service}`)}
+        </SoftPill>
+      ))}
+    </div>
+  );
+}
+
 function formatPhoneCell(phone: string | null, emDash: string): string {
   if (!phone) return emDash;
   try {
@@ -125,6 +145,7 @@ function ClientsPage() {
   const [paymentMethod, setPaymentMethod] = useState<"" | PaymentMethodType>("");
   const [notes, setNotes] = useState("");
   const [notifyByEmail, setNotifyByEmail] = useState(false);
+  const [services, setServices] = useState<ClientService[]>([]);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [raceDuplicateName, setRaceDuplicateName] = useState<string | null>(null);
@@ -183,6 +204,7 @@ function ClientsPage() {
       setPaymentMethod("");
       setNotes("");
       setNotifyByEmail(false);
+      setServices([]);
       return;
     }
     const item = drawerTarget.item;
@@ -197,6 +219,7 @@ function ClientsPage() {
     setPaymentMethod(item.preferredPaymentMethod ?? "");
     setNotes(item.notes ?? "");
     setNotifyByEmail(item.notifyByEmail);
+    setServices(normalizeClientServices(item.services ?? []));
   }, [drawerTarget]);
 
   useEffect(() => {
@@ -295,6 +318,7 @@ function ClientsPage() {
       preferredPaymentMethod: paymentMethod === "" ? null : paymentMethod,
       notes: notes.trim() ? notes.trim() : null,
       notifyByEmail,
+      services,
     };
 
     const schema = isCreate ? CreateClientBodySchema : UpdateClientBodySchema;
@@ -468,7 +492,8 @@ function ClientsPage() {
                     role="button"
                   >
                     <TableCell className="font-medium text-ink">
-                      {row.name}
+                      <div>{row.name}</div>
+                      <ClientServicePills services={row.services} />
                     </TableCell>
                     <TableCell numeric className="font-mono text-sm text-ink-secondary">
                       {row.eik ?? t("emDash")}
@@ -508,6 +533,7 @@ function ClientsPage() {
                           {row.eik ?? t("emDash")}
                         </span>
                         <SoftPill>{t(`kind.${row.kind}`)}</SoftPill>
+                        <ClientServicePills services={row.services} />
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/60 pt-2.5">
                         <span className="text-xs font-medium tabular-nums text-ink-secondary">
@@ -602,7 +628,12 @@ function ClientsPage() {
                         }
                       >
                         <span className="flex w-full items-center justify-between gap-2">
-                          <span>{site.name}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate">{site.name}</span>
+                            {site.excludeFromInvoicing ? (
+                              <SoftPill data-testid="site-no-invoice">{ts("noInvoice")}</SoftPill>
+                            ) : null}
+                          </span>
                           <StatusBadge
                             variant={site.status === SiteStatus.ACTIVE ? "ok" : "neutral"}
                           >
@@ -726,6 +757,27 @@ function ClientsPage() {
                   disabled={editing !== null && !editing.isActive}
                 />
               </FormField>
+            ) : null}
+          </section>
+
+          <section className="space-y-4" data-testid="client-services">
+            <h2 className="type-section">{t("drawer.sectionServices")}</h2>
+            <p className="text-sm text-ink-muted">{t("drawer.servicesHint")}</p>
+            <CheckboxGroup
+              name="client-services"
+              searchable={false}
+              options={CLIENT_SERVICE_ORDER.map((value) => ({
+                value,
+                label: t(`services.${value}`),
+              }))}
+              value={services}
+              onChange={(next) => setServices(normalizeClientServices(next))}
+              disabled={editing !== null && !editing.isActive}
+            />
+            {isExemptFromPestControlSchedule(services) ? (
+              <p className="text-sm text-ink-muted" data-testid="client-services-exempt">
+                {t("drawer.servicesExempt")}
+              </p>
             ) : null}
           </section>
 

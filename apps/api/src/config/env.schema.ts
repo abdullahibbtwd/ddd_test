@@ -39,6 +39,7 @@ export const envSchema = z
       .string()
       .min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    /** Unused for sign-out. Sessions last until logout or deactivation. */
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     /** Number of reverse-proxy hops to trust for client IP (never `true`). */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),

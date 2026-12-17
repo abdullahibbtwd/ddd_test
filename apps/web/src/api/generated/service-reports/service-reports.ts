@@ -22,6 +22,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ClientSignatureBodyDto,
+  ClientSignatureResultDtoOutput,
   ServiceReportControllerGetReportParams,
   ServiceReportEmailBodyDto,
   ServiceReportEmailResultDtoOutput,
@@ -376,6 +378,409 @@ export const useServiceReportControllerEmailReport = <
 > => {
   return useMutation(
     getServiceReportControllerEmailReportMutationOptions(options),
+    queryClient,
+  );
+};
+export type serviceReportControllerGetSignatureResponse200 = {
+  data: void;
+  status: 200;
+};
+
+export type serviceReportControllerGetSignatureResponseSuccess =
+  serviceReportControllerGetSignatureResponse200 & {
+    headers: Headers;
+  };
+export type serviceReportControllerGetSignatureResponse =
+  serviceReportControllerGetSignatureResponseSuccess;
+
+export const getServiceReportControllerGetSignatureUrl = (id: string) => {
+  return `/api/visits/${id}/client-signature`;
+};
+
+export const serviceReportControllerGetSignature = async (
+  id: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<serviceReportControllerGetSignatureResponse> => {
+  return apiFetch<serviceReportControllerGetSignatureResponse>(
+    getServiceReportControllerGetSignatureUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getServiceReportControllerGetSignatureQueryKey = (id: string) => {
+  return [`/api/visits/${id}/client-signature`] as const;
+};
+
+export const getServiceReportControllerGetSignatureQueryOptions = <
+  TData = Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getServiceReportControllerGetSignatureQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof serviceReportControllerGetSignature>>
+  > = ({ signal }) =>
+    serviceReportControllerGetSignature(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ServiceReportControllerGetSignatureQueryResult = NonNullable<
+  Awaited<ReturnType<typeof serviceReportControllerGetSignature>>
+>;
+export type ServiceReportControllerGetSignatureQueryError = ErrorType<unknown>;
+
+export function useServiceReportControllerGetSignature<
+  TData = Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+          TError,
+          Awaited<ReturnType<typeof serviceReportControllerGetSignature>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useServiceReportControllerGetSignature<
+  TData = Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+          TError,
+          Awaited<ReturnType<typeof serviceReportControllerGetSignature>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useServiceReportControllerGetSignature<
+  TData = Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useServiceReportControllerGetSignature<
+  TData = Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof serviceReportControllerGetSignature>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getServiceReportControllerGetSignatureQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type serviceReportControllerSaveSignatureResponseDefault = {
+  data: ClientSignatureResultDtoOutput;
+  status: number;
+};
+
+export type serviceReportControllerSaveSignatureResponseError =
+  serviceReportControllerSaveSignatureResponseDefault & {
+    headers: Headers;
+  };
+
+export type serviceReportControllerSaveSignatureResponse =
+  serviceReportControllerSaveSignatureResponseError;
+
+export const getServiceReportControllerSaveSignatureUrl = (id: string) => {
+  return `/api/visits/${id}/client-signature`;
+};
+
+export const serviceReportControllerSaveSignature = async (
+  id: string,
+  clientSignatureBodyDto: ClientSignatureBodyDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<serviceReportControllerSaveSignatureResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<serviceReportControllerSaveSignatureResponse>(
+    getServiceReportControllerSaveSignatureUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(clientSignatureBodyDto),
+    },
+  );
+};
+
+export const getServiceReportControllerSaveSignatureMutationKey = () =>
+  ["serviceReportControllerSaveSignature"] as const;
+
+export const getServiceReportControllerSaveSignatureMutationOptions = <
+  TError = ErrorType<ClientSignatureResultDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>,
+    TError,
+    ServiceReportControllerSaveSignatureMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>,
+  TError,
+  ServiceReportControllerSaveSignatureMutationVariables,
+  TContext
+> => {
+  const mutationKey = getServiceReportControllerSaveSignatureMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>,
+    ServiceReportControllerSaveSignatureMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return serviceReportControllerSaveSignature(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ServiceReportControllerSaveSignatureMutationResult = NonNullable<
+  Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>
+>;
+export type ServiceReportControllerSaveSignatureMutationBody =
+  BodyType<ClientSignatureBodyDto>;
+export type ServiceReportControllerSaveSignatureMutationError =
+  ErrorType<ClientSignatureResultDtoOutput>;
+export type ServiceReportControllerSaveSignatureMutationVariables = {
+  id: string;
+  data: BodyType<ClientSignatureBodyDto>;
+};
+
+export const useServiceReportControllerSaveSignature = <
+  TError = ErrorType<ClientSignatureResultDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>,
+      TError,
+      ServiceReportControllerSaveSignatureMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof serviceReportControllerSaveSignature>>,
+  TError,
+  ServiceReportControllerSaveSignatureMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getServiceReportControllerSaveSignatureMutationOptions(options),
+    queryClient,
+  );
+};
+export type serviceReportControllerRemoveSignatureResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type serviceReportControllerRemoveSignatureResponseSuccess =
+  serviceReportControllerRemoveSignatureResponse204 & {
+    headers: Headers;
+  };
+export type serviceReportControllerRemoveSignatureResponse =
+  serviceReportControllerRemoveSignatureResponseSuccess;
+
+export const getServiceReportControllerRemoveSignatureUrl = (id: string) => {
+  return `/api/visits/${id}/client-signature`;
+};
+
+export const serviceReportControllerRemoveSignature = async (
+  id: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<serviceReportControllerRemoveSignatureResponse> => {
+  return apiFetch<serviceReportControllerRemoveSignatureResponse>(
+    getServiceReportControllerRemoveSignatureUrl(id),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getServiceReportControllerRemoveSignatureMutationKey = () =>
+  ["serviceReportControllerRemoveSignature"] as const;
+
+export const getServiceReportControllerRemoveSignatureMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>,
+    TError,
+    ServiceReportControllerRemoveSignatureMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>,
+  TError,
+  ServiceReportControllerRemoveSignatureMutationVariables,
+  TContext
+> => {
+  const mutationKey = getServiceReportControllerRemoveSignatureMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>,
+    ServiceReportControllerRemoveSignatureMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return serviceReportControllerRemoveSignature(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ServiceReportControllerRemoveSignatureMutationResult = NonNullable<
+  Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>
+>;
+
+export type ServiceReportControllerRemoveSignatureMutationError = ErrorType<unknown>;
+export type ServiceReportControllerRemoveSignatureMutationVariables = { id: string };
+
+export const useServiceReportControllerRemoveSignature = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>,
+      TError,
+      ServiceReportControllerRemoveSignatureMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof serviceReportControllerRemoveSignature>>,
+  TError,
+  ServiceReportControllerRemoveSignatureMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getServiceReportControllerRemoveSignatureMutationOptions(options),
     queryClient,
   );
 };

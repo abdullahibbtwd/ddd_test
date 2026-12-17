@@ -78,15 +78,35 @@ const dateString = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD");
 
-const moneyPositive = z
-  .string()
-  .regex(/^\d+(\.\d{1,2})?$/, "Invalid money amount")
-  .superRefine((value, ctx) => {
-    const n = Number(value);
-    if (!Number.isFinite(n) || !(n > 0)) {
-      ctx.addIssue({ code: "custom", message: "Amount must be greater than 0" });
-    }
-  });
+/**
+ * Normalise a typed money value: "10,50", "10.50", "1 250,00" → "10.50" / "1250.00".
+ * Bulgarian UI uses a comma decimal; the API stores a dot.
+ */
+export function normalizeMoneyInput(raw: string): string {
+  let s = raw.trim().replace(/[\s\u00A0]/g, "");
+  if (!s) return s;
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+  if (hasComma && hasDot) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (hasComma) {
+    s = s.replace(",", ".");
+  }
+  return s;
+}
+
+const moneyPositive = z.preprocess(
+  (val) => (typeof val === "string" ? normalizeMoneyInput(val) : val),
+  z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/, "Invalid money amount")
+    .superRefine((value, ctx) => {
+      const n = Number(value);
+      if (!Number.isFinite(n) || !(n > 0)) {
+        ctx.addIssue({ code: "custom", message: "Amount must be greater than 0" });
+      }
+    }),
+);
 
 const optionalNotes = z
   .string()

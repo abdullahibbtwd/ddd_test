@@ -19,6 +19,7 @@ vi.mock("@/api/generated/agreements/agreements", () => ({
   getAgreementsControllerListQueryKey: () => ["/api/agreements"],
   useAgreementsControllerCreate: () => ({ mutateAsync: vi.fn() }),
   useAgreementsControllerRenew: () => ({ mutateAsync: vi.fn() }),
+  useAgreementsControllerUpdate: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAgreementsControllerList: (params: unknown) => {
     listSpy(params);
     return {

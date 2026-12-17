@@ -24,6 +24,11 @@
     "handedOver": "Handed over"
   },
   "handoverSuccess": "Handover recorded.",
+  "amountInvalid": "Amount: enter a positive amount, for example 10.00.",
+  "employeeRequired": "Select an employee.",
+  "dateInvalid": "Date: enter a valid date (not in the future).",
+  "receivedByRequired": "Select who receives the cash.",
+  "outstandingHint": "Cash on hand for this employee: {{amount}}",
   "emDash": "—",
   "dayDetailSep": " — ",
   "reverse": "Reverse",

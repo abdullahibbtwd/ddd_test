@@ -7,6 +7,7 @@
  */
 import type { UpdateClientBodyDtoKind } from "./updateClientBodyDtoKind";
 import type { UpdateClientBodyDtoPreferredPaymentMethod } from "./updateClientBodyDtoPreferredPaymentMethod";
+import type { UpdateClientBodyDtoServicesItem } from "./updateClientBodyDtoServicesItem";
 
 export interface UpdateClientBodyDto {
   kind?: UpdateClientBodyDtoKind;
@@ -41,5 +42,7 @@ export interface UpdateClientBodyDto {
    */
   notes?: string | null;
   notifyByEmail?: boolean;
+  /** @maxItems 4 */
+  services?: UpdateClientBodyDtoServicesItem[];
   isActive?: boolean;
 }

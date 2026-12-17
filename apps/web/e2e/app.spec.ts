@@ -43,6 +43,9 @@ test("logs in as admin, shows nav, logs out", async ({ page }, testInfo) => {
   await login(page, ADMIN);
 
   await expect(page.getByRole("heading", { level: 1, name: "Табло" })).toBeVisible();
+  // Dashboard tiles fetch after paint. Let them finish before logout, or the
+  // cookie is already gone and those in-flight calls come back 401.
+  await page.waitForLoadState("networkidle");
   const nav = await visibleNav(page, isPhone);
   await expect(nav.getByRole("link", { name: "Клиенти" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Настройки" })).toBeVisible();

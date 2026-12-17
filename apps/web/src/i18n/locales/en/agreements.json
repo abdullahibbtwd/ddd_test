@@ -45,6 +45,7 @@
   },
   "toast": {
     "created": "Agreement created.",
+    "updated": "Agreement saved.",
     "renewed": "Agreement renewed."
   },
   "serviceType": {

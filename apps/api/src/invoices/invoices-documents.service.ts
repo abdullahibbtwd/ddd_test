@@ -592,6 +592,16 @@ export class InvoicesDocumentsService {
         // set; batch only considers sites that would have been billed.
         continue;
       }
+      if (site.excludeFromInvoicing) {
+        dueSkipped.push({
+          siteId: site.id,
+          reason: BatchDueSkipReason.NOT_INVOICED,
+          siteName: site.name,
+          clientName: site.client.name,
+          clientId: site.clientId,
+        });
+        continue;
+      }
       const due = isDueMonth({
         startDate: dateToIsoDate(sub.startDate),
         frequency: sub.frequency as SubscriptionFrequencyType,

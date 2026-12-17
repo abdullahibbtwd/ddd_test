@@ -16,6 +16,8 @@ import {
   type AgreementPage,
   type AgreementRenewBody,
   type AgreementUpdateBody,
+  type AppAbility,
+  type AppAction,
 } from "@ddcrm/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import type { AuthRequestUser } from "../auth/auth.types";
@@ -23,6 +25,7 @@ import { dateToIsoDate, isoDateToDate } from "../common/date-string";
 import { AppException } from "../common/errors/app.exception";
 import type { Agreement, Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { assertRecordArea, restrictedSiteWhere } from "./site-scope";
 
 type AgreementRow = Agreement & {
   client?: { name: string } | null;
@@ -41,11 +44,15 @@ export class AgreementsService {
     });
   }
 
-  private assertManage(user: AuthRequestUser): void {
+  private assertAction(
+    user: AuthRequestUser,
+    action: Extract<AppAction, "create" | "read" | "update" | "renew">,
+  ): AppAbility {
     const ability = this.abilityFor(user);
-    if (!ability.can("manage", "Agreement") && !ability.can("manage", "all")) {
+    if (!ability.can(action, "Agreement") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
     }
+    return ability;
   }
 
   private toItem(row: AgreementRow, asOf: string): AgreementItem {
@@ -76,9 +83,11 @@ export class AgreementsService {
     user: AuthRequestUser,
     query: AgreementListQuery,
   ): Promise<AgreementPage> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "read");
     const asOf = todayInSofia(new Date());
     const where: Prisma.AgreementWhereInput = {};
+    const siteScope = restrictedSiteWhere(ability);
+    if (siteScope) where.site = siteScope;
     if (query.clientId) where.clientId = query.clientId;
     if (query.siteId) where.siteId = query.siteId;
     if (query.serviceType) where.serviceType = query.serviceType;
@@ -136,18 +145,19 @@ export class AgreementsService {
   }
 
   async findOne(user: AuthRequestUser, id: string): Promise<AgreementItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "read");
     const asOf = todayInSofia(new Date());
     const row = await this.prisma.agreement.findUnique({
       where: { id },
       include: {
         client: { select: { name: true } },
-        site: { select: { name: true } },
+        site: { select: { name: true, areaId: true } },
       },
     });
     if (!row) {
       throw new AppException(ErrorCode.AGREEMENT_NOT_FOUND, "Agreement not found");
     }
+    assertRecordArea(ability, "read", "Agreement", row.site?.areaId);
     return this.toItem(row, asOf);
   }
 
@@ -155,12 +165,13 @@ export class AgreementsService {
     user: AuthRequestUser,
     body: AgreementCreateBody,
   ): Promise<AgreementItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "create");
     const asOf = todayInSofia(new Date());
     const site = await this.prisma.site.findUnique({ where: { id: body.siteId } });
     if (!site || site.clientId !== body.clientId) {
       throw new AppException(ErrorCode.NOT_FOUND, "Site not found for client");
     }
+    assertRecordArea(ability, "create", "Agreement", site.areaId);
     const row = await this.prisma.agreement.create({
       data: {
         id: createId(),
@@ -187,12 +198,16 @@ export class AgreementsService {
     id: string,
     body: AgreementUpdateBody,
   ): Promise<AgreementItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "update");
     const asOf = todayInSofia(new Date());
-    const existing = await this.prisma.agreement.findUnique({ where: { id } });
+    const existing = await this.prisma.agreement.findUnique({
+      where: { id },
+      include: { site: { select: { areaId: true } } },
+    });
     if (!existing) {
       throw new AppException(ErrorCode.AGREEMENT_NOT_FOUND, "Agreement not found");
     }
+    assertRecordArea(ability, "update", "Agreement", existing.site?.areaId);
     if (existing.status !== AgreementStatus.ACTIVE) {
       throw new AppException(
         ErrorCode.AGREEMENT_FROZEN,
@@ -237,12 +252,16 @@ export class AgreementsService {
     id: string,
     body: AgreementRenewBody,
   ): Promise<AgreementItem> {
-    this.assertManage(user);
+    const ability = this.assertAction(user, "renew");
     const asOf = todayInSofia(new Date());
-    const previous = await this.prisma.agreement.findUnique({ where: { id } });
+    const previous = await this.prisma.agreement.findUnique({
+      where: { id },
+      include: { site: { select: { areaId: true } } },
+    });
     if (!previous) {
       throw new AppException(ErrorCode.AGREEMENT_NOT_FOUND, "Agreement not found");
     }
+    assertRecordArea(ability, "renew", "Agreement", previous.site?.areaId);
     if (previous.status !== AgreementStatus.ACTIVE) {
       throw new AppException(
         ErrorCode.AGREEMENT_ALREADY_RENEWED,

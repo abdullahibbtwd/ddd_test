@@ -158,6 +158,38 @@ describe("invoices DB constraints", () => {
     ).rejects.toThrow(/23P02|immutable/i);
   });
 
+  it("allows issued UPDATE when app.allow_issued_invoice_mutation is set, but never the number", async () => {
+    const { id } = await insertIssuedInvoice({ number: "0000000004" });
+    // eslint-disable-next-line no-restricted-syntax -- flag must share the UPDATE transaction
+    await db.prisma.$transaction(async (tx) => {
+      // eslint-disable-next-line no-restricted-syntax -- admin amendment flag
+      await tx.$executeRawUnsafe(
+        `SELECT set_config('app.allow_issued_invoice_mutation', 'true', true)`,
+      );
+      // eslint-disable-next-line no-restricted-syntax -- allowed issued notes write
+      await tx.$executeRawUnsafe(
+        `UPDATE invoices SET notes = 'admin correction' WHERE id = '${id}'::uuid`,
+      );
+    });
+    const row = await db.prisma.invoice.findUniqueOrThrow({ where: { id } });
+    expect(row.notes).toBe("admin correction");
+    expect(row.number).toBe("0000000004");
+
+    await expect(
+      // eslint-disable-next-line no-restricted-syntax -- number must stay
+      db.prisma.$transaction(async (tx) => {
+        // eslint-disable-next-line no-restricted-syntax -- admin amendment flag
+        await tx.$executeRawUnsafe(
+          `SELECT set_config('app.allow_issued_invoice_mutation', 'true', true)`,
+        );
+        // eslint-disable-next-line no-restricted-syntax -- forbidden number rewrite
+        await tx.$executeRawUnsafe(
+          `UPDATE invoices SET number = '0000009999' WHERE id = '${id}'::uuid`,
+        );
+      }),
+    ).rejects.toThrow(/23P02|immutable/i);
+  });
+
   it("enforces UNIQUE(visit_id) on invoice_visit", async () => {
     const inv1 = createId();
     const inv2 = createId();

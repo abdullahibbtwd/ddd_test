@@ -19,8 +19,9 @@ describe("auth sessions cleanup", () => {
     await db.resetDb();
   });
 
-  it("deletes only sessions expired more than 7 days ago", async () => {
+  it("deletes finished sessions older than 7 days and keeps live ones", async () => {
     const now = new Date("2026-11-20T12:00:00.000Z");
+    const day = 24 * 60 * 60 * 1000;
     const user = await db.prisma.user.create({
       data: {
         id: createId(),
@@ -32,7 +33,7 @@ describe("auth sessions cleanup", () => {
       },
     });
 
-    const mk = async (expiresAt: Date) =>
+    const mk = async (extra: { expiresAt?: Date; rotatedAt?: Date; revokedAt?: Date }) =>
       db.prisma.authSession.create({
         data: {
           id: createId(),
@@ -40,23 +41,30 @@ describe("auth sessions cleanup", () => {
           familyId: createId(),
           tokenHash: createId(),
           familyStartedAt: now,
-          expiresAt,
+          expiresAt: extra.expiresAt ?? new Date("2099-01-01T00:00:00.000Z"),
+          rotatedAt: extra.rotatedAt,
+          revokedAt: extra.revokedAt,
         },
       });
 
-    const keepRecent = await mk(new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000)); // 3 days ago
-    const keepBorder = await mk(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)); // exactly 7 days
-    const deleteOld = await mk(new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000)); // 8 days ago
+    const liveAncient = await mk({ expiresAt: new Date(now.getTime() - 400 * day) });
+    const rotatedRecent = await mk({ rotatedAt: new Date(now.getTime() - 3 * day) });
+    const rotatedBorder = await mk({ rotatedAt: new Date(now.getTime() - 7 * day) });
+    const rotatedOld = await mk({ rotatedAt: new Date(now.getTime() - 8 * day) });
+    const revokedRecent = await mk({ revokedAt: new Date(now.getTime() - 3 * day) });
+    const revokedOld = await mk({ revokedAt: new Date(now.getTime() - 8 * day) });
 
     const deleted = await deleteExpiredAuthSessions(db.prisma, 7, now);
-    expect(deleted).toBe(1);
+    expect(deleted).toBe(2);
 
     const remaining = await db.prisma.authSession.findMany({ select: { id: true } });
     const ids = remaining.map((r) => r.id).sort();
-    expect(ids).toEqual([keepBorder.id, keepRecent.id].sort());
-    expect(ids).not.toContain(deleteOld.id);
+    expect(ids).toEqual(
+      [liveAncient.id, rotatedRecent.id, rotatedBorder.id, revokedRecent.id].sort(),
+    );
+    expect(ids).not.toContain(rotatedOld.id);
+    expect(ids).not.toContain(revokedOld.id);
 
-    // Idempotent
     expect(await deleteExpiredAuthSessions(db.prisma, 7, now)).toBe(0);
   });
 });

@@ -448,4 +448,117 @@ describe("products / monitoring / service reports (Task 18)", () => {
       expect(Buffer.from(pdf2.rawPayload).subarray(0, 4).toString()).toBe("%PDF");
     }
   });
+
+  it("stores an optional client signature and drops it when the report changes", async () => {
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    const saved = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${visitId}/client-signature`,
+      headers: { cookie: fieldCookie },
+      payload: { signedName: "Мария Иванова", image: png },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().signedName).toBe("Мария Иванова");
+
+    const image = await ctx.inject({
+      method: "GET",
+      url: `/api/visits/${visitId}/client-signature`,
+      headers: { cookie: officeCookie },
+    });
+    expect(image.statusCode).toBe(200);
+    expect(image.headers["content-type"]).toContain("image/png");
+    expect(Buffer.from(image.rawPayload).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+
+    const visit = await ctx.inject({
+      method: "GET",
+      url: `/api/visits/${visitId}`,
+      headers: { cookie: officeCookie },
+    });
+    expect(visit.json().clientSignature.signedName).toBe("Мария Иванова");
+
+    const notes = await ctx.inject({
+      method: "PATCH",
+      url: `/api/visits/${visitId}`,
+      headers: { cookie: officeCookie },
+      payload: { notes: "без промяна на доклада" },
+    });
+    expect(notes.statusCode).toBe(200);
+    expect(notes.json().clientSignature.signedName).toBe("Мария Иванова");
+
+    const forbidden = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${otherVisitId}/client-signature`,
+      headers: { cookie: fieldCookie },
+      payload: { signedName: "Чужд", image: png },
+    });
+    expect(forbidden.statusCode).toBe(403);
+    expect(forbidden.json().code).toBe("VISIT_NOT_OWNER");
+
+    const bad = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${visitId}/client-signature`,
+      headers: { cookie: fieldCookie },
+      payload: { signedName: "Мария Иванова", image: "data:image/png;base64,aaaa" },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const product = await ctx.inject({
+      method: "POST",
+      url: "/api/products",
+      headers: { cookie: officeCookie },
+      payload: {
+        name: "Signature Product",
+        activeSubstances: ["тест"],
+        formulation: ProductFormulation.GEL,
+        defaultUnit: MeasurementUnit.G,
+      },
+    });
+    const added = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${visitId}/products`,
+      headers: { cookie: officeCookie },
+      payload: { productId: product.json().id, quantity: "1", unit: MeasurementUnit.G },
+    });
+    expect(added.statusCode).toBe(201);
+    const cleared = await ctx.inject({
+      method: "GET",
+      url: `/api/visits/${visitId}/client-signature`,
+      headers: { cookie: officeCookie },
+    });
+    expect(cleared.statusCode).toBe(404);
+
+    const again = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${visitId}/client-signature`,
+      headers: { cookie: officeCookie },
+      payload: { signedName: "Мария Иванова", image: png },
+    });
+    expect(again.statusCode).toBe(200);
+    const changed = await ctx.inject({
+      method: "PATCH",
+      url: `/api/visits/${visitId}`,
+      headers: { cookie: officeCookie },
+      payload: { treatmentType: "DISINFECTION" },
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json().clientSignature).toBeNull();
+
+    const cancelled = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${otherVisitId}/cancel`,
+      headers: { cookie: officeCookie },
+      payload: { cancelReason: "тест подпис" },
+    });
+    expect(cancelled.statusCode).toBe(200);
+    const onCancelled = await ctx.inject({
+      method: "POST",
+      url: `/api/visits/${otherVisitId}/client-signature`,
+      headers: { cookie: officeCookie },
+      payload: { signedName: "Мария Иванова", image: png },
+    });
+    expect(onCancelled.statusCode).toBe(409);
+    expect(onCancelled.json().code).toBe("VISIT_ALREADY_CANCELLED");
+  });
 });

@@ -6,10 +6,17 @@ export const REFRESH_COOKIE = "refresh_token";
 export const ACCESS_COOKIE_PATH = "/api";
 export const REFRESH_COOKIE_PATH = "/api/auth";
 
+/**
+ * Persistent refresh-cookie lifetime. Browsers cap Max-Age at about 400 days;
+ * each successful login or refresh sets the cookie again, so a browser that
+ * is used stays signed in. Omitting maxAge would drop the cookie when the
+ * browser or home-screen app closes. The server does not expire the session.
+ */
+export const REFRESH_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+
 export type CookieEnv = {
   isProduction: boolean;
   accessTokenTtlSeconds: number;
-  refreshTokenTtlDays: number;
 };
 
 function baseOptions(isProduction: boolean) {
@@ -34,7 +41,7 @@ export function setAuthCookies(
   reply.setCookie(REFRESH_COOKIE, tokens.refreshToken, {
     ...baseOptions(env.isProduction),
     path: REFRESH_COOKIE_PATH,
-    maxAge: env.refreshTokenTtlDays * 24 * 60 * 60,
+    maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,
   });
 }
 

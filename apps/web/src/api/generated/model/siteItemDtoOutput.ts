@@ -36,6 +36,7 @@ export interface SiteItemDtoOutput {
    * @maximum 9007199254740991
    */
   monitoringPointsCount: number;
+  excludeFromInvoicing: boolean;
   /** @nullable */
   notes: string | null;
   /**

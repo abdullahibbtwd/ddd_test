@@ -78,6 +78,31 @@
     }
   },
   "report": {
-    "download": "Download report"
+    "download": "Download report",
+    "email": "Email report",
+    "emailTitle": "Send service report",
+    "emailDescription": "The report will be queued for sending.",
+    "emailConfirm": "Send",
+    "recipient": "Recipient",
+    "queued": "Sending is queued ({{jobId}})"
+  },
+  "signature": {
+    "sign": "Client signature",
+    "signed": "Signed by {{name}}",
+    "replace": "Replace",
+    "remove": "Remove signature",
+    "title": "Client signature",
+    "name": "Representative's name",
+    "nameRequired": "Enter the name of the person signing.",
+    "hint": "The client signs with a finger or a mouse. The report can still be printed without a signature.",
+    "clear": "Clear",
+    "save": "Save signature",
+    "saved": "Signature saved.",
+    "removed": "Signature removed.",
+    "cleared": "The client signature was removed because the report changed. Ask the client to sign again.",
+    "dropTitle": "Remove the client signature?",
+    "dropDescription": "This change is printed on the service report, so the saved signature will be removed. The client can sign again afterwards.",
+    "empty": "Ask the client to sign in the box.",
+    "dropConfirm": "Continue"
   }
 }

@@ -32,7 +32,7 @@ export class AgreementsController {
     @Inject(AgreementsService) private readonly agreements: AgreementsService,
   ) {}
 
-  @Can("manage", "Agreement")
+  @Can("read", "Agreement")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "clientId", required: false, type: String })
@@ -48,7 +48,7 @@ export class AgreementsController {
     return this.agreements.findPage(user, query);
   }
 
-  @Can("manage", "Agreement")
+  @Can("read", "Agreement")
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "pageSize", required: false, type: Number })
   @ApiQuery({ name: "days", required: false, type: Number })
@@ -61,7 +61,7 @@ export class AgreementsController {
     return this.agreements.findExpiring(user, query);
   }
 
-  @Can("manage", "Agreement")
+  @Can("read", "Agreement")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ZodResponse({ type: AgreementItemDto })
   @Get(":id")
@@ -72,7 +72,7 @@ export class AgreementsController {
     return this.agreements.findOne(user, id);
   }
 
-  @Can("manage", "Agreement")
+  @Can("create", "Agreement")
   @ApiBody({ type: AgreementCreateBodyDto })
   @ZodResponse({ type: AgreementItemDto })
   @Post()
@@ -83,7 +83,7 @@ export class AgreementsController {
     return this.agreements.create(user, body);
   }
 
-  @Can("manage", "Agreement")
+  @Can("update", "Agreement")
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ApiBody({ type: AgreementUpdateBodyDto })
   @ZodResponse({ type: AgreementItemDto })
