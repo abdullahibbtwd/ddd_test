@@ -62,6 +62,22 @@ export const envSchema = z
     MYPOS_CHECKOUT_URL: optionalEnv(z.string().url()),
     /** Public HTTPS URL myPOS calls (IPCPurchaseNotify). Defaults to APP_URL + /api/mypos/webhook. */
     MYPOS_NOTIFY_URL: optionalEnv(z.string().url()),
+    /** ePOS (Carbon Fiscal) partner id, `mps-p-…`. Optional: card-present payments stay disabled. */
+    MYPOS_EPOS_PARTNER_ID: optionalEnv(z.string().min(1)),
+    /** ePOS application id, `mps-app-…`. */
+    MYPOS_EPOS_APPLICATION_ID: optionalEnv(z.string().min(1)),
+    /** Integration OAuth client id (`client_…`) for the API Gateway. */
+    MYPOS_EPOS_CLIENT_ID: optionalEnv(z.string().min(1)),
+    /** Integration OAuth client secret (`secret_…`). */
+    MYPOS_EPOS_CLIENT_SECRET: optionalEnv(z.string().min(1)),
+    /** Merchant session client id (`cli_…`) for this company's myPOS account. */
+    MYPOS_EPOS_MERCHANT_CLIENT_ID: optionalEnv(z.string().min(1)),
+    /** Merchant session client secret (`sec_…`). */
+    MYPOS_EPOS_MERCHANT_CLIENT_SECRET: optionalEnv(z.string().min(1)),
+    /** HMAC secret for MPRNotify (`X-MyPOS-Signature`). */
+    MYPOS_EPOS_WEBHOOK_SECRET: optionalEnv(z.string().min(1)),
+    /** API Gateway base URL. Default production `https://api-gateway.mypos.com`. */
+    MYPOS_EPOS_GATEWAY_URL: optionalEnv(z.string().url()),
     /** When set, Nest throttling is skipped (Playwright). Forbidden in production. */
     E2E: z.string().optional(),
   })

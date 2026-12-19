@@ -72,5 +72,55 @@
     "openPage": "Open the page",
     "emailOption": "Include an online payment button",
     "emailOptionHint": "The e-mail will contain a “Pay online” button linking to the payment page."
+  },
+  "epos": {
+    "button": "Accept card payment",
+    "title": "Card payment on the terminal",
+    "description": "The amount is sent to the myPOS terminal. The customer taps their card. The fiscal receipt is printed by the terminal.",
+    "terminal": "Terminal",
+    "confirm": "Send to the terminal",
+    "waiting": "Waiting for payment...",
+    "success": "Payment successful",
+    "declined": "Payment declined",
+    "noTerminal": "No active terminal is assigned.",
+    "loadingTerminals": "Loading terminals..."
+  },
+  "terminals": {
+    "tab": "myPOS terminals",
+    "description": "myPOS Carbon Fiscal terminals and who they are assigned to.",
+    "add": "Add terminal",
+    "sync": "Sync",
+    "synced": "Sync finished.",
+    "saved": "Terminal saved.",
+    "deactivated": "Terminal deactivated.",
+    "deactivateHint": "The terminal stops taking payments. The record is kept.",
+    "empty": "No terminals registered.",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "online": "online",
+    "offline": "offline",
+    "inactive": "inactive",
+    "foundNew": "Found new terminal — Add?",
+    "addFound": "Add",
+    "columns": {
+      "tid": "TID",
+      "label": "Label",
+      "users": "Assigned to",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "drawer": {
+      "createTitle": "New terminal",
+      "editTitle": "Edit terminal",
+      "tid": "TID",
+      "label": "Label",
+      "users": "Assigned users",
+      "userSearch": "Search users…",
+      "fetch": "Fetch from myPOS",
+      "discovered": "Found on myPOS",
+      "pick": "Choose a terminal",
+      "active": "Active",
+      "save": "Save"
+    }
   }
 }

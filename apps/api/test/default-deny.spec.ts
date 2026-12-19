@@ -18,6 +18,8 @@ const PUBLIC_ALLOWLIST = new Set([
   "POST /api/auth/refresh",
   // myPOS server-to-server notification; authenticated by RSA signature (Task 32).
   "POST /api/mypos/webhook",
+  // Carbon Fiscal MPRNotify; authenticated by HMAC (Task 33).
+  "POST /api/mypos/epos-webhook",
   // myPOS sends the customer's browser back here (cross-site POST); 303 → SPA invoice page.
   "POST /api/mypos/return/:result/:invoiceId",
   "GET /api/mypos/return/:result/:invoiceId",

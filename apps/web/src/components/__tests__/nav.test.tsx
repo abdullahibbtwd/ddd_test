@@ -56,6 +56,6 @@ describe("NavList role filtering", () => {
   });
 
   it("navItemsForRole matches rendered count for OFFICE", () => {
-    expect(navItemsForRole(Role.OFFICE)).toHaveLength(NAV_ITEMS.length - 1);
+    expect(navItemsForRole(Role.OFFICE)).toHaveLength(NAV_ITEMS.length);
   });
 });

@@ -112,6 +112,14 @@ export const ErrorCode = {
   INVOICE_ALREADY_PAID: "INVOICE_ALREADY_PAID",
   /** 503 — myPOS credentials (MYPOS_CONFIG_PACK) are missing or invalid. */
   MYPOS_NOT_CONFIGURED: "MYPOS_NOT_CONFIGURED",
+  /** 422 — ePOS payment requested but the user has no active assigned terminal. */
+  NO_TERMINAL_ASSIGNED: "NO_TERMINAL_ASSIGNED",
+  /** 422 — the user has several terminals and did not choose one. */
+  TERMINAL_SELECTION_REQUIRED: "TERMINAL_SELECTION_REQUIRED",
+  /** 409 — an ePOS payment is already waiting on the terminal for this invoice. */
+  EPOS_PAYMENT_IN_PROGRESS: "EPOS_PAYMENT_IN_PROGRESS",
+  /** 503 — ePOS credentials are set but the myPOS gateway could not be reached. */
+  EPOS_UNAVAILABLE: "EPOS_UNAVAILABLE",
   TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
   ACCOUNT_LOCKED: "ACCOUNT_LOCKED",
   PASSWORD_CHANGE_REQUIRED: "PASSWORD_CHANGE_REQUIRED",
@@ -201,6 +209,10 @@ export const ErrorCodeSchema = z.enum([
   ErrorCode.SERVICE_REPORT_NOT_READY,
   ErrorCode.INVOICE_ALREADY_PAID,
   ErrorCode.MYPOS_NOT_CONFIGURED,
+  ErrorCode.NO_TERMINAL_ASSIGNED,
+  ErrorCode.TERMINAL_SELECTION_REQUIRED,
+  ErrorCode.EPOS_PAYMENT_IN_PROGRESS,
+  ErrorCode.EPOS_UNAVAILABLE,
   ErrorCode.TOO_MANY_REQUESTS,
   ErrorCode.ACCOUNT_LOCKED,
   ErrorCode.PASSWORD_CHANGE_REQUIRED,

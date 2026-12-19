@@ -35,16 +35,23 @@ describe("parseEnv", () => {
     const unset = parseEnv({ ...validEnv });
     expect(unset.MYPOS_CONFIG_PACK).toBeUndefined();
     expect(unset.MYPOS_CHECKOUT_URL).toBeUndefined();
+    expect(unset.MYPOS_EPOS_PARTNER_ID).toBeUndefined();
+    expect(unset.MYPOS_EPOS_WEBHOOK_SECRET).toBeUndefined();
+    expect(unset.MYPOS_EPOS_GATEWAY_URL).toBeUndefined();
 
     const empty = parseEnv({
       ...validEnv,
       MYPOS_CONFIG_PACK: "",
       MYPOS_CHECKOUT_URL: "  ",
       MYPOS_NOTIFY_URL: "",
+      MYPOS_EPOS_PARTNER_ID: "",
+      MYPOS_EPOS_GATEWAY_URL: "  ",
     });
     expect(empty.MYPOS_CONFIG_PACK).toBeUndefined();
     expect(empty.MYPOS_CHECKOUT_URL).toBeUndefined();
     expect(empty.MYPOS_NOTIFY_URL).toBeUndefined();
+    expect(empty.MYPOS_EPOS_PARTNER_ID).toBeUndefined();
+    expect(empty.MYPOS_EPOS_GATEWAY_URL).toBeUndefined();
 
     const set = parseEnv({
       ...validEnv,

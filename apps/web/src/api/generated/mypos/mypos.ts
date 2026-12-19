@@ -21,10 +21,22 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { PaymentLinkResultDtoOutput, PaymentLinkStatusDtoOutput } from "../model";
+import type {
+  EposMyTerminalListDtoOutput,
+  EposPaymentPollDtoOutput,
+  EposPaymentStartDto,
+  EposPaymentStartedDtoOutput,
+  EposTerminalCreateDto,
+  EposTerminalDtoOutput,
+  EposTerminalListDtoOutput,
+  EposTerminalSyncDtoOutput,
+  EposTerminalUpdateDto,
+  PaymentLinkResultDtoOutput,
+  PaymentLinkStatusDtoOutput,
+} from "../model";
 
 import { apiFetch } from "../../mutator";
-import type { ErrorType } from "../../mutator";
+import type { ErrorType, BodyType } from "../../mutator";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -325,3 +337,1082 @@ export function useInvoicePaymentLinkControllerPaymentLinkStatus<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type invoiceEposControllerStartEposPaymentResponse201 = {
+  data: EposPaymentStartedDtoOutput;
+  status: 201;
+};
+
+export type invoiceEposControllerStartEposPaymentResponseSuccess =
+  invoiceEposControllerStartEposPaymentResponse201 & {
+    headers: Headers;
+  };
+export type invoiceEposControllerStartEposPaymentResponse =
+  invoiceEposControllerStartEposPaymentResponseSuccess;
+
+export const getInvoiceEposControllerStartEposPaymentUrl = (id: string) => {
+  return `/api/invoices/${id}/epos-payment`;
+};
+
+export const invoiceEposControllerStartEposPayment = async (
+  id: string,
+  eposPaymentStartDto: EposPaymentStartDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<invoiceEposControllerStartEposPaymentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<invoiceEposControllerStartEposPaymentResponse>(
+    getInvoiceEposControllerStartEposPaymentUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(eposPaymentStartDto),
+    },
+  );
+};
+
+export const getInvoiceEposControllerStartEposPaymentMutationKey = () =>
+  ["invoiceEposControllerStartEposPayment"] as const;
+
+export const getInvoiceEposControllerStartEposPaymentMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>,
+    TError,
+    InvoiceEposControllerStartEposPaymentMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>,
+  TError,
+  InvoiceEposControllerStartEposPaymentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getInvoiceEposControllerStartEposPaymentMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>,
+    InvoiceEposControllerStartEposPaymentMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return invoiceEposControllerStartEposPayment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InvoiceEposControllerStartEposPaymentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>
+>;
+export type InvoiceEposControllerStartEposPaymentMutationBody =
+  BodyType<EposPaymentStartDto>;
+export type InvoiceEposControllerStartEposPaymentMutationError = ErrorType<unknown>;
+export type InvoiceEposControllerStartEposPaymentMutationVariables = {
+  id: string;
+  data: BodyType<EposPaymentStartDto>;
+};
+
+export const useInvoiceEposControllerStartEposPayment = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>,
+      TError,
+      InvoiceEposControllerStartEposPaymentMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof invoiceEposControllerStartEposPayment>>,
+  TError,
+  InvoiceEposControllerStartEposPaymentMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getInvoiceEposControllerStartEposPaymentMutationOptions(options),
+    queryClient,
+  );
+};
+export type invoiceEposControllerEposPaymentStatusResponseDefault = {
+  data: EposPaymentPollDtoOutput;
+  status: number;
+};
+
+export type invoiceEposControllerEposPaymentStatusResponseError =
+  invoiceEposControllerEposPaymentStatusResponseDefault & {
+    headers: Headers;
+  };
+
+export type invoiceEposControllerEposPaymentStatusResponse =
+  invoiceEposControllerEposPaymentStatusResponseError;
+
+export const getInvoiceEposControllerEposPaymentStatusUrl = (id: string) => {
+  return `/api/invoices/${id}/epos-payment/status`;
+};
+
+export const invoiceEposControllerEposPaymentStatus = async (
+  id: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<invoiceEposControllerEposPaymentStatusResponse> => {
+  return apiFetch<invoiceEposControllerEposPaymentStatusResponse>(
+    getInvoiceEposControllerEposPaymentStatusUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getInvoiceEposControllerEposPaymentStatusQueryKey = (id: string) => {
+  return [`/api/invoices/${id}/epos-payment/status`] as const;
+};
+
+export const getInvoiceEposControllerEposPaymentStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+  TError = ErrorType<EposPaymentPollDtoOutput>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getInvoiceEposControllerEposPaymentStatusQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>
+  > = ({ signal }) =>
+    invoiceEposControllerEposPaymentStatus(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type InvoiceEposControllerEposPaymentStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>
+>;
+export type InvoiceEposControllerEposPaymentStatusQueryError =
+  ErrorType<EposPaymentPollDtoOutput>;
+
+export function useInvoiceEposControllerEposPaymentStatus<
+  TData = Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+  TError = ErrorType<EposPaymentPollDtoOutput>,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+          TError,
+          Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useInvoiceEposControllerEposPaymentStatus<
+  TData = Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+  TError = ErrorType<EposPaymentPollDtoOutput>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+          TError,
+          Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useInvoiceEposControllerEposPaymentStatus<
+  TData = Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+  TError = ErrorType<EposPaymentPollDtoOutput>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useInvoiceEposControllerEposPaymentStatus<
+  TData = Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+  TError = ErrorType<EposPaymentPollDtoOutput>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof invoiceEposControllerEposPaymentStatus>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getInvoiceEposControllerEposPaymentStatusQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type myposTerminalsControllerListTerminalsResponseDefault = {
+  data: EposTerminalListDtoOutput;
+  status: number;
+};
+
+export type myposTerminalsControllerListTerminalsResponseError =
+  myposTerminalsControllerListTerminalsResponseDefault & {
+    headers: Headers;
+  };
+
+export type myposTerminalsControllerListTerminalsResponse =
+  myposTerminalsControllerListTerminalsResponseError;
+
+export const getMyposTerminalsControllerListTerminalsUrl = () => {
+  return `/api/mypos/terminals`;
+};
+
+export const myposTerminalsControllerListTerminals = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerListTerminalsResponse> => {
+  return apiFetch<myposTerminalsControllerListTerminalsResponse>(
+    getMyposTerminalsControllerListTerminalsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getMyposTerminalsControllerListTerminalsQueryKey = () => {
+  return [`/api/mypos/terminals`] as const;
+};
+
+export const getMyposTerminalsControllerListTerminalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+  TError = ErrorType<EposTerminalListDtoOutput>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getMyposTerminalsControllerListTerminalsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>
+  > = ({ signal }) =>
+    myposTerminalsControllerListTerminals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type MyposTerminalsControllerListTerminalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>
+>;
+export type MyposTerminalsControllerListTerminalsQueryError =
+  ErrorType<EposTerminalListDtoOutput>;
+
+export function useMyposTerminalsControllerListTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+  TError = ErrorType<EposTerminalListDtoOutput>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+          TError,
+          Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerListTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+  TError = ErrorType<EposTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+          TError,
+          Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerListTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+  TError = ErrorType<EposTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerListTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+  TError = ErrorType<EposTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerListTerminals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getMyposTerminalsControllerListTerminalsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type myposTerminalsControllerCreateTerminalResponse201 = {
+  data: EposTerminalDtoOutput;
+  status: 201;
+};
+
+export type myposTerminalsControllerCreateTerminalResponseSuccess =
+  myposTerminalsControllerCreateTerminalResponse201 & {
+    headers: Headers;
+  };
+export type myposTerminalsControllerCreateTerminalResponse =
+  myposTerminalsControllerCreateTerminalResponseSuccess;
+
+export const getMyposTerminalsControllerCreateTerminalUrl = () => {
+  return `/api/mypos/terminals`;
+};
+
+export const myposTerminalsControllerCreateTerminal = async (
+  eposTerminalCreateDto: EposTerminalCreateDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerCreateTerminalResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<myposTerminalsControllerCreateTerminalResponse>(
+    getMyposTerminalsControllerCreateTerminalUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(eposTerminalCreateDto),
+    },
+  );
+};
+
+export const getMyposTerminalsControllerCreateTerminalMutationKey = () =>
+  ["myposTerminalsControllerCreateTerminal"] as const;
+
+export const getMyposTerminalsControllerCreateTerminalMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>,
+    TError,
+    MyposTerminalsControllerCreateTerminalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>,
+  TError,
+  MyposTerminalsControllerCreateTerminalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getMyposTerminalsControllerCreateTerminalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>,
+    MyposTerminalsControllerCreateTerminalMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return myposTerminalsControllerCreateTerminal(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MyposTerminalsControllerCreateTerminalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>
+>;
+export type MyposTerminalsControllerCreateTerminalMutationBody =
+  BodyType<EposTerminalCreateDto>;
+export type MyposTerminalsControllerCreateTerminalMutationError = ErrorType<unknown>;
+export type MyposTerminalsControllerCreateTerminalMutationVariables = {
+  data: BodyType<EposTerminalCreateDto>;
+};
+
+export const useMyposTerminalsControllerCreateTerminal = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>,
+      TError,
+      MyposTerminalsControllerCreateTerminalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof myposTerminalsControllerCreateTerminal>>,
+  TError,
+  MyposTerminalsControllerCreateTerminalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getMyposTerminalsControllerCreateTerminalMutationOptions(options),
+    queryClient,
+  );
+};
+export type myposTerminalsControllerMyTerminalsResponseDefault = {
+  data: EposMyTerminalListDtoOutput;
+  status: number;
+};
+
+export type myposTerminalsControllerMyTerminalsResponseError =
+  myposTerminalsControllerMyTerminalsResponseDefault & {
+    headers: Headers;
+  };
+
+export type myposTerminalsControllerMyTerminalsResponse =
+  myposTerminalsControllerMyTerminalsResponseError;
+
+export const getMyposTerminalsControllerMyTerminalsUrl = () => {
+  return `/api/mypos/my-terminals`;
+};
+
+export const myposTerminalsControllerMyTerminals = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerMyTerminalsResponse> => {
+  return apiFetch<myposTerminalsControllerMyTerminalsResponse>(
+    getMyposTerminalsControllerMyTerminalsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getMyposTerminalsControllerMyTerminalsQueryKey = () => {
+  return [`/api/mypos/my-terminals`] as const;
+};
+
+export const getMyposTerminalsControllerMyTerminalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+  TError = ErrorType<EposMyTerminalListDtoOutput>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getMyposTerminalsControllerMyTerminalsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>
+  > = ({ signal }) => myposTerminalsControllerMyTerminals({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type MyposTerminalsControllerMyTerminalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>
+>;
+export type MyposTerminalsControllerMyTerminalsQueryError =
+  ErrorType<EposMyTerminalListDtoOutput>;
+
+export function useMyposTerminalsControllerMyTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+  TError = ErrorType<EposMyTerminalListDtoOutput>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+          TError,
+          Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerMyTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+  TError = ErrorType<EposMyTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+          TError,
+          Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerMyTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+  TError = ErrorType<EposMyTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useMyposTerminalsControllerMyTerminals<
+  TData = Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+  TError = ErrorType<EposMyTerminalListDtoOutput>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof myposTerminalsControllerMyTerminals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getMyposTerminalsControllerMyTerminalsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type myposTerminalsControllerSyncTerminalsResponse200 = {
+  data: EposTerminalSyncDtoOutput;
+  status: 200;
+};
+
+export type myposTerminalsControllerSyncTerminalsResponseSuccess =
+  myposTerminalsControllerSyncTerminalsResponse200 & {
+    headers: Headers;
+  };
+export type myposTerminalsControllerSyncTerminalsResponse =
+  myposTerminalsControllerSyncTerminalsResponseSuccess;
+
+export const getMyposTerminalsControllerSyncTerminalsUrl = () => {
+  return `/api/mypos/terminals/sync`;
+};
+
+export const myposTerminalsControllerSyncTerminals = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerSyncTerminalsResponse> => {
+  return apiFetch<myposTerminalsControllerSyncTerminalsResponse>(
+    getMyposTerminalsControllerSyncTerminalsUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getMyposTerminalsControllerSyncTerminalsMutationKey = () =>
+  ["myposTerminalsControllerSyncTerminals"] as const;
+
+export const getMyposTerminalsControllerSyncTerminalsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getMyposTerminalsControllerSyncTerminalsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>,
+    void
+  > = () => {
+    return myposTerminalsControllerSyncTerminals(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MyposTerminalsControllerSyncTerminalsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>
+>;
+
+export type MyposTerminalsControllerSyncTerminalsMutationError = ErrorType<unknown>;
+
+export const useMyposTerminalsControllerSyncTerminals = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof myposTerminalsControllerSyncTerminals>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(
+    getMyposTerminalsControllerSyncTerminalsMutationOptions(options),
+    queryClient,
+  );
+};
+export type myposTerminalsControllerUpdateTerminalResponseDefault = {
+  data: EposTerminalDtoOutput;
+  status: number;
+};
+
+export type myposTerminalsControllerUpdateTerminalResponseError =
+  myposTerminalsControllerUpdateTerminalResponseDefault & {
+    headers: Headers;
+  };
+
+export type myposTerminalsControllerUpdateTerminalResponse =
+  myposTerminalsControllerUpdateTerminalResponseError;
+
+export const getMyposTerminalsControllerUpdateTerminalUrl = (id: string) => {
+  return `/api/mypos/terminals/${id}`;
+};
+
+export const myposTerminalsControllerUpdateTerminal = async (
+  id: string,
+  eposTerminalUpdateDto: EposTerminalUpdateDto,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerUpdateTerminalResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(
+      h,
+    )) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return apiFetch<myposTerminalsControllerUpdateTerminalResponse>(
+    getMyposTerminalsControllerUpdateTerminalUrl(id),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      body: JSON.stringify(eposTerminalUpdateDto),
+    },
+  );
+};
+
+export const getMyposTerminalsControllerUpdateTerminalMutationKey = () =>
+  ["myposTerminalsControllerUpdateTerminal"] as const;
+
+export const getMyposTerminalsControllerUpdateTerminalMutationOptions = <
+  TError = ErrorType<EposTerminalDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>,
+    TError,
+    MyposTerminalsControllerUpdateTerminalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>,
+  TError,
+  MyposTerminalsControllerUpdateTerminalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getMyposTerminalsControllerUpdateTerminalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>,
+    MyposTerminalsControllerUpdateTerminalMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return myposTerminalsControllerUpdateTerminal(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MyposTerminalsControllerUpdateTerminalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>
+>;
+export type MyposTerminalsControllerUpdateTerminalMutationBody =
+  BodyType<EposTerminalUpdateDto>;
+export type MyposTerminalsControllerUpdateTerminalMutationError =
+  ErrorType<EposTerminalDtoOutput>;
+export type MyposTerminalsControllerUpdateTerminalMutationVariables = {
+  id: string;
+  data: BodyType<EposTerminalUpdateDto>;
+};
+
+export const useMyposTerminalsControllerUpdateTerminal = <
+  TError = ErrorType<EposTerminalDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>,
+      TError,
+      MyposTerminalsControllerUpdateTerminalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof myposTerminalsControllerUpdateTerminal>>,
+  TError,
+  MyposTerminalsControllerUpdateTerminalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getMyposTerminalsControllerUpdateTerminalMutationOptions(options),
+    queryClient,
+  );
+};
+export type myposTerminalsControllerDeactivateTerminalResponseDefault = {
+  data: EposTerminalDtoOutput;
+  status: number;
+};
+
+export type myposTerminalsControllerDeactivateTerminalResponseError =
+  myposTerminalsControllerDeactivateTerminalResponseDefault & {
+    headers: Headers;
+  };
+
+export type myposTerminalsControllerDeactivateTerminalResponse =
+  myposTerminalsControllerDeactivateTerminalResponseError;
+
+export const getMyposTerminalsControllerDeactivateTerminalUrl = (id: string) => {
+  return `/api/mypos/terminals/${id}`;
+};
+
+export const myposTerminalsControllerDeactivateTerminal = async (
+  id: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<myposTerminalsControllerDeactivateTerminalResponse> => {
+  return apiFetch<myposTerminalsControllerDeactivateTerminalResponse>(
+    getMyposTerminalsControllerDeactivateTerminalUrl(id),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getMyposTerminalsControllerDeactivateTerminalMutationKey = () =>
+  ["myposTerminalsControllerDeactivateTerminal"] as const;
+
+export const getMyposTerminalsControllerDeactivateTerminalMutationOptions = <
+  TError = ErrorType<EposTerminalDtoOutput>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>,
+    TError,
+    MyposTerminalsControllerDeactivateTerminalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof apiFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>,
+  TError,
+  MyposTerminalsControllerDeactivateTerminalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getMyposTerminalsControllerDeactivateTerminalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>,
+    MyposTerminalsControllerDeactivateTerminalMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return myposTerminalsControllerDeactivateTerminal(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MyposTerminalsControllerDeactivateTerminalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>
+>;
+
+export type MyposTerminalsControllerDeactivateTerminalMutationError =
+  ErrorType<EposTerminalDtoOutput>;
+export type MyposTerminalsControllerDeactivateTerminalMutationVariables = { id: string };
+
+export const useMyposTerminalsControllerDeactivateTerminal = <
+  TError = ErrorType<EposTerminalDtoOutput>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>,
+      TError,
+      MyposTerminalsControllerDeactivateTerminalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof myposTerminalsControllerDeactivateTerminal>>,
+  TError,
+  MyposTerminalsControllerDeactivateTerminalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getMyposTerminalsControllerDeactivateTerminalMutationOptions(options),
+    queryClient,
+  );
+};

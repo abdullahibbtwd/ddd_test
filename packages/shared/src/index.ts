@@ -15,6 +15,37 @@ export {
 } from "./mypos";
 export type { PaymentLinkResult, PaymentLinkStatus, PublicPaySummary } from "./mypos";
 
+export {
+  EposDiscoveredTerminalSchema,
+  EposMyTerminalListSchema,
+  EposMyTerminalSchema,
+  EposPaymentPollSchema,
+  EposPaymentStartSchema,
+  EposPaymentStartedSchema,
+  EposPaymentStatusSchema,
+  EposPaymentViewSchema,
+  EposTerminalCreateSchema,
+  EposTerminalListSchema,
+  EposTerminalSchema,
+  EposTerminalSyncSchema,
+  EposTerminalUpdateSchema,
+} from "./epos";
+export type {
+  EposDiscoveredTerminal,
+  EposMyTerminal,
+  EposMyTerminalList,
+  EposPaymentPoll,
+  EposPaymentStart,
+  EposPaymentStarted,
+  EposPaymentStatusValue,
+  EposPaymentView,
+  EposTerminal,
+  EposTerminalCreate,
+  EposTerminalList,
+  EposTerminalSync,
+  EposTerminalUpdate,
+} from "./epos";
+
 export { PaymentMethod, PaymentMethodSchema } from "./payment-method";
 export type { PaymentMethod as PaymentMethodType } from "./payment-method";
 

@@ -1,8 +1,11 @@
-# myPOS online payment links (Task 32, phase 1)
+# myPOS (online payment links and Carbon Fiscal ePOS)
 
-Lets OFFICE / ADMIN collect an **ISSUED invoice by card** through the myPOS hosted checkout. The payment is recorded automatically when myPOS calls our webhook.
+Two ways to take a card payment on an **ISSUED invoice**:
 
-**Out of scope (waits for the client's terminal model):** physical terminals, ePOS, Android SDK, refunds / reversals through myPOS.
+1. **Online payment link** (Task 32) — the customer pays in a browser on the myPOS hosted checkout.
+2. **Carbon Fiscal ePOS** (Task 33) — a field employee sends the outstanding amount to a myPOS Carbon Fiscal terminal. The customer taps the card on the device. The terminal prints the fiscal receipt; the CRM does not create a second fiscal document.
+
+**Out of scope:** Android SDK, Bluetooth, local-network pairing, and refunds / reversals through myPOS. A reversal that arrives after a successful ePOS payment is ignored (payments are insert-only).
 
 Business model for payments in general: [PAYMENTS.md](./PAYMENTS.md). Permissions: [PERMISSIONS.md](./PERMISSIONS.md).
 
@@ -135,3 +138,80 @@ CI never calls myPOS.
 - No refunds / reversals through myPOS (`IPCRefund`, `IPCReversal` exist in the SDK). A mistaken payment is still handled manually in the office ([PAYMENTS.md](./PAYMENTS.md)).
 - No expiry on links (`expires_in` is not sent).
 - Card tokens / stored cards are not used.
+
+## Carbon Fiscal ePOS (Task 33)
+
+The CRM server calls the myPOS ePOS API (`mypos-api-gateway`). There is no Android SDK and no pairing. The Carbon Fiscal shows the amount, takes the card, and prints its own fiscal receipt.
+
+```
+FIELD / OFFICE  open an issued invoice → «Приеми плащане с карта»
+     POST /api/invoices/:id/epos-payment
+          resolve the user's active terminal (see registry)
+          ePOS payments.create(amount in minor units, TID, reference)
+     Carbon Fiscal shows the amount → customer taps
+     POST /api/mypos/epos-webhook   MPRNotify (HMAC)  → CARD payment
+     GET  /api/invoices/:id/epos-payment/status   poll every 3s if the webhook is late
+```
+
+The live ePOS API is pull-based (`payments.get`). The webhook is the contract the CRM exposes for `MPRNotify`: `application/x-www-form-urlencoded` body, HMAC-SHA256 hex of the raw body in `X-MyPOS-Signature` (an optional `sha256=` prefix is accepted). Method must be `MPRNotify`. Status `Success` / `0` records the payment; `InProgress` stays pending; `Rejected`, `Declined`, `Canceled` mark the attempt and do not create a payment. A later reversal is ignored.
+
+Amount is the outstanding balance, sent as minor units (`12.50` → `1250`). The reference is `<invoice number>-<8 chars>` (max 50). One pending attempt per invoice: starting again returns that attempt, unless a different terminal is chosen (`409 EPOS_PAYMENT_IN_PROGRESS`).
+
+| Endpoint | Auth | Notes |
+|---|---|---|
+| `POST /api/invoices/:id/epos-payment` | `create Payment` (ADMIN, OFFICE, FIELD) | `201`. Body `{ terminalId? }`. `422 NO_TERMINAL_ASSIGNED` when the user has no active terminal. `422 TERMINAL_SELECTION_REQUIRED` when they have several and omit `terminalId`. `409` draft / non-invoice. `422 INVOICE_ALREADY_PAID`. `503 MYPOS_NOT_CONFIGURED` or `EPOS_UNAVAILABLE`. FIELD only on a visit they created or lead. |
+| `GET /api/invoices/:id/epos-payment/status` | `read Payment` | Latest attempt. A pending row with an ePOS payment id is refreshed from the gateway. A gateway error leaves the row pending. |
+| `POST /api/mypos/epos-webhook` | public (HMAC) | Records the CARD payment. Idempotent on the same ePOS payment id. Bad signature `400`. Unknown reference `404`. Amount or currency mismatch `400`. Not in OpenAPI. |
+
+The CARD row uses `createGatewayCardPayment` (insert-only, no overpay). `created_by` is the user who started the payment; the webhook actor is `webhook:mypos-epos`. A receipt e-mail is queued with job id `payment-receipt-epos-<reference>` and is best effort.
+
+### Terminal registry (Task 33b)
+
+Tables: `mypos_terminals` (`tid` unique, `label`, `is_active`, `online`) and `user_terminals` (many-to-many). Delete deactivates (`is_active = false`) and keeps the row. `online` is ignored by the audit trigger so a sync does not flood `audit_log`.
+
+Routing when a user starts a payment:
+
+1. Their assigned terminals that are still active.
+2. One terminal: that TID is used.
+3. Several: the payment dialog lists them, defaulting to the first one the API returned (online terminals are sorted first). The chosen id must be one of the user's active assignments.
+4. None: `422 NO_TERMINAL_ASSIGNED`.
+
+| Endpoint | Auth | Notes |
+|---|---|---|
+| `GET /api/mypos/terminals` | `manage Payment` | CRM rows, assigned users, live online/offline when the gateway answers. A gateway failure still returns the list. |
+| `GET /api/mypos/my-terminals` | `read Payment` | The signed-in user's active terminals, online first. |
+| `POST /api/mypos/terminals` | `manage Payment` | `{ tid, label, userIds[] }`. Duplicate TID is `409`. |
+| `PATCH /api/mypos/terminals/:id` | `manage Payment` | `label`, `is_active`, `userIds` (replaces the assignment set). |
+| `POST /api/mypos/terminals/sync` | `manage Payment` | Pulls the merchant's terminals. Updates `online`. Returns `discovered` for TIDs that are on the myPOS account and not in the CRM. Sync does not insert them. |
+| `DELETE /api/mypos/terminals/:id` | `manage Payment` | Deactivate only. |
+
+Settings → Терминали myPOS (ADMIN and OFFICE). OFFICE can open this page and no other settings page. A sync that finds an unknown TID shows «Намерен е нов терминал — Добавяне?».
+
+There is no `MYPOS_EPOS_TERMINAL_ID`. Which device is charged is the registry, not an environment variable.
+
+### ePOS configuration
+
+All of these are required to enable the feature. Empty values count as unset. The API still boots when they are missing.
+
+| Variable | Meaning |
+|---|---|
+| `MYPOS_EPOS_PARTNER_ID` | Partner id from the myPOS ePOS application. |
+| `MYPOS_EPOS_APPLICATION_ID` | Application id. |
+| `MYPOS_EPOS_CLIENT_ID` | OAuth client id of the integration (API Gateway). |
+| `MYPOS_EPOS_CLIENT_SECRET` | OAuth client secret of the integration. Secret. |
+| `MYPOS_EPOS_MERCHANT_CLIENT_ID` | Merchant session client id. |
+| `MYPOS_EPOS_MERCHANT_CLIENT_SECRET` | Merchant session client secret. Secret. |
+| `MYPOS_EPOS_WEBHOOK_SECRET` | HMAC key for `X-MyPOS-Signature`. Secret. |
+| `MYPOS_EPOS_GATEWAY_URL` | Optional. Default production `https://api-gateway.mypos.com`. Demo `https://demo-api-gateway.mypos.com`. |
+
+The partner and application ids are what the ePOS application is registered with. The two client pairs are what the API Gateway uses to obtain a token and a merchant session; the published ePOS SDK does not authenticate with the partner id alone.
+
+### ePOS tests
+
+CI never calls myPOS. `mypos-api-gateway` is mocked.
+
+| Test | What it covers |
+|---|---|
+| `apps/api/test/epos-notify.spec.ts` | HMAC, tampered body, `MPRNotify` parsing, status mapping, online/offline. |
+| `apps/api/test/epos-db.spec.ts` | Two users share a terminal; no terminal → 422; several terminals require a choice; webhook records one CARD payment and is idempotent; bad signature leaves the attempt pending; poll `Success` clears the outstanding; declined notify creates no payment; sync reports a new TID and updates online; deactivating one terminal falls back to the other, deactivating both → 422; FIELD on someone else's invoice → 403. |
+| `apps/web/src/routes/_shell/__tests__/epos-payment.test.tsx` | Button, default terminal, waiting / success / declined copy. |

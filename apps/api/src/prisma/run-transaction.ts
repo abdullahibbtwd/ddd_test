@@ -52,6 +52,12 @@ export type AppTransactionClient = ActorSettingClient & {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   invoicePayToken: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  myposTerminal: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  userTerminal: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  eposPayment: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   product: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   visitProduct: any;

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getVisitsControllerGetOneQueryKey } from "@/api/generated/visits/visits";
+import { EposCardPayment } from "./-epos-payment";
 import { apiFetch, isApiRequestError } from "@/api/mutator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,15 @@ export function VisitInvoiceActions({ visit }: VisitInvoiceActionsProps) {
         <p className="text-sm text-ink-muted">
           {t("invoice.numberLine", { number: invoice.number })}
         </p>
+        <EposCardPayment
+          invoiceId={invoice.id}
+          mode="inline"
+          onPaid={() => {
+            void queryClient.invalidateQueries({
+              queryKey: getVisitsControllerGetOneQueryKey(visit.id),
+            });
+          }}
+        />
         <Button
           type="button"
           variant="ghost"

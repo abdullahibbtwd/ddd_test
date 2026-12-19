@@ -7,6 +7,7 @@
  */
 import type { ProductCreateBodyDtoDefaultUnit } from "./productCreateBodyDtoDefaultUnit";
 import type { ProductCreateBodyDtoFormulation } from "./productCreateBodyDtoFormulation";
+import type { ProductCreateBodyDtoServiceType } from "./productCreateBodyDtoServiceType";
 
 export interface ProductCreateBodyDto {
   /**
@@ -21,7 +22,7 @@ export interface ProductCreateBodyDto {
   activeSubstances?: string[];
   formulation: ProductCreateBodyDtoFormulation;
   /** @nullable */
-  serviceType?: "INSECT_CONTROL" | "RODENT_CONTROL" | "DISINFECTION" | null;
+  serviceType?: ProductCreateBodyDtoServiceType;
   /** @nullable */
   permitNumber?: string | null;
   /** @nullable */

@@ -37,6 +37,7 @@ import { Route as ShellSettingsAreasRouteImport } from './routes/_shell/settings
 import { Route as ShellSettingsAuditRouteImport } from './routes/_shell/settings.audit'
 import { Route as ShellSettingsCompanyRouteImport } from './routes/_shell/settings.company'
 import { Route as ShellSettingsImportRouteImport } from './routes/_shell/settings.import'
+import { Route as ShellSettingsMyposRouteImport } from './routes/_shell/settings.mypos'
 import { Route as ShellSettingsNotificationsRouteImport } from './routes/_shell/settings.notifications'
 import { Route as ShellSettingsSiteTypesRouteImport } from './routes/_shell/settings.site-types'
 import { Route as ShellSettingsUsersRouteImport } from './routes/_shell/settings.users'
@@ -184,6 +185,11 @@ const ShellSettingsImportRoute = ShellSettingsImportRouteImport.update({
   path: '/import',
   getParentRoute: () => ShellSettingsRoute,
 } as any)
+const ShellSettingsMyposRoute = ShellSettingsMyposRouteImport.update({
+  id: '/mypos',
+  path: '/mypos',
+  getParentRoute: () => ShellSettingsRoute,
+} as any)
 const ShellSettingsNotificationsRoute =
   ShellSettingsNotificationsRouteImport.update({
     id: '/notifications',
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/settings/audit': typeof ShellSettingsAuditRoute
   '/settings/company': typeof ShellSettingsCompanyRoute
   '/settings/import': typeof ShellSettingsImportRoute
+  '/settings/mypos': typeof ShellSettingsMyposRoute
   '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/settings/audit': typeof ShellSettingsAuditRoute
   '/settings/company': typeof ShellSettingsCompanyRoute
   '/settings/import': typeof ShellSettingsImportRoute
+  '/settings/mypos': typeof ShellSettingsMyposRoute
   '/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/settings/users': typeof ShellSettingsUsersRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/_shell/settings/audit': typeof ShellSettingsAuditRoute
   '/_shell/settings/company': typeof ShellSettingsCompanyRoute
   '/_shell/settings/import': typeof ShellSettingsImportRoute
+  '/_shell/settings/mypos': typeof ShellSettingsMyposRoute
   '/_shell/settings/notifications': typeof ShellSettingsNotificationsRoute
   '/_shell/settings/site-types': typeof ShellSettingsSiteTypesRoute
   '/_shell/settings/users': typeof ShellSettingsUsersRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/settings/audit'
     | '/settings/company'
     | '/settings/import'
+    | '/settings/mypos'
     | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/settings/audit'
     | '/settings/company'
     | '/settings/import'
+    | '/settings/mypos'
     | '/settings/notifications'
     | '/settings/site-types'
     | '/settings/users'
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/_shell/settings/audit'
     | '/_shell/settings/company'
     | '/_shell/settings/import'
+    | '/_shell/settings/mypos'
     | '/_shell/settings/notifications'
     | '/_shell/settings/site-types'
     | '/_shell/settings/users'
@@ -650,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellSettingsImportRouteImport
       parentRoute: typeof ShellSettingsRoute
     }
+    '/_shell/settings/mypos': {
+      id: '/_shell/settings/mypos'
+      path: '/mypos'
+      fullPath: '/settings/mypos'
+      preLoaderRoute: typeof ShellSettingsMyposRouteImport
+      parentRoute: typeof ShellSettingsRoute
+    }
     '/_shell/settings/notifications': {
       id: '/_shell/settings/notifications'
       path: '/notifications'
@@ -707,6 +726,7 @@ interface ShellSettingsRouteChildren {
   ShellSettingsAuditRoute: typeof ShellSettingsAuditRoute
   ShellSettingsCompanyRoute: typeof ShellSettingsCompanyRoute
   ShellSettingsImportRoute: typeof ShellSettingsImportRoute
+  ShellSettingsMyposRoute: typeof ShellSettingsMyposRoute
   ShellSettingsNotificationsRoute: typeof ShellSettingsNotificationsRoute
   ShellSettingsSiteTypesRoute: typeof ShellSettingsSiteTypesRoute
   ShellSettingsUsersRoute: typeof ShellSettingsUsersRoute
@@ -717,6 +737,7 @@ const ShellSettingsRouteChildren: ShellSettingsRouteChildren = {
   ShellSettingsAuditRoute: ShellSettingsAuditRoute,
   ShellSettingsCompanyRoute: ShellSettingsCompanyRoute,
   ShellSettingsImportRoute: ShellSettingsImportRoute,
+  ShellSettingsMyposRoute: ShellSettingsMyposRoute,
   ShellSettingsNotificationsRoute: ShellSettingsNotificationsRoute,
   ShellSettingsSiteTypesRoute: ShellSettingsSiteTypesRoute,
   ShellSettingsUsersRoute: ShellSettingsUsersRoute,

@@ -92,8 +92,10 @@ Every successful read of `client_employees` or `health_certificates` (including 
 - Cash reversal (`POST /api/cash-handovers/:id/reverse`): ADMIN, OFFICE.
 - Notification sweep with `noEmail`: ADMIN (same as the sweep).
 
-## Task 24 additions
+## myPOS Carbon Fiscal (Task 33)
 
-- `/visits` (global list): ADMIN, OFFICE, FIELD (FIELD sees only visits in its areas; no area/employee filters).
-- Cash reversal (`POST /api/cash-handovers/:id/reverse`): ADMIN, OFFICE.
-- Notification sweep with `noEmail`: ADMIN (same as the sweep).
+- `POST /api/invoices/:id/epos-payment` — `create Payment`. ADMIN, OFFICE, and FIELD. FIELD may charge only an issued invoice linked to a visit they created or lead, in their areas (`FIELD_INVOICE_FORBIDDEN` / `VISIT_NOT_OWNED` otherwise).
+- `GET /api/invoices/:id/epos-payment/status` and `GET /api/mypos/my-terminals` — `read Payment`.
+- Terminal registry (`GET|POST|PATCH|DELETE /api/mypos/terminals`, `POST /api/mypos/terminals/sync`) — `manage Payment`, so ADMIN and OFFICE. FIELD receives 403.
+- Settings → Терминали myPOS is the only settings page OFFICE can open. Other settings routes stay ADMIN-only.
+- `POST /api/mypos/epos-webhook` is public. Authenticity is the HMAC in `X-MyPOS-Signature`.

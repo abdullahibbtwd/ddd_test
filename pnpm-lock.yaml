@@ -316,6 +316,9 @@ importers:
       ioredis:
         specifier: 5.8.2
         version: 5.8.2(supports-color@7.2.0)
+      mypos-api-gateway:
+        specifier: 0.1.2
+        version: 0.1.2
       mypos-online-checkout:
         specifier: 0.1.1
         version: 0.1.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
@@ -5757,6 +5760,10 @@ packages:
   mute-stream@4.0.0:
     resolution: {integrity: sha512-gSrprq0fJ3EiOErzjdIZrjysVVmJ4uu1QWfCDss5LypA5OXvrMje5Ym5z6V6RLyJ2eF87lasX7t6a0AnFvZblg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
+
+  mypos-api-gateway@0.1.2:
+    resolution: {integrity: sha512-6/80U1rFBmN7M4SlgE86Ts/T7yoR7u/365FQ32P5qCYkiRA3uKNYC0pFmgywqXptPQv/QroLWMIz+wcgfHUd0A==}
+    engines: {node: '>=18.0.0'}
 
   mypos-online-checkout@0.1.1:
     resolution: {integrity: sha512-CDzcnATdhU/eirRJbsiPxnPUE9MQZmnz6Ii854oNQ05X+mQNCvw5l7uS1q00g3FbccBcIJA9yHj6hxpwLkJojw==}
@@ -12665,6 +12672,8 @@ snapshots:
       msgpackr-extract: 3.0.7
 
   mute-stream@4.0.0: {}
+
+  mypos-api-gateway@0.1.2: {}
 
   mypos-online-checkout@0.1.1(react-dom@19.2.0(react@19.2.0))(react@19.2.0):
     optionalDependencies:

@@ -130,4 +130,53 @@ export class AppConfigService {
   get myposNotifyUrl(): string {
     return this.env.MYPOS_NOTIFY_URL ?? `${this.appUrl}/api/mypos/webhook`;
   }
+
+  get eposPartnerId(): string | undefined {
+    return this.env.MYPOS_EPOS_PARTNER_ID;
+  }
+
+  get eposApplicationId(): string | undefined {
+    return this.env.MYPOS_EPOS_APPLICATION_ID;
+  }
+
+  get eposClientId(): string | undefined {
+    return this.env.MYPOS_EPOS_CLIENT_ID;
+  }
+
+  get eposClientSecret(): string | undefined {
+    return this.env.MYPOS_EPOS_CLIENT_SECRET;
+  }
+
+  get eposMerchantClientId(): string | undefined {
+    return this.env.MYPOS_EPOS_MERCHANT_CLIENT_ID;
+  }
+
+  get eposMerchantClientSecret(): string | undefined {
+    return this.env.MYPOS_EPOS_MERCHANT_CLIENT_SECRET;
+  }
+
+  get eposWebhookSecret(): string | undefined {
+    return this.env.MYPOS_EPOS_WEBHOOK_SECRET;
+  }
+
+  /** Production gateway unless MYPOS_EPOS_GATEWAY_URL overrides it (demo gateway in tests). */
+  get eposGatewayUrl(): string {
+    return this.env.MYPOS_EPOS_GATEWAY_URL ?? "https://api-gateway.mypos.com";
+  }
+
+  /**
+   * True when every credential the ePOS client needs is set. Terminal ids are
+   * not part of this: they live in `mypos_terminals`.
+   */
+  get eposConfigured(): boolean {
+    return Boolean(
+      this.eposPartnerId &&
+        this.eposApplicationId &&
+        this.eposClientId &&
+        this.eposClientSecret &&
+        this.eposMerchantClientId &&
+        this.eposMerchantClientSecret &&
+        this.eposWebhookSecret,
+    );
+  }
 }

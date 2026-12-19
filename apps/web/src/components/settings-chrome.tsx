@@ -2,6 +2,7 @@ import {
   Bell,
   Building2,
   ClipboardList,
+  CreditCard,
   FileSpreadsheet,
   MapPinned,
   Tags,
@@ -18,6 +19,7 @@ export const SETTINGS_TAB_ICONS = {
   notifications: Bell,
   audit: ClipboardList,
   import: FileSpreadsheet,
+  mypos: CreditCard,
 } as const;
 
 export type SettingsTabId = keyof typeof SETTINGS_TAB_ICONS;

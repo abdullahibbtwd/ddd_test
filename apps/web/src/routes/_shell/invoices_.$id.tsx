@@ -72,6 +72,7 @@ import {
   InvoicePaymentLinkDialog,
   InvoicePaymentLinkPanel,
 } from "./-invoice-payment-link";
+import { EposCardPayment } from "./-epos-payment";
 import { Field, HistoryList, SummaryRow } from "./-invoice-detail-parts";
 import { useInvoicePaymentLinkControllerPaymentLinkStatus } from "@/api/generated/mypos/mypos";
 import { InvoiceStatusBanner } from "./-invoice-status-banner";
@@ -422,6 +423,13 @@ function InvoiceDetailPage() {
                 </Button>
               ) : null}
               {canCollectPayment ? (
+                <EposCardPayment
+                  invoiceId={id}
+                  mode="button"
+                  canStart={outstandingAmount !== "0.00"}
+                />
+              ) : null}
+              {canCollectPayment ? (
                 <ActionMenu
                   label={t("menuPayment")}
                   variant="primary"
@@ -756,6 +764,14 @@ function InvoiceDetailPage() {
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {canCollectPayment ? (
+                    <EposCardPayment
+                      invoiceId={id}
+                      mode="status"
+                      canStart={outstandingAmount !== "0.00"}
+                      onPaid={handlePaymentLinkPaid}
+                    />
+                  ) : null}
                   {isOfficeStaff && invoice.status === InvoiceStatus.ISSUED ? (
                     <InvoicePaymentLinkPanel
                       invoiceId={id}

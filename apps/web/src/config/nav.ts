@@ -68,7 +68,7 @@ const COMPLIANCE_ROLES: readonly Role[] = ALL_ROLES;
 /**
  * Role visibility (Task 17):
  * - ADMIN: all items
- * - OFFICE: all except Настройки
+ * - OFFICE: all items, but Settings opens only the myPOS terminals page
  * - FIELD: Табло, Обекти, Този месец, Посещения, Каса, Сертификати, Договори, ХВП
  *   (compliance records only for sites in the employee's areas)
  * Task 24 (D23): «Посещения» = global visit list at /visits; create/edit stay on
@@ -88,7 +88,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "agreements", path: "/agreements", icon: FileSignature, group: "compliance", roles: COMPLIANCE_ROLES },
   { key: "food", path: "/food", icon: UtensilsCrossed, group: "compliance", roles: COMPLIANCE_ROLES },
   { key: "reports", path: "/reports", icon: BarChart3, group: "compliance", roles: ADMIN_OFFICE },
-  { key: "settings", path: "/settings", icon: Settings, group: "admin", roles: [Role.ADMIN] },
+  { key: "settings", path: "/settings", icon: Settings, group: "admin", roles: ADMIN_OFFICE },
 ];
 
 export function navItemsForRole(role: Role): readonly NavItem[] {
@@ -115,6 +115,15 @@ export function canAccessPath(role: Role, path: string): boolean {
   const normalized = path === "" ? "/" : path;
   // Settings / invoices / reports sub-routes inherit the parent nav role gate.
   const settingsMatch = normalized === "/settings" || normalized.startsWith("/settings/");
+  // OFFICE may open Settings only to manage myPOS terminals.
+  if (settingsMatch && role === Role.OFFICE) {
+    return (
+      normalized === "/settings" ||
+      normalized === "/settings/" ||
+      normalized === "/settings/mypos" ||
+      normalized.startsWith("/settings/mypos/")
+    );
+  }
   const invoicesMatch = normalized === "/invoices" || normalized.startsWith("/invoices/");
   const reportsMatch = normalized === "/reports" || normalized.startsWith("/reports/");
   const item = settingsMatch

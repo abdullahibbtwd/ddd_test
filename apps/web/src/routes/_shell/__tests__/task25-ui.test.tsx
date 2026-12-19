@@ -22,6 +22,19 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+vi.mock("@/api/generated/mypos/mypos", () => ({
+  getInvoiceEposControllerEposPaymentStatusQueryKey: (id: string) => [id],
+  useInvoiceEposControllerEposPaymentStatus: () => ({ data: undefined }),
+  useInvoiceEposControllerStartEposPayment: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useMyposTerminalsControllerMyTerminals: () => ({
+    data: { data: { gatewayConfigured: false, items: [] } },
+    isLoading: false,
+  }),
+}));
+
 vi.mock("@/api/generated/visits/visits", () => ({
   getVisitsControllerGetOneQueryKey: (id: string) => ["visit", id],
 }));

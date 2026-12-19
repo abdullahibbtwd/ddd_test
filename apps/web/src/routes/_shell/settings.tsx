@@ -1,3 +1,4 @@
+import { Role } from "@ddcrm/shared";
 import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Can } from "@/auth/ability";
@@ -10,9 +11,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_shell/settings")({
-  beforeLoad: ({ location }) => {
+  beforeLoad: ({ context, location }) => {
     if (location.pathname === "/settings" || location.pathname === "/settings/") {
-      throw redirect({ to: "/settings/users" });
+      throw redirect({
+        to: context.user.role === Role.OFFICE ? "/settings/mypos" : "/settings/users",
+      });
     }
   },
   component: SettingsLayout,
@@ -26,6 +29,7 @@ function SettingsLayout() {
   const { t: tCompany } = useTranslation("company");
   const { t: tNotifications } = useTranslation("notifications");
   const { t: tImport } = useTranslation("import");
+  const { t: tPayments } = useTranslation("payments");
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -41,7 +45,9 @@ function SettingsLayout() {
             ? "audit"
             : pathname.includes("/settings/import")
               ? "import"
-              : "users";
+              : pathname.includes("/settings/mypos")
+                ? "mypos"
+                : "users";
 
   const description =
     tab === "users"
@@ -56,7 +62,9 @@ function SettingsLayout() {
               ? tNotifications("settings.description")
               : tab === "import"
                 ? tImport("description")
-                : tAudit("description");
+                : tab === "mypos"
+                  ? tPayments("terminals.description")
+                  : tAudit("description");
 
   return (
     <div className="space-y-5">
@@ -72,6 +80,7 @@ function SettingsLayout() {
           else if (value === "notifications") void navigate({ to: "/settings/notifications" });
           else if (value === "audit") void navigate({ to: "/settings/audit" });
           else if (value === "import") void navigate({ to: "/settings/import" });
+          else if (value === "mypos") void navigate({ to: "/settings/mypos" });
         }}
       >
         <TabsList
@@ -103,6 +112,9 @@ function SettingsLayout() {
           </Can>
           <Can I="manage" a="Setting">
             <SettingsTabTrigger value="import" label={tImport("tab")} />
+          </Can>
+          <Can I="manage" a="Payment">
+            <SettingsTabTrigger value="mypos" label={tPayments("terminals.tab")} />
           </Can>
         </TabsList>
       </Tabs>

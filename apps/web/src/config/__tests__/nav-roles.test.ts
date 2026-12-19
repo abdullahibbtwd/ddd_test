@@ -12,15 +12,17 @@ describe("nav filtering by role", () => {
     expect(homePathForRole(Role.ADMIN)).toBe("/");
   });
 
-  it("OFFICE sees everything except settings", () => {
+  it("OFFICE sees settings, limited to the myPOS terminals page", () => {
     const keys = navItemsForRole(Role.OFFICE).map((i) => i.key);
-    expect(keys).not.toContain("settings");
+    expect(keys).toContain("settings");
     expect(keys).toContain("clients");
     expect(keys).toContain("sites");
     expect(keys).toContain("month");
     expect(keys).toContain("products");
     expect(keys).toContain("reports");
-    expect(canAccessPath(Role.OFFICE, "/settings")).toBe(false);
+    expect(canAccessPath(Role.OFFICE, "/settings")).toBe(true);
+    expect(canAccessPath(Role.OFFICE, "/settings/mypos")).toBe(true);
+    expect(canAccessPath(Role.OFFICE, "/settings/users")).toBe(false);
     expect(canAccessPath(Role.OFFICE, "/clients")).toBe(true);
     expect(canAccessPath(Role.OFFICE, "/sites")).toBe(true);
     expect(canAccessPath(Role.OFFICE, "/month")).toBe(true);
