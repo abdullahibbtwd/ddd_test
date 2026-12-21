@@ -26,6 +26,7 @@ import usersBg from "./locales/bg/users.json";
 import visitsBg from "./locales/bg/visits.json";
 import helpBg from "./locales/bg/help.json";
 import payBg from "./locales/bg/pay.json";
+import offlineBg from "./locales/bg/offline.json";
 
 import areasEn from "./locales/en/areas.json";
 import auditEn from "./locales/en/audit.json";
@@ -52,6 +53,7 @@ import usersEn from "./locales/en/users.json";
 import visitsEn from "./locales/en/visits.json";
 import helpEn from "./locales/en/help.json";
 import payEn from "./locales/en/pay.json";
+import offlineEn from "./locales/en/offline.json";
 
 export const defaultNS = "common";
 
@@ -86,6 +88,7 @@ const namespaces = {
     reports: reportsBg,
     help: helpBg,
     pay: payBg,
+    offline: offlineBg,
   },
   en: {
     common: commonEn,
@@ -113,6 +116,7 @@ const namespaces = {
     reports: reportsEn,
     help: helpEn,
     pay: payEn,
+    offline: offlineEn,
   },
 } as const;
 
@@ -172,6 +176,7 @@ void i18n.use(initReactI18next).init({
     "notifications",
     "reports",
     "help",
+    "offline",
   ],
   defaultNS,
   interpolation: { escapeValue: false },

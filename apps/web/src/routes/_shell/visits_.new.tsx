@@ -7,15 +7,21 @@ import { PageHeader } from "@/components/page-header";
 import { SearchSelect, type SearchSelectOption } from "@/components/search-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PendingVisitView } from "@/offline/pending-visit-view";
 import { VisitForm } from "./-visit-form";
 
 type NewVisitSearch = {
   siteId: string;
+  /** Queue id of a visit recorded offline (Task 34). */
+  pending?: string;
 };
 
 export const Route = createFileRoute("/_shell/visits_/new")({
   validateSearch: (search: Record<string, unknown>): NewVisitSearch => ({
     siteId: typeof search.siteId === "string" ? search.siteId : "",
+    ...(typeof search.pending === "string" && search.pending !== ""
+      ? { pending: search.pending }
+      : {}),
   }),
   component: NewVisitPage,
 });
@@ -85,7 +91,10 @@ function PickSiteForVisit() {
 }
 
 function NewVisitPage() {
-  const { siteId } = Route.useSearch();
+  const { siteId, pending } = Route.useSearch();
+  if (pending) {
+    return <PendingVisitView id={pending} />;
+  }
   if (!siteId) {
     return <PickSiteForVisit />;
   }

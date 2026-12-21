@@ -8,6 +8,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { NavList } from "@/components/nav-list";
 import { NotificationBell } from "@/components/notification-bell";
 import { ShellUserMenu } from "@/components/shell-user-menu";
+import { SyncStatus } from "@/offline/sync-status";
 import { Button } from "@/components/ui/button";
 import { homePathForRole, matchNavItem, navItemsForRole } from "@/config/nav";
 import { cn } from "@/lib/utils";
@@ -266,6 +267,7 @@ export function AppShell({
                 </kbd>
               </button>
 
+              <SyncStatus />
               <NotificationBell />
               <Button asChild variant="ghost" size="icon" aria-label={tn("help")}>
                 <Link to="/help" data-testid="nav-help">

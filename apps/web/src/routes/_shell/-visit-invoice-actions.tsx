@@ -1,22 +1,23 @@
 import {
   buildLineAmounts,
+  provisionalInvoiceNumber,
   type VisitItem,
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRouteContext } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getVisitsControllerGetOneQueryKey } from "@/api/generated/visits/visits";
 import { EposCardPayment } from "./-epos-payment";
-import { apiFetch, isApiRequestError } from "@/api/mutator";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { translateApiError } from "@/lib/error-message";
 import { formatMoney } from "@/lib/format";
-
-type IssueResult = {
-  data: { invoiceId: string; number: string; pdfUrl: string };
-};
+import { newQueueItem, submitOrQueue, useVisitQueue } from "@/offline/offline-queue";
+import { ProvisionalInvoiceActions } from "@/offline/provisional-invoice";
+import type { QueueItemFor } from "@/offline/queue-types";
+import { SyncHttpError } from "@/offline/sync-engine";
 
 export type VisitInvoiceActionsProps = {
   visit: VisitItem;
@@ -29,9 +30,15 @@ export type VisitInvoiceActionsProps = {
 export function VisitInvoiceActions({ visit }: VisitInvoiceActionsProps) {
   const { t } = useTranslation("visits");
   const { t: te } = useTranslation("errors");
+  const { t: to } = useTranslation("offline");
   const queryClient = useQueryClient();
+  const { user } = useRouteContext({ from: "/_shell" });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [issuing, setIssuing] = useState(false);
+  const issueKey = useRef(crypto.randomUUID());
+  const queuedDraft = useVisitQueue(user.id, visit.id).find(
+    (item): item is QueueItemFor<"draft_invoice"> => item.type === "draft_invoice",
+  );
 
   const invoice = visit.invoice ?? null;
   const canIssue = visit.canIssueInvoice === true;
@@ -46,23 +53,45 @@ export function VisitInvoiceActions({ visit }: VisitInvoiceActionsProps) {
   async function handleIssue() {
     setIssuing(true);
     try {
-      const res = await apiFetch<IssueResult>(`/api/visits/${visit.id}/issue-invoice`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      toast.success(t("invoice.issued", { number: res.data.number }));
+      // Offline (or with unsynced work on this visit) this becomes a DRAFT-<uuid>
+      // invoice in the sync queue; the server assigns the real number on sync.
+      const id = issueKey.current;
+      const outcome = await submitOrQueue(
+        newQueueItem(
+          user.id,
+          "draft_invoice",
+          { visit: { visitId: visit.id }, provisionalNumber: provisionalInvoiceNumber(id) },
+          id,
+        ),
+      );
+      if (outcome.queued) {
+        toast.success(to("toast.queued"));
+      } else {
+        toast.success(t("invoice.issued", { number: outcome.result.number ?? "" }));
+      }
       setConfirmOpen(false);
+      issueKey.current = crypto.randomUUID();
       await queryClient.invalidateQueries({
         queryKey: getVisitsControllerGetOneQueryKey(visit.id),
       });
     } catch (error) {
       toast.error(
-        isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
+        error instanceof SyncHttpError ? translateApiError(te, error.code) : te("unknown"),
       );
     } finally {
       setIssuing(false);
     }
+  }
+
+  if (queuedDraft && (queuedDraft.status !== "synced" || !invoice?.number)) {
+    return (
+      <div
+        className="rounded-xl border border-border/70 bg-surface-muted px-4 py-3"
+        data-testid="visit-invoice-draft"
+      >
+        <ProvisionalInvoiceActions item={queuedDraft} />
+      </div>
+    );
   }
 
   if (invoice?.number) {

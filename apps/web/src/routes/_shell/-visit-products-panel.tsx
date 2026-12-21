@@ -5,13 +5,12 @@ import {
   type MonitoringPointStatus as MonitoringPointStatusT,
 } from "@ddcrm/shared";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouteContext } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useMonitoringControllerBatchChecks, useMonitoringControllerListChecks, useMonitoringControllerListPoints } from "@/api/generated/monitoring/monitoring";
-import { useProductsControllerList } from "@/api/generated/products/products";
+import { useMonitoringControllerListChecks } from "@/api/generated/monitoring/monitoring";
 import {
-  useVisitProductsControllerCreate,
   useVisitProductsControllerList,
   useVisitProductsControllerRemove,
 } from "@/api/generated/visit-products/visit-products";
@@ -32,6 +31,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { translateApiError } from "@/lib/error-message";
+import { newQueueItem, submitOrQueue, useVisitQueue } from "@/offline/offline-queue";
+import { useOfflineReferenceData } from "@/offline/reference-data";
+import { SyncHttpError } from "@/offline/sync-engine";
+import { useDescribeQueueItem } from "@/offline/sync-status";
+import { StatusBadge } from "@/components/status-badge";
 import { ClientSignatureSection } from "./-client-signature";
 
 const UNITS = Object.values(MeasurementUnit);
@@ -66,17 +70,20 @@ export function VisitProductsPanel({
   const [emailing, setEmailing] = useState(false);
   const [queuedJobId, setQueuedJobId] = useState<string | null>(null);
 
+  const { t: to } = useTranslation("offline");
+  const { user } = useRouteContext({ from: "/_shell" });
+  const describeQueued = useDescribeQueueItem();
   const productsQuery = useVisitProductsControllerList(visitId);
   const checksQuery = useMonitoringControllerListChecks(visitId);
-  const pointsQuery = useMonitoringControllerListPoints(siteId, {
-    page: 1,
-    pageSize: 100,
-    active: "true",
-  });
+  const { products: pickerItems, points: activePoints } = useOfflineReferenceData(siteId);
+  const queued = useVisitQueue(user.id, visitId).filter(
+    (item) =>
+      item.status !== "synced" &&
+      (item.type === "visit_product" || item.type === "point_checks"),
+  );
 
-  const createProduct = useVisitProductsControllerCreate();
   const removeProduct = useVisitProductsControllerRemove();
-  const batchChecks = useMonitoringControllerBatchChecks();
+  const [submitting, setSubmitting] = useState(false);
 
   const frozen = productsQuery.data?.data.frozen ?? checksQuery.data?.data.frozen ?? false;
   const canWrite = ability.can("manage", "VisitProduct") && !frozen;
@@ -89,19 +96,8 @@ export function VisitProductsPanel({
   const [notes, setNotes] = useState("");
   const [checkStatus, setCheckStatus] = useState<Record<string, MonitoringPointStatusT>>({});
 
-  const productPicker = useProductsControllerList(
-    { page: 1, pageSize: 100, archived: "false" },
-    { query: { enabled: productDrawer } },
-  );
-
-  const pickerItems = useMemo(
-    () => productPicker.data?.data.items ?? [],
-    [productPicker.data],
-  );
-
   const visitProducts = productsQuery.data?.data.items ?? [];
   const checks = checksQuery.data?.data.items ?? [];
-  const activePoints = pointsQuery.data?.data.items ?? [];
   const checkByPoint = useMemo(() => {
     const map = new Map(checks.map((c) => [c.pointId, c]));
     return map;
@@ -132,24 +128,39 @@ export function VisitProductsPanel({
     askBeforeReportChange(handleAddProduct);
   }
 
-  async function handleAddProduct(): Promise<boolean> {
+  /** Sends now when online; queues for sync when offline (Task 34). */
+  async function submitVisitChild(item: Parameters<typeof submitOrQueue>[0]): Promise<boolean> {
+    setSubmitting(true);
     try {
-      await createProduct.mutateAsync({
-        id: visitId,
-        data: { productId, quantity, unit, notes: notes || null },
-      });
-      setProductDrawer(false);
-      setProductId("");
-      setQuantity("1");
-      setNotes("");
-      void productsQuery.refetch();
+      const outcome = await submitOrQueue(item);
+      if (outcome.queued) toast.success(to("toast.queued"));
       return true;
     } catch (error) {
       toast.error(
-        isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
+        error instanceof SyncHttpError ? translateApiError(te, error.code) : te("unknown"),
       );
       return false;
+    } finally {
+      setSubmitting(false);
     }
+  }
+
+  async function handleAddProduct(): Promise<boolean> {
+    const productName = pickerItems.find((p) => p.id === productId)?.name ?? "";
+    const ok = await submitVisitChild(
+      newQueueItem(user.id, "visit_product", {
+        visit: { visitId },
+        body: { productId, quantity, unit, notes: notes || null },
+        display: { productName },
+      }),
+    );
+    if (!ok) return false;
+    setProductDrawer(false);
+    setProductId("");
+    setQuantity("1");
+    setNotes("");
+    void productsQuery.refetch();
+    return true;
   }
 
   function requestRemove(id: string) {
@@ -184,26 +195,25 @@ export function VisitProductsPanel({
   }
 
   async function handleSaveChecks(): Promise<boolean> {
-    try {
-      await batchChecks.mutateAsync({
-        id: visitId,
-        data: {
+    const ok = await submitVisitChild(
+      newQueueItem(user.id, "point_checks", {
+        visit: { visitId },
+        body: {
           checks: Object.entries(checkStatus).map(([pointId, status]) => ({
             pointId,
             status,
             notes: null,
           })),
         },
-      });
-      setChecksDrawer(false);
-      void checksQuery.refetch();
-      return true;
-    } catch (error) {
-      toast.error(
-        isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
-      );
-      return false;
-    }
+        display: {
+          pointLabels: Object.fromEntries(activePoints.map((p) => [p.id, p.label])),
+        },
+      }),
+    );
+    if (!ok) return false;
+    setChecksDrawer(false);
+    void checksQuery.refetch();
+    return true;
   }
 
   function openReport() {
@@ -334,6 +344,22 @@ export function VisitProductsPanel({
           </CardContent>
         </Card>
       </div>
+
+      {queued.length > 0 ? (
+        <ul
+          className="space-y-2 rounded-xl border border-warn-ink/20 bg-warn-bg px-4 py-3"
+          data-testid="visit-queued-children"
+        >
+          {queued.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+              <span className="text-ink">{describeQueued(item)}</span>
+              <StatusBadge variant={item.status === "failed" ? "bad" : "warn"}>
+                {item.status === "failed" ? to("status.failed") : to("status.pending")}
+              </StatusBadge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <ClientSignatureSection visitId={visitId} clientSignature={clientSignature} />
 
@@ -466,7 +492,7 @@ export function VisitProductsPanel({
           <Button
             className="w-full"
             data-testid="visit-product-save"
-            disabled={!productId || createProduct.isPending}
+            disabled={!productId || submitting}
             onClick={requestAddProduct}
           >
             {t("save")}
@@ -507,7 +533,7 @@ export function VisitProductsPanel({
           <Button
             className="w-full"
             data-testid="visit-checks-save"
-            disabled={batchChecks.isPending}
+            disabled={submitting}
             onClick={requestSaveChecks}
           >
             {t("save")}

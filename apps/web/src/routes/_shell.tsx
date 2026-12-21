@@ -3,6 +3,7 @@ import { AppShell } from "@/components/app-shell";
 import { loadShellUser } from "@/auth/session";
 import { canAccessPath, homePathForRole } from "@/config/nav";
 import { queryClient } from "@/lib/query-client";
+import { useAutoSync } from "@/offline/use-auto-sync";
 import {
   ConnectionBannerGate,
   ShellPending,
@@ -40,7 +41,9 @@ export const Route = createFileRoute("/_shell")({
 });
 
 function ShellLayout() {
+  const { user } = Route.useRouteContext();
   useMeConnectionRetry();
+  useAutoSync(user.id);
   return (
     <AppShell banner={<ConnectionBannerGate />}>
       <Outlet />

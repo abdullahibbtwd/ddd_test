@@ -39,6 +39,13 @@ import { QUEUE_NAMES } from "@ddcrm/shared";
 import type { Queue } from "bullmq";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { dateToIsoDate, isoDateToDate } from "../common/date-string";
+import {
+  ClientMutationKind,
+  clientMutationKey,
+  findClientMutation,
+  raceWinner,
+  recordClientMutation,
+} from "../common/client-mutation";
 import { AppException } from "../common/errors/app.exception";
 import type { PaymentMethod as PrismaPaymentMethod } from "../generated/prisma/client";
 import { lockInvoiceForUpdate } from "../prisma/lock-invoice";
@@ -338,7 +345,7 @@ export class PaymentsService {
     user: AuthRequestUser,
     visitId: string,
     body: PaymentCreateFieldBody,
-  ): Promise<PaymentItem> {
+  ): Promise<{ item: PaymentItem; created: boolean }> {
     this.assertCan(user, "create", "Payment");
 
     const visit = await this.prisma.visit.findUnique({
@@ -355,6 +362,12 @@ export class PaymentsService {
 
     if (user.role === Role.FIELD && visit.createdById !== user.id) {
       throw new AppException(ErrorCode.FORBIDDEN, "Forbidden");
+    }
+
+    const key = clientMutationKey(user.id, ClientMutationKind.VISIT_PAYMENT, visitId, body);
+    const replayId = await findClientMutation(this.prisma, key);
+    if (replayId) {
+      return { item: await this.replayPayment(replayId), created: false };
     }
 
     const invoiceId = visit.invoiceLinks[0]?.invoiceId;
@@ -402,7 +415,7 @@ export class PaymentsService {
           );
         }
 
-        return tx.payment.create({
+        const payment = await tx.payment.create({
           data: {
             id: createId(),
             invoiceId,
@@ -415,11 +428,26 @@ export class PaymentsService {
           },
           include: { collectedBy: { select: { name: true } } },
         });
+        await recordClientMutation(tx, key, payment.id);
+        return payment;
       });
-      return this.toPaymentItem(row);
+      return { item: this.toPaymentItem(row), created: true };
     } catch (error) {
+      const winnerId = await raceWinner(this.prisma, key);
+      if (winnerId) return { item: await this.replayPayment(winnerId), created: false };
       this.mapWriteError(error, "payment");
     }
+  }
+
+  private async replayPayment(id: string): Promise<PaymentItem> {
+    const row = await this.prisma.payment.findUnique({
+      where: { id },
+      include: { collectedBy: { select: { name: true } } },
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Payment not found");
+    }
+    return this.toPaymentItem(row);
   }
 
   async listInvoicePayments(

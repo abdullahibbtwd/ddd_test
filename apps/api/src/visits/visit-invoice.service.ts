@@ -15,12 +15,20 @@ import {
   Role,
   todayInSofia,
   VisitStatus,
+  type IssueVisitInvoiceBody,
   type IssueVisitInvoiceResult,
 } from "@ddcrm/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { accessibleVisitWhere } from "../auth/accessible-where";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { dateToIsoDate, isoDateToDate } from "../common/date-string";
+import {
+  ClientMutationKind,
+  clientMutationKey,
+  findClientMutation,
+  raceWinner,
+  recordClientMutation,
+} from "../common/client-mutation";
 import { AppException } from "../common/errors/app.exception";
 import type { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { normalizeVatBasis } from "../invoices/invoice-line-vat-basis";
@@ -51,6 +59,8 @@ function moneyString(value: Decimal | number | string, scale: 2 | 3 = 2): string
  * FIELD: (created_by OR LEAD on visit_employees) + in-area.
  * ADMIN/OFFICE: any accessible visit.
  * Creates + issues in one transaction (no draft visible to FIELD).
+ * Offline drafts (Task 34) replay here with `clientMutationId`; the real
+ * number comes from the locked counter at sync time.
  */
 @Injectable()
 export class VisitInvoiceService {
@@ -67,7 +77,8 @@ export class VisitInvoiceService {
   async issueForVisit(
     user: AuthRequestUser,
     visitId: string,
-  ): Promise<IssueVisitInvoiceResult> {
+    body: IssueVisitInvoiceBody = {},
+  ): Promise<{ result: IssueVisitInvoiceResult; created: boolean }> {
     const ability = this.abilityFor(user);
     if (!ability.can("issueForOwnVisit", "Invoice") && !ability.can("manage", "all")) {
       throw new AppException(
@@ -122,6 +133,12 @@ export class VisitInvoiceService {
         ErrorCode.VISIT_NOT_OWNED,
         "Можете да издавате фактура само за посещения, които сте записали или водите като водещ",
       );
+    }
+
+    const key = clientMutationKey(user.id, ClientMutationKind.VISIT_INVOICE, visitId, body);
+    const replayId = await findClientMutation(this.prisma, key);
+    if (replayId) {
+      return { result: await this.replayResult(replayId), created: false };
     }
 
     if (visit.site.excludeFromInvoicing) {
@@ -200,6 +217,8 @@ export class VisitInvoiceService {
       select: { id: true },
     });
     if (existingMonth) {
+      const winnerId = await raceWinner(this.prisma, key);
+      if (winnerId) return { result: await this.replayResult(winnerId), created: false };
       throw new AppException(
         ErrorCode.SITE_ALREADY_INVOICED_FOR_MONTH,
         "За този обект вече има фактура за избрания месец",
@@ -310,17 +329,23 @@ export class VisitInvoiceService {
             },
           });
 
+          await recordClientMutation(tx, key, invoiceId);
           return { number };
         },
         { timeout: 120_000, maxWait: 120_000 },
       );
 
       return {
-        invoiceId,
-        number: issued.number,
-        pdfUrl: `/api/invoices/${invoiceId}/pdf`,
+        result: {
+          invoiceId,
+          number: issued.number,
+          pdfUrl: `/api/invoices/${invoiceId}/pdf`,
+        },
+        created: true,
       };
     } catch (error) {
+      const winnerId = await raceWinner(this.prisma, key);
+      if (winnerId) return { result: await this.replayResult(winnerId), created: false };
       if (error instanceof AppException) throw error;
       const msg = error instanceof Error ? error.message : String(error);
       if (/invoice_visit_visit_id|P2002/i.test(msg)) {
@@ -339,6 +364,21 @@ export class VisitInvoiceService {
       }
       throw error;
     }
+  }
+
+  private async replayResult(invoiceId: string): Promise<IssueVisitInvoiceResult> {
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: { number: true },
+    });
+    if (!invoice?.number) {
+      throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
+    }
+    return {
+      invoiceId,
+      number: invoice.number,
+      pdfUrl: `/api/invoices/${invoiceId}/pdf`,
+    };
   }
 
   /** Server-side flag for GET /visits/:id — do not derive in the UI. */

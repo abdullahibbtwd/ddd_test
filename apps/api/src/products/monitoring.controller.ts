@@ -10,8 +10,10 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from "@nestjs/common";
 import { ApiBody, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import { ZodResponse } from "nestjs-zod";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { Can } from "../auth/decorators/can.decorator";
@@ -112,8 +114,11 @@ export class MonitoringController {
     @CurrentUser() user: AuthRequestUser,
     @Param("id", ParseUUIDPipe) id: string,
     @Body() body: MonitoringPointCheckCreateBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<MonitoringPointCheckItemDto> {
-    return this.monitoring.createCheck(user, id, body);
+    const result = await this.monitoring.createCheck(user, id, body);
+    reply.status(result.created ? 201 : 200);
+    return result.item;
   }
 
   @Can("manage", "MonitoringPointCheck")
@@ -125,8 +130,11 @@ export class MonitoringController {
     @CurrentUser() user: AuthRequestUser,
     @Param("id", ParseUUIDPipe) id: string,
     @Body() body: MonitoringPointCheckBatchBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<MonitoringPointCheckListDto> {
-    return this.monitoring.batchUpsertChecks(user, id, body);
+    const result = await this.monitoring.batchUpsertChecks(user, id, body);
+    reply.status(result.created ? 201 : 200);
+    return result.list;
   }
 
   @Can("manage", "MonitoringPointCheck")

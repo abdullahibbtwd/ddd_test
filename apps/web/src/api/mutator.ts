@@ -129,13 +129,19 @@ function redirectToLogin(): void {
  * `{ data, status, headers }` back.
  */
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  return apiFetchInternal(url, options, true);
+  return apiFetchInternal(url, options, true, true);
+}
+
+/** Same as `apiFetch` without the error toast — for background work (offline sync). */
+export async function apiFetchQuiet<T>(url: string, options: RequestInit = {}): Promise<T> {
+  return apiFetchInternal(url, options, true, false);
 }
 
 async function apiFetchInternal<T>(
   url: string,
   options: RequestInit,
   allowRefresh: boolean,
+  notify: boolean,
 ): Promise<T> {
   const body = options.body;
   const hasJsonBody = typeof body === "string";
@@ -154,7 +160,7 @@ async function apiFetchInternal<T>(
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
     const message = cause instanceof Error ? cause.message : "Network error";
-    notifyClientError(0, message);
+    if (notify) notifyClientError(0, message);
     throw new ApiRequestError(0, {
       code: ErrorCode.INTERNAL,
       message,
@@ -164,7 +170,7 @@ async function apiFetchInternal<T>(
   if (response.status === 401 && allowRefresh && !skipsSessionRefresh(url)) {
     const refreshed = await refreshSession();
     if (refreshed) {
-      return apiFetchInternal(url, options, false);
+      return apiFetchInternal(url, options, false, notify);
     }
     redirectToLogin();
     throw mapErrorResponse(401, { code: ErrorCode.UNAUTHENTICATED, message: "Not signed in" });
@@ -174,7 +180,7 @@ async function apiFetchInternal<T>(
 
   if (!response.ok) {
     const error = mapErrorResponse(response.status, data);
-    notifyClientError(error.status, error.message);
+    if (notify) notifyClientError(error.status, error.message);
     throw error;
   }
 

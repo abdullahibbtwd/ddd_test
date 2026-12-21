@@ -61,3 +61,9 @@ QA asked that a payment may be recorded **before** the invoice exists (prepaymen
 ## Card payments via myPOS (Task 32)
 
 An ISSUED invoice can be collected online: the customer opens a public pay page (link shared by staff, or a default-on «Pay online» button in the invoice e-mail) and pays by card; the webhook records a normal `CARD` payment (attributed to the user who generated the link, audit actor `webhook:mypos`). See [MYPOS.md](./MYPOS.md).
+
+## Offline cash (Task 34)
+
+Field cash payments can be recorded offline and are replayed through
+`POST /api/visits/:id/payments` with a `clientMutationId` (retry → 200, same
+payment). Card payments (myPOS) are online-only. See [OFFLINE.md](OFFLINE.md).

@@ -151,3 +151,11 @@ Manual invoices accept an optional `siteId` (must belong to the invoice's client
 
 - VAT rates are 0 / 9 / 20 only (422 `INVALID_VAT_RATE`). The PDF prints «Дата на падеж» as `dd.mm.yyyy` and the payment method.
 - `GET /api/invoices` filters: `clientId`, `status`, `type` (document type), `from`, `to`. Debit/credit rows are tagged in the list; the issued view collapses qty/unit/VAT below ~1000px.
+
+## Offline draft invoices (Task 34)
+
+An invoice created offline shows a device-only `DRAFT-<uuid>` number; nothing is
+stored until sync, when `POST /api/visits/:id/issue-invoice` (with
+`clientMutationId`) takes the next number from the counter. PDF and e-mail
+refuse invoices whose number is empty or starts with `DRAFT-`. See
+[OFFLINE.md](OFFLINE.md).

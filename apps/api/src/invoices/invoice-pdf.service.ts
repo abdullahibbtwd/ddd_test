@@ -5,6 +5,7 @@ import {
   DocumentType,
   ErrorCode,
   InvoiceStatus,
+  isProvisionalInvoiceNumber,
   todayInSofia,
   vatBreakdown,
 } from "@ddcrm/shared";
@@ -87,8 +88,9 @@ export class InvoicePdfService {
       throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
     }
     if (
-      row.status !== InvoiceStatus.ISSUED &&
-      row.status !== InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+      (row.status !== InvoiceStatus.ISSUED &&
+        row.status !== InvoiceStatus.CANCELLED_BY_CREDIT_NOTE) ||
+      isProvisionalInvoiceNumber(row.number)
     ) {
       throw new AppException(ErrorCode.NOT_FOUND, "PDF available only for issued documents");
     }

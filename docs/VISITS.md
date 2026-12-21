@@ -61,5 +61,5 @@ Every create carries `clientMutationId` (UUID). Unique index on
 
 - Schedule status / “This Month” / calendar
 - Products, payments, invoices, notifications
-- Offline queue
+- Offline queue (added in Task 34 — see [OFFLINE.md](OFFLINE.md))
 - Edit-history table or soft-delete column beyond `status`

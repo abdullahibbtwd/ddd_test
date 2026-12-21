@@ -7,6 +7,7 @@ import {
   todayInSofia,
   VisitStatus,
   type PaymentRecordMethod as PaymentRecordMethodT,
+  type CreateVisitBody,
   type ServiceType as ServiceTypeT,
   type VisitItem,
 } from "@ddcrm/shared";
@@ -53,6 +54,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { extractValidationFieldErrors, translateApiError } from "@/lib/error-message";
 import { cn } from "@/lib/utils";
+import { enqueue, isOnline, newQueueItem } from "@/offline/offline-queue";
+import { useOfflineReferenceData } from "@/offline/reference-data";
 import { assistCandidates, buildVisitEmployees, leadCandidates } from "@/lib/visit-team";
 import { VisitInvoiceActions } from "./-visit-invoice-actions";
 import { VisitProductsPanel } from "./-visit-products-panel";
@@ -73,6 +76,7 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   const { t } = useTranslation("visits");
   const { t: tp } = useTranslation("products");
   const { t: te } = useTranslation("errors");
+  const { t: to } = useTranslation("offline");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const ability = useAbility();
@@ -81,8 +85,10 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
   const isField = user?.role === Role.FIELD;
   const canListUsers = ability.can("read", "User") || ability.can("manage", "User");
 
-  const siteQuery = useSitesControllerGetOne(siteId);
+  const siteQuery = useSitesControllerGetOne(siteId, { query: { gcTime: Infinity } });
   const site = siteQuery.data?.data;
+  // Warm the pickers used offline (products, monitoring points) while online.
+  useOfflineReferenceData(mode === "create" ? siteId : "");
   const siteError = siteQuery.isError;
 
   const usersQuery = useUsersControllerList(
@@ -234,24 +240,37 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
     }
     try {
       if (mode === "create") {
-        await createMutation.mutateAsync({
-          data: {
-            siteId,
-            visitDate,
-            treatmentType,
-            chargedAmount: amountFromSub && isField ? undefined : Number(amount),
-            rateIncludesVat: amountFromSub && isField ? undefined : rateIncludesVat,
-            employees: buildEmployees(),
-            notes: notes.trim() || null,
-            clientMutationId: clientMutationId.current,
-            ...(amountCollected.trim() !== "" && paymentMethod
-              ? {
-                  amountCollected: Number(amountCollected),
-                  paymentMethod,
-                }
-              : {}),
-          },
-        });
+        const body = {
+          siteId,
+          visitDate,
+          treatmentType,
+          chargedAmount: amountFromSub && isField ? undefined : Number(amount),
+          rateIncludesVat: amountFromSub && isField ? undefined : rateIncludesVat,
+          employees: buildEmployees(),
+          notes: notes.trim() || null,
+          ...(amountCollected.trim() !== "" && paymentMethod
+            ? {
+                amountCollected: Number(amountCollected),
+                paymentMethod,
+              }
+            : {}),
+        };
+        if (!isOnline()) {
+          await saveOffline(body);
+          return;
+        }
+        try {
+          await createMutation.mutateAsync({
+            data: { ...body, clientMutationId: clientMutationId.current },
+          });
+        } catch (err) {
+          // Lost connection mid-request: queue with the same key; a replay is idempotent.
+          if (isApiRequestError(err) && err.status === 0) {
+            await saveOffline(body);
+            return;
+          }
+          throw err;
+        }
       } else if (visit) {
         await updateMutation.mutateAsync({
           id: visit.id,
@@ -289,6 +308,21 @@ export function VisitForm({ mode, siteId, visit }: VisitFormProps) {
         toast.error(te("unknown"));
       }
     }
+  };
+
+  const saveOffline = async (body: Omit<CreateVisitBody, "clientMutationId">) => {
+    const item = newQueueItem(
+      user.id,
+      "visit",
+      {
+        body,
+        display: { siteName: site?.name ?? "", clientName: site?.client.name ?? null },
+      },
+      clientMutationId.current,
+    );
+    await enqueue(item);
+    toast.success(to("toast.visitQueued"));
+    void navigate({ to: "/visits/new", search: { siteId, pending: item.id } });
   };
 
   const handleCancel = async () => {

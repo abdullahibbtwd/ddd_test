@@ -8,8 +8,10 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
 } from "@nestjs/common";
 import { ApiBody, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import { ZodResponse } from "nestjs-zod";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { Can } from "../auth/decorators/can.decorator";
@@ -126,8 +128,11 @@ export class VisitPaymentsController {
     @CurrentUser() user: AuthRequestUser,
     @Param("visitId", ParseUUIDPipe) visitId: string,
     @Body() body: PaymentCreateFieldBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<PaymentItemDto> {
-    return this.payments.createFieldPayment(user, visitId, body);
+    const result = await this.payments.createFieldPayment(user, visitId, body);
+    reply.status(result.created ? 201 : 200);
+    return result.item;
   }
 }
 

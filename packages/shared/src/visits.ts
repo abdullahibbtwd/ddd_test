@@ -109,8 +109,13 @@ export const VisitItemSchema = z.object({
 
 export type VisitItem = z.infer<typeof VisitItemSchema>;
 
-/** FIELD/office visit-derived invoice issuance — empty body; server derives all fields. */
-export const IssueVisitInvoiceBodySchema = z.object({}).strict();
+/** FIELD/office visit-derived invoice issuance — the server derives all invoice fields. */
+export const IssueVisitInvoiceBodySchema = z
+  .object({
+    /** Offline-sync idempotency key (Task 34). A retry with the same key returns the first result. */
+    clientMutationId: z.uuid().optional(),
+  })
+  .strict();
 
 export type IssueVisitInvoiceBody = z.infer<typeof IssueVisitInvoiceBodySchema>;
 

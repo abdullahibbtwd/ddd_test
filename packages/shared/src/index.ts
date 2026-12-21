@@ -194,6 +194,9 @@ export {
   subtractMoney,
   compareMoney,
   formatInvoiceNumber,
+  PROVISIONAL_INVOICE_PREFIX,
+  provisionalInvoiceNumber,
+  isProvisionalInvoiceNumber,
   vatBreakdown,
   EmptyInvoiceError,
 } from "./money";

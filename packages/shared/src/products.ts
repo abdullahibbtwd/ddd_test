@@ -234,6 +234,8 @@ export const VisitProductCreateBodySchema = z.object({
   quantity: quantityString,
   unit: MeasurementUnitSchema,
   notes: optionalTrimmed,
+  /** Offline-sync idempotency key (Task 34). A retry with the same key returns the first result. */
+  clientMutationId: z.string().uuid().optional(),
 });
 
 export type VisitProductCreateBody = z.infer<typeof VisitProductCreateBodySchema>;
@@ -361,6 +363,8 @@ export const MonitoringPointCheckCreateBodySchema = z.object({
   status: MonitoringPointStatusSchema,
   notes: optionalTrimmed,
   checkedAt: dateString.optional(),
+  /** Offline-sync idempotency key (Task 34). A retry with the same key returns the first result. */
+  clientMutationId: z.string().uuid().optional(),
 });
 
 export type MonitoringPointCheckCreateBody = z.infer<
@@ -388,6 +392,8 @@ export const MonitoringPointCheckBatchBodySchema = z.object({
     )
     .min(1)
     .max(200),
+  /** Offline-sync idempotency key (Task 34). A retry with the same key returns the first result. */
+  clientMutationId: z.string().uuid().optional(),
 });
 
 export type MonitoringPointCheckBatchBody = z.infer<

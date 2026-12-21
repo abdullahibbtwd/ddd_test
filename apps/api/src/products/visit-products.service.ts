@@ -13,6 +13,13 @@ import {
 import { Inject, Injectable } from "@nestjs/common";
 import { accessibleVisitWhere } from "../auth/accessible-where";
 import type { AuthRequestUser } from "../auth/auth.types";
+import {
+  ClientMutationKind,
+  clientMutationKey,
+  findClientMutation,
+  raceWinner,
+  recordClientMutation,
+} from "../common/client-mutation";
 import { AppException } from "../common/errors/app.exception";
 import type { MeasurementUnit, Prisma } from "../generated/prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -129,13 +136,18 @@ export class VisitProductsService {
     user: AuthRequestUser,
     visitId: string,
     body: VisitProductCreateBody,
-  ): Promise<VisitProductItem> {
+  ): Promise<{ item: VisitProductItem; created: boolean }> {
     const ability = this.abilityFor(user);
     if (!ability.can("manage", "VisitProduct") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Cannot manage visit products");
     }
 
     const { visit, frozen } = await this.loadVisitAccess(user, visitId);
+    const key = clientMutationKey(user.id, ClientMutationKind.VISIT_PRODUCT, visitId, body);
+    const replayId = await findClientMutation(this.prisma, key);
+    if (replayId) {
+      return { item: await this.replay(replayId, frozen), created: false };
+    }
     this.assertFieldWrite(user, visit.createdById, frozen);
     if (frozen) {
       throw new AppException(
@@ -187,14 +199,28 @@ export class VisitProductsService {
               },
               include: this.include,
             });
+        await recordClientMutation(tx, key, row.id);
         const storageKey = await clearClientSignature(tx, visitId);
         return { row, storageKey };
       });
       await forgetSignatureObject(this.storage, written.storageKey);
-      return this.toItem(written.row, false);
+      return { item: this.toItem(written.row, false), created: true };
     } catch (error) {
+      const winnerId = await raceWinner(this.prisma, key);
+      if (winnerId) return { item: await this.replay(winnerId, frozen), created: false };
       mapVisitChildWriteError(error, "product");
     }
+  }
+
+  private async replay(id: string, frozen: boolean): Promise<VisitProductItem> {
+    const row = await this.prisma.visitProduct.findUnique({
+      where: { id },
+      include: this.include,
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Visit product not found");
+    }
+    return this.toItem(row, frozen);
   }
 
   async update(

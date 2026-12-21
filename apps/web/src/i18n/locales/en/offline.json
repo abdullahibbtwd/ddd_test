@@ -1,0 +1,72 @@
+{
+  "badge": {
+    "offline": "Offline",
+    "pending": "{{count}} waiting to sync"
+  },
+  "queue": {
+    "title": "Waiting to sync",
+    "onlineHint": "Records are sent automatically. If one fails, the error shows here and you can retry it.",
+    "offlineHint": "No connection. Records are saved on this device and will be sent automatically when the connection is back.",
+    "empty": "Nothing is waiting.",
+    "syncNow": "Sync now",
+    "syncing": "Syncing…"
+  },
+  "status": {
+    "pending": "Waiting",
+    "syncing": "Sending",
+    "failed": "Failed",
+    "synced": "Synced",
+    "blocked": "Waiting for an earlier step"
+  },
+  "actions": {
+    "open": "Open",
+    "retry": "Retry",
+    "discard": "Discard"
+  },
+  "item": {
+    "visit": "Visit · {{site}} · {{date}} · {{type}}",
+    "product": "Product · {{product}} · {{quantity}} {{unit}}",
+    "checks": "Point checks ({{count}})",
+    "invoice": "Invoice No. {{number}}",
+    "cash": "Cash payment · {{amount}}"
+  },
+  "errors": {
+    "visitMissing": "The visit this record belongs to was removed from the queue."
+  },
+  "pending": {
+    "title": "Visit recorded offline",
+    "notice": "The visit is saved on this device and will be sent when there is a connection.",
+    "synced": "The visit is synced.",
+    "openVisit": "Open visit",
+    "missing": "This offline visit is no longer in the queue.",
+    "steps": "Sync steps",
+    "noProducts": "The product list is not loaded. Open the visit form while you are online.",
+    "noPoints": "No monitoring points are loaded for this site.",
+    "saveChecks": "Save checks"
+  },
+  "toast": {
+    "queued": "Saved. It will sync automatically.",
+    "queueFailed": "The record could not be saved on this device.",
+    "visitQueued": "No connection — the visit is saved and will sync automatically."
+  },
+  "invoice": {
+    "title": "Invoice",
+    "hint": "Offline you create a draft with a temporary number. The real number is assigned on sync.",
+    "create": "Create draft invoice",
+    "number": "Invoice No.",
+    "draft": "Draft",
+    "issued": "Issued",
+    "print": "Print (PDF)",
+    "email": "Send by e-mail",
+    "blockedHint": "Printing and e-mailing are available after sync, once the invoice has a number.",
+    "emailQueued": "The e-mail is queued for sending."
+  },
+  "cash": {
+    "title": "Cash payment",
+    "amount": "Amount",
+    "collectedBy": "Collected by: {{name}}",
+    "add": "Add cash payment",
+    "needsInvoice": "The payment is recorded against the invoice — create a draft invoice first.",
+    "noCard": "Card payments (myPOS) are not possible offline"
+  }
+}

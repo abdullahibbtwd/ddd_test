@@ -23,6 +23,7 @@ import type users from "./locales/bg/users.json";
 import type visits from "./locales/bg/visits.json";
 import type help from "./locales/bg/help.json";
 import type pay from "./locales/bg/pay.json";
+import type offline from "./locales/bg/offline.json";
 import type styleguide from "./locales/bg/styleguide.json";
 
 declare module "i18next" {
@@ -54,6 +55,7 @@ declare module "i18next" {
       reports: typeof reports;
       help: typeof help;
       pay: typeof pay;
+      offline: typeof offline;
       styleguide: typeof styleguide;
     };
   }

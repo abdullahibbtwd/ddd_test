@@ -202,6 +202,21 @@ export function formatInvoiceNumber(n: number | string): string {
   return String(asInt).padStart(10, "0");
 }
 
+/** Prefix of the provisional number an offline draft invoice carries until sync (Task 34). */
+export const PROVISIONAL_INVOICE_PREFIX = "DRAFT-";
+
+export function provisionalInvoiceNumber(clientMutationId: string): string {
+  return `${PROVISIONAL_INVOICE_PREFIX}${clientMutationId}`;
+}
+
+/**
+ * True when the invoice has no legal number yet: a server draft (null) or an
+ * offline draft (`DRAFT-<uuid>`). Print and e-mail are blocked for these.
+ */
+export function isProvisionalInvoiceNumber(number: string | null | undefined): boolean {
+  return number == null || number === "" || number.startsWith(PROVISIONAL_INVOICE_PREFIX);
+}
+
 export type VatBreakdownGroup = {
   /** VAT rate percent as decimal string, e.g. "20.00". */
   vatRate: string;

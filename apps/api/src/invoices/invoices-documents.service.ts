@@ -4,6 +4,7 @@ import {
   DocumentType,
   ErrorCode,
   InvoiceStatus,
+  isProvisionalInvoiceNumber,
   ServiceType,
   SiteStatus,
   VisitStatus,
@@ -450,8 +451,9 @@ export class InvoicesDocumentsService {
       throw new AppException(ErrorCode.INVOICE_NOT_FOUND, "Invoice not found");
     }
     if (
-      invoice.status !== InvoiceStatus.ISSUED &&
-      invoice.status !== InvoiceStatus.CANCELLED_BY_CREDIT_NOTE
+      (invoice.status !== InvoiceStatus.ISSUED &&
+        invoice.status !== InvoiceStatus.CANCELLED_BY_CREDIT_NOTE) ||
+      isProvisionalInvoiceNumber(invoice.number)
     ) {
       throw new AppException(
         ErrorCode.INVOICE_ALREADY_ISSUED,

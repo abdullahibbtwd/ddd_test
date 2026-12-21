@@ -111,7 +111,6 @@ export class VisitsController {
   }
 
   @Can("issueForOwnVisit", "Invoice")
-  @HttpCode(201)
   @ApiParam({ name: "id", type: String, format: "uuid" })
   @ApiBody({ type: IssueVisitInvoiceBodyDto })
   @ZodResponse({ type: IssueVisitInvoiceResultDto })
@@ -119,8 +118,11 @@ export class VisitsController {
   async issueInvoice(
     @CurrentUser() user: AuthRequestUser,
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() _body: IssueVisitInvoiceBodyDto,
+    @Body() body: IssueVisitInvoiceBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<IssueVisitInvoiceResultDto> {
-    return this.visitInvoiceService.issueForVisit(user, id);
+    const { result, created } = await this.visitInvoiceService.issueForVisit(user, id, body);
+    reply.status(created ? 201 : 200);
+    return result;
   }
 }

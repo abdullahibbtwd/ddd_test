@@ -221,6 +221,7 @@ model User {
   storedFilesCreated StoredFile[]      @relation("StoredFileCreatedBy")
   notificationsReceived Notification[] @relation("NotificationUser")
   companyProfilesUpdated CompanyProfile[] @relation("CompanyProfileUpdatedBy")
+  clientMutations    ClientMutation[]
 
   @@map("users")
 }
@@ -1115,4 +1116,21 @@ model ImportReviewRow {
 
   @@index([batchId, entityType], map: "import_review_rows_batch_entity_idx")
   @@map("import_review_rows")
+}
+
+/// Idempotency ledger for offline-replayed creates (Task 34). One row per
+/// (actor, client UUID); written in the same transaction as the mutation.
+/// `entity_id` is polymorphic (no FK) — the row a retry returns.
+model ClientMutation {
+  createdById      String   @map("created_by") @db.Uuid
+  clientMutationId String   @map("client_mutation_id") @db.Uuid
+  kind             String
+  requestHash      String   @map("request_hash")
+  entityId         String   @map("entity_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@id([createdById, clientMutationId], map: "client_mutations_pkey")
+  @@map("client_mutations")
 }

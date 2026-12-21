@@ -9,8 +9,10 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Res,
 } from "@nestjs/common";
 import { ApiBody, ApiParam, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import { ZodResponse } from "nestjs-zod";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { Can } from "../auth/decorators/can.decorator";
@@ -50,8 +52,11 @@ export class VisitProductsController {
     @CurrentUser() user: AuthRequestUser,
     @Param("id", ParseUUIDPipe) id: string,
     @Body() body: VisitProductCreateBodyDto,
+    @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<VisitProductItemDto> {
-    return this.visitProducts.create(user, id, body);
+    const result = await this.visitProducts.create(user, id, body);
+    reply.status(result.created ? 201 : 200);
+    return result.item;
   }
 
   @Can("manage", "VisitProduct")

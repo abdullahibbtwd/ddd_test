@@ -26,6 +26,13 @@ import {
 } from "../auth/accessible-where";
 import type { AuthRequestUser } from "../auth/auth.types";
 import { dateToIsoDate, isoDateToDate } from "../common/date-string";
+import {
+  ClientMutationKind,
+  clientMutationKey,
+  findClientMutation,
+  raceWinner,
+  recordClientMutation,
+} from "../common/client-mutation";
 import { AppException } from "../common/errors/app.exception";
 import type {
   MonitoringPoint,
@@ -384,13 +391,18 @@ export class MonitoringService {
     user: AuthRequestUser,
     visitId: string,
     body: MonitoringPointCheckCreateBody,
-  ): Promise<MonitoringPointCheckItem> {
+  ): Promise<{ item: MonitoringPointCheckItem; created: boolean }> {
     const ability = this.abilityFor(user);
     if (!ability.can("manage", "MonitoringPointCheck") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Cannot manage point checks");
     }
 
     const { visit, frozen } = await this.loadVisitForChecks(user, visitId);
+    const key = clientMutationKey(user.id, ClientMutationKind.POINT_CHECK, visitId, body);
+    const replayId = await findClientMutation(this.prisma, key);
+    if (replayId) {
+      return { item: await this.replayCheck(replayId, frozen), created: false };
+    }
     this.assertFieldCheckWrite(user, visit.createdById, frozen);
     if (frozen) {
       throw new AppException(
@@ -418,27 +430,45 @@ export class MonitoringService {
           },
           include: this.checkInclude,
         });
+        await recordClientMutation(tx, key, row.id);
         const storageKey = await clearClientSignature(tx, visitId);
         return { row, storageKey };
       });
       await forgetSignatureObject(this.storage, written.storageKey);
-      return this.toCheckItem(written.row, false);
+      return { item: this.toCheckItem(written.row, false), created: true };
     } catch (error) {
+      const winnerId = await raceWinner(this.prisma, key);
+      if (winnerId) return { item: await this.replayCheck(winnerId, frozen), created: false };
       mapVisitChildWriteError(error, "check");
     }
+  }
+
+  private async replayCheck(id: string, frozen: boolean): Promise<MonitoringPointCheckItem> {
+    const row = await this.prisma.monitoringPointCheck.findUnique({
+      where: { id },
+      include: this.checkInclude,
+    });
+    if (!row) {
+      throw new AppException(ErrorCode.NOT_FOUND, "Point check not found");
+    }
+    return this.toCheckItem(row, frozen);
   }
 
   async batchUpsertChecks(
     user: AuthRequestUser,
     visitId: string,
     body: MonitoringPointCheckBatchBody,
-  ): Promise<MonitoringPointCheckList> {
+  ): Promise<{ list: MonitoringPointCheckList; created: boolean }> {
     const ability = this.abilityFor(user);
     if (!ability.can("manage", "MonitoringPointCheck") && !ability.can("manage", "all")) {
       throw new AppException(ErrorCode.FORBIDDEN, "Cannot manage point checks");
     }
 
     const { visit, frozen } = await this.loadVisitForChecks(user, visitId);
+    const key = clientMutationKey(user.id, ClientMutationKind.POINT_CHECK_BATCH, visitId, body);
+    if (await findClientMutation(this.prisma, key)) {
+      return { list: await this.listChecks(user, visitId), created: false };
+    }
     this.assertFieldCheckWrite(user, visit.createdById, frozen);
     if (frozen) {
       throw new AppException(
@@ -481,14 +511,18 @@ export class MonitoringService {
             });
           }
         }
+        await recordClientMutation(tx, key, visitId);
         return clearClientSignature(tx, visitId);
       });
       await forgetSignatureObject(this.storage, storageKey);
     } catch (error) {
+      if (await raceWinner(this.prisma, key)) {
+        return { list: await this.listChecks(user, visitId), created: false };
+      }
       mapVisitChildWriteError(error, "check");
     }
 
-    return this.listChecks(user, visitId);
+    return { list: await this.listChecks(user, visitId), created: true };
   }
 
   async updateCheck(

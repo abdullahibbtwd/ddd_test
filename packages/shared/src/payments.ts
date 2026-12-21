@@ -154,6 +154,8 @@ export const PaymentCreateFieldBodySchema = z.object({
   amount: moneyPositive,
   paidAt: dateString,
   notes: optionalNotes,
+  /** Offline-sync idempotency key (Task 34). A retry with the same key returns the first result. */
+  clientMutationId: z.uuid().optional(),
 });
 
 export type PaymentCreateFieldBody = z.infer<typeof PaymentCreateFieldBodySchema>;

@@ -1,12 +1,10 @@
 import { todayInSofia, VisitStatus, type VisitItem } from "@ddcrm/shared";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useVisitPaymentsControllerCreateVisitPayment } from "@/api/generated/payments/payments";
 import { useVisitsControllerList } from "@/api/generated/visits/visits";
-import { isApiRequestError } from "@/api/mutator";
 import { useAbility } from "@/auth/ability";
 import { Drawer } from "@/components/drawer";
 import { StatusBadge } from "@/components/status-badge";
@@ -17,6 +15,9 @@ import { Label } from "@/components/ui/label";
 import { translateApiError } from "@/lib/error-message";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { newQueueItem, submitOrQueue, useUserQueue } from "@/offline/offline-queue";
+import { visitKeyOf } from "@/offline/queue-types";
+import { SyncHttpError } from "@/offline/sync-engine";
 
 export type SitesVisitsPanelProps = {
   siteId: string;
@@ -35,7 +36,20 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(todayInSofia(new Date()));
   const [notes, setNotes] = useState("");
-  const createPayment = useVisitPaymentsControllerCreateVisitPayment();
+  const [savingPayment, setSavingPayment] = useState(false);
+  const { t: to } = useTranslation("offline");
+  const { user } = useRouteContext({ from: "/_shell" });
+  const queue = useUserQueue(user.id);
+  // Visits with a draft invoice still waiting to sync can take a cash payment (Task 34).
+  const queuedInvoiceVisits = useMemo(
+    () =>
+      new Set(
+        queue
+          .filter((item) => item.type === "draft_invoice" && item.status !== "synced")
+          .map(visitKeyOf),
+      ),
+    [queue],
+  );
 
   const canCreate = ability.can("create", "Visit");
   const canPay = ability.can("create", "Payment");
@@ -50,20 +64,26 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
 
   async function handleSavePayment() {
     if (!payVisit) return;
+    setSavingPayment(true);
     try {
-      await createPayment.mutateAsync({
-        visitId: payVisit.id,
-        data: { amount, paidAt, notes: notes || null },
-      });
+      const outcome = await submitOrQueue(
+        newQueueItem(user.id, "cash_payment", {
+          visit: { visitId: payVisit.id },
+          body: { amount, paidAt, notes: notes || null },
+          display: { collectedByName: user.name },
+        }),
+      );
       setPayVisit(null);
       setAmount("");
       setNotes("");
-      toast.success(tp("savePayment"));
+      toast.success(outcome.queued ? to("toast.queued") : tp("savePayment"));
       void listQuery.refetch();
     } catch (error) {
       toast.error(
-        isApiRequestError(error) ? translateApiError(te, error.code) : te("unknown"),
+        error instanceof SyncHttpError ? translateApiError(te, error.code) : te("unknown"),
       );
+    } finally {
+      setSavingPayment(false);
     }
   }
 
@@ -96,7 +116,7 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
       <ul className="space-y-2.5">
         {items.map((visit) => {
           const cancelled = visit.status === VisitStatus.CANCELLED;
-          const hasInvoice = !!visit.invoiceId;
+          const hasInvoice = !!visit.invoiceId || queuedInvoiceVisits.has(visit.id);
           return (
             <li
               key={visit.id}
@@ -206,7 +226,7 @@ export function SitesVisitsPanel({ siteId }: SitesVisitsPanelProps) {
           <Button
             className="w-full"
             data-testid="visit-payment-save"
-            disabled={!amount || createPayment.isPending}
+            disabled={!amount || savingPayment}
             onClick={() => void handleSavePayment()}
           >
             {tp("savePayment")}
